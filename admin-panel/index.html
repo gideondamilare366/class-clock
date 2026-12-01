@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Class Clock admin panel starter">
+  <title>Class Clock · Admin</title>
+  <style>
+    :root { color-scheme: light; --ink:#17211d; --muted:#68756f; --line:#e5ebe7; --paper:#f6f8f6; --green:#176b4b; --green-soft:#e7f3ed; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .shell { min-height:100vh; display:grid; grid-template-columns:240px minmax(0,1fr); }
+    aside { background:#fff; border-right:1px solid var(--line); padding:28px 20px; }
+    .brand { font-size:21px; font-weight:750; letter-spacing:-.7px; }
+    .brand span { color:var(--green); }
+    .eyebrow { margin:34px 10px 10px; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; }
+    nav a { display:block; padding:10px 12px; margin:3px 0; border-radius:9px; color:#52615a; text-decoration:none; }
+    nav a.active { background:var(--green-soft); color:var(--green); font-weight:650; }
+    main { padding:34px clamp(20px,4vw,56px); max-width:1440px; width:100%; margin:auto; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:30px; }
+    h1 { margin:0; font-size:clamp(25px,3vw,34px); letter-spacing:-1px; }
+    .sub { color:var(--muted); margin:5px 0 0; }
+    .status { border:1px solid #d7e8dd; background:#fff; color:var(--green); border-radius:999px; padding:7px 12px; font-size:12px; font-weight:650; }
+    .notice { padding:12px 15px; border:1px solid #eadfbd; background:#fffaf0; color:#735b20; border-radius:10px; margin-bottom:22px; font-size:13px; }
+    .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:22px; }
+    .card, .panel { background:#fff; border:1px solid var(--line); border-radius:14px; }
+    .card { padding:19px; }
+    .card small { color:var(--muted); }
+    .number { display:block; margin-top:8px; font-size:30px; font-weight:750; letter-spacing:-1px; }
+    .panel { padding:22px; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+    h2 { margin:0; font-size:17px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; text-align:left; }
+    th,td { padding:13px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.7px; }
+    td { font-size:13px; }
+    .tag { display:inline-block; border-radius:99px; padding:4px 9px; background:#f0f3f1; color:#58655e; font-size:11px; }
+    @media(max-width:760px) { .shell { grid-template-columns:1fr; } aside { padding:16px 20px; border-right:0; border-bottom:1px solid var(--line); } .eyebrow,nav { display:none; } .stats { grid-template-columns:1fr; } main { padding-top:24px; } .top { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand">class<span>clock</span></div>
+      <p class="eyebrow">Workspace</p>
+      <nav aria-label="Main navigation">
+        <a class="active" href="#overview">Overview</a>
+        <a href="#students">Students</a>
+        <a href="#activity">Activity</a>
+        <a href="#settings">Settings</a>
+      </nav>
+    </aside>
+    <main id="overview">
+      <header class="top">
+        <div>
+          <h1>Admin overview</h1>
+          <p class="sub">A starting point for managing the Class Clock workspace.</p>
+        </div>
+        <span class="status">UI prototype · not connected</span>
+      </header>
+
+      <div class="notice" role="note">
+        Prototype data only. No student records are loaded, and no Supabase project or credentials are connected.
+      </div>
+
+      <section class="stats" aria-label="Workspace summary">
+        <article class="card"><small>Registered students</small><strong class="number">—</strong><small>Connect the approved data source</small></article>
+        <article class="card"><small>Active today</small><strong class="number">—</strong><small>Awaiting activity data</small></article>
+        <article class="card"><small>Habits tracked</small><strong class="number">—</strong><small>Awaiting application schema</small></article>
+      </section>
+
+      <section class="panel" id="students">
+        <div class="panel-head">
+          <div><h2>Student management</h2><span class="muted">Table structure preview</span></div>
+          <span class="tag">No live data</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Account</th><th>Joined</th><th>Status</th></tr></thead>
+            <tbody><tr><td colspan="4" class="muted">Student records will appear here after the data model and access rules are confirmed.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel" id="activity" style="margin-top:18px">
+        <div class="panel-head"><h2>Recent activity</h2><span class="muted">Awaiting event schema</span></div>
+        <p class="muted">Activity events will be displayed here once the application’s event model is available.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
