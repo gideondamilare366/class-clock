@@ -160,3 +160,58 @@ A feature is not complete until:
 8. Remaining limitations and known defects are recorded honestly.
 
 **Quality bar:** Class Clock should feel distinctive because its real capabilities and thoughtful interactions work together. It must be visually memorable without sacrificing speed, accessibility, privacy, reliability or maintainability.
+
+
+---
+
+## Brand, domain, installation and first-launch experience
+
+**Status:** Planned product and release requirements. Do not purchase domains, register trademarks, publish app-store listings or change production hosting without the product owner's approval and a budget decision.
+
+### Brand identity and official domain
+
+- [ ] Treat Class Clock as a named product with a consistent identity across the website, installed experience, documentation, support channels and future app-store listings.
+- [ ] Prefer a short, memorable official domain such as `classclock.com` or `classclock.net`, subject to availability, total cost, renewal terms and a basic trademark/name-conflict review.
+- [ ] Check domain availability and ownership through a reputable registrar before making claims or announcing a chosen domain. Do not assume either suggested domain is available.
+- [ ] The product owner must approve the domain, registrar, account ownership, renewal responsibility and payment before purchase.
+- [ ] Configure the chosen domain with HTTPS, secure DNS settings, appropriate redirects and a clear canonical URL. Redirect alternate approved domains to one canonical domain if more than one is acquired.
+- [ ] Avoid exposing temporary hosting-provider URLs as the public product identity. Keep preview and staging addresses separate from the production domain.
+- [ ] Plan professional support/contact channels and consistent brand assets when operationally justified. Do not publish personal contact details or invent official support addresses.
+
+### Installable and app-like experience
+
+- [ ] Decide deliberately whether the first release is a responsive website, an installable Progressive Web App (PWA), a native mobile app, or a staged combination. Document the trade-offs, platform support and maintenance cost.
+- [ ] If delivered as a PWA, implement and validate the web app manifest, product name, icons, theme colors, start URL, display mode, service-worker strategy and installation flow.
+- [ ] Where supported, launch an installed PWA in standalone display mode so ordinary browser address bars and tabs do not dominate the app experience.
+- [ ] Be accurate about platform limitations: standalone PWA mode can hide browser chrome during normal use, but it does not erase the underlying domain, guarantee identical behaviour on every browser, or replace a native application.
+- [ ] If a native application is later justified, use the platform's proper launch and navigation conventions. Do not build a superficial wrapper merely to claim native-app quality.
+- [ ] Design appropriate app icons, splash/launch screens and loading states. Keep launch screens brief and never use them to conceal slow startup.
+- [ ] Make authentication, deep links, session restoration, updates, offline behaviour where supported, and error recovery work consistently across installed and browser use.
+- [ ] Test installation, launch, updates, notifications (if included), offline/poor-network behaviour and removal on supported Android, iOS and desktop environments. Clearly document platform differences.
+
+### First impression and onboarding
+
+- [ ] Design the first visit and first launch as a core product journey, not an afterthought.
+- [ ] Create a distinctive introduction that communicates what Class Clock does, who it helps and what makes its real capabilities different.
+- [ ] Use a short, purposeful opening experience with polished typography, intentional motion and original interface elements. Do not rely on AI-generated imagery, generic stock art or a long promotional slideshow.
+- [ ] Let visitors understand the product quickly and reach a meaningful action without unnecessary registration barriers.
+- [ ] Make the first signed-in session useful: guide a student through the minimum setup needed to create or personalize a timetable and see an immediate, understandable result.
+- [ ] Ask only for information and permissions needed at that point. Explain why each permission is requested and allow users to continue when optional permissions are declined.
+- [ ] Provide a clear path to explore, skip or revisit onboarding. Do not trap users in an animation or tutorial.
+- [ ] Ensure the introduction is fast, accessible, responsive and respectful of reduced-motion preferences, low-end devices and limited network connections.
+- [ ] Measure onboarding completion and time-to-first-value using privacy-conscious analytics. Do not equate more screens, longer sessions or more collected data with a better experience.
+
+### Feature value, breadth and depth
+
+- [ ] Build a product with meaningful breadth and depth: enough useful capabilities to serve real academic workflows, with each capability reliable and well-integrated.
+- [ ] Prioritize features by demonstrated user value and quality. Do not inflate feature counts with duplicate, decorative, unfinished or unreliable functions.
+- [ ] For each major feature, document the user problem, intended outcome, workflow, dependencies, risks, acceptance criteria and maintenance owner.
+- [ ] Ensure the product's distinctive features are demonstrable and useful, not just marketing claims.
+- [ ] Validate the most important journeys with representative students and administrators before broad release. Use feedback to improve the product rather than adding features indiscriminately.
+- [ ] Maintain a roadmap that separates launch-critical scope, post-launch improvements and long-term ideas. Protect reliability and maintainability from uncontrolled scope growth.
+
+### Domain and launch acceptance criteria
+
+The public release is not ready until the selected official domain is approved and correctly configured; HTTPS and redirects are verified; temporary preview URLs are not presented as the product's public identity; the intended browser/install experience has been tested on supported platforms; and first-time users can understand the product and reach a useful first outcome without avoidable friction.
+
+The release plan must state exactly which platforms and installation modes are supported. Do not claim native-app behaviour, universal standalone support, offline functionality or device compatibility unless it has been implemented and tested.
