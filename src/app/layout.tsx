@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PwaControls } from "../components/pwa-controls";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -24,7 +25,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <PwaControls />
+      </body>
     </html>
   );
 }
