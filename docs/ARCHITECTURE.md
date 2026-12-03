@@ -56,3 +56,28 @@ CI must install from the lockfile when one exists, run ESLint, TypeScript checks
 - Authentication methods and email verification policy.
 - Academic calendar and timezone model.
 - Reminder delivery channel and consent model.
+
+
+## Student workspace implementation (first functional milestone)
+
+The first student workspace is implemented as a client-interactive feature mounted by the App Router home page:
+- `src/features/workspace/types.ts`: student-owned course, recurring class session, and study-task domain types.
+- `src/features/workspace/lib/schedule.ts`: pure weekday, time-formatting, sorting, and overlap-detection logic.
+- `src/features/workspace/lib/workspace-storage.ts`: defensive parsing and persistence through browser local storage.
+- `src/features/workspace/components/student-workspace.tsx`: interactive student workspace UI and feature-level state.
+- `src/app/page.tsx`: route composition only; the root route delegates to the workspace feature.
+
+### Persistence boundary
+This milestone stores data only in the current browser profile using a versioned local-storage key. It is a single-device prototype, not a student account, cloud backup, or synchronized database. Clearing browser storage or changing browser/device can remove or separate this data. Do not put sensitive student records in this prototype. Backend persistence and authentication remain blocked until the owner confirms the Supabase project and existing schema.
+
+### Current feature behaviour
+- Students can add course records with duplicate-code prevention.
+- Students can add weekly class entries attached to a course.
+- Overlapping class times on the same weekday are rejected; back-to-back classes are allowed.
+- Students can remove timetable entries.
+- Students can add study tasks and mark them complete or pending.
+- Empty states are shown when a student has not added data.
+- No seeded student records are shipped.
+
+### Test strategy
+The schedule utility has Vitest unit coverage for overlapping intervals, adjacent intervals, different weekdays, invalid ranges, sort stability, and weekday conversion. Browser storage parsing and full UI journeys still require additional integration and end-to-end coverage before release.
