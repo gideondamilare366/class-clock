@@ -261,3 +261,9 @@ This progress log applies only to the student application. It does not report th
 - [ ] Verify install, update, standalone launch, and offline recovery on supported Android, iOS, and desktop browsers.
 - [ ] Revisit service-worker navigation caching before adding authentication or private server-rendered student data.
 - [ ] Select and approve the official domain, hosting, HTTPS configuration, and production budget before launch.
+
+
+### 2026-12-03 — PWA verification coverage
+- [x] Added automated manifest tests for product identity, standalone display mode, brand colours, and required PNG icon sizes.
+- [x] Added service-worker tests for app-shell precaching, offline home-page return visits, and exclusion of API, authentication, and cross-origin requests.
+- [ ] Run the full CI quality gate after these changes; address any reported lint, type, test, or production-build failures before requesting merge approval.
