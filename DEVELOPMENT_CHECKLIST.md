@@ -215,3 +215,20 @@ A feature is not complete until:
 The public release is not ready until the selected official domain is approved and correctly configured; HTTPS and redirects are verified; temporary preview URLs are not presented as the product's public identity; the intended browser/install experience has been tested on supported platforms; and first-time users can understand the product and reach a useful first outcome without avoidable friction.
 
 The release plan must state exactly which platforms and installation modes are supported. Do not claim native-app behaviour, universal standalone support, offline functionality or device compatibility unless it has been implemented and tested.
+
+
+---
+
+## Student application progress log
+
+### 2026-12-03 — Foundation started
+- [x] Confirmed the student-facing application is the scope of this branch.
+- [x] Excluded Admin Panel and Super Admin Panel work; those remain with the co-developer.
+- [x] Created isolated branch `feat/student-app-foundation` from `main`.
+- [x] Added the initial Next.js App Router, React, TypeScript, and Tailwind CSS foundation.
+- [x] Added student product scope and architecture documentation.
+- [x] Added CI checks for lint, TypeScript, and production build.
+- [ ] Run and verify CI checks; no local development device or runner is connected in this session.
+- [ ] Confirm backend project ownership, schema, and authentication configuration before integration.
+
+This progress log applies only to the student application. It does not report the Admin Panel or Super Admin Panel as implemented or tested.
