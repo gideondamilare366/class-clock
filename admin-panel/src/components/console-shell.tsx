@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -6,7 +7,7 @@ import { adminNavigation, superAdminNavigation, type ConsoleScope } from "@/lib/
 
 type ConsoleShellProps = {
   scope: ConsoleScope;
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function ConsoleShell({ scope, children }: ConsoleShellProps) {
