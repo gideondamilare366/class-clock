@@ -96,3 +96,8 @@ The student application is delivered as an installable web app, not a native mob
 The service worker is a small, explicit cache strategy rather than a general-purpose offline database. The current workspace remains browser-local storage. Once authentication and private server data are introduced, navigation caching must be reviewed and changed so authenticated HTML or personal responses are never served from a shared cache. Offline access to student records must not be promised until that architecture exists and has been tested.
 
 PWA installation requires HTTPS in deployed environments (localhost is suitable for development). The official production domain is not selected or configured by this implementation. Installation and standalone behaviour vary by browser and operating system; physical-device validation remains a release task.
+
+
+### Browser storage failure handling
+
+The workspace uses browser local storage only as a prototype persistence boundary. Reads validate untrusted serialized data and fall back to an empty workspace when stored JSON is invalid or storage access is denied. Writes return an explicit success result rather than throwing into the React event flow. The UI keeps the current in-memory changes available for the active session but clearly marks them as unsaved when the browser rejects a write. It must not claim that those changes will survive a reload. Cloud synchronization, account ownership, and backups remain out of scope until backend ownership and authorization rules are approved.
