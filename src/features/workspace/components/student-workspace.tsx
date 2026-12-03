@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
@@ -427,7 +427,7 @@ function OverviewSection({
             <EmptyState
               icon="✳"
               title="Nothing pending."
-              description="Add a study task or assignment deadline when you're ready."
+              description="Add a study task or assignment deadline when you&apos;re ready."
               action="Open study planner"
               onAction={() => onNavigate("planner")}
             />
@@ -651,7 +651,7 @@ function CoursesSection({
           ))}
         </div>
       ) : (
-        <div className="panel large-empty"><EmptyState icon="▤" title="Your course list starts here." description="Add the courses you're taking this semester. You can then attach classes to each course in your timetable." action="Add your first course" onAction={() => setIsFormOpen(true)} /></div>
+        <div className="panel large-empty"><EmptyState icon="▤" title="Your course list starts here." description="Add the courses you&apos;re taking this semester. You can then attach classes to each course in your timetable." action="Add your first course" onAction={() => setIsFormOpen(true)} /></div>
       )}
     </>
   );
