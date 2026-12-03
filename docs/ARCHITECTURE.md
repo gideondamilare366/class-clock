@@ -81,3 +81,18 @@ This milestone stores data only in the current browser profile using a versioned
 
 ### Test strategy
 The schedule utility has Vitest unit coverage for overlapping intervals, adjacent intervals, different weekdays, invalid ranges, sort stability, and weekday conversion. Browser storage parsing and full UI journeys still require additional integration and end-to-end coverage before release.
+
+
+## Progressive Web App delivery
+
+The student application is delivered as an installable web app, not a native mobile application.
+
+- `src/app/manifest.ts` defines the Class Clock name, launch URL, standalone display mode, and theme colours from the existing brand tokens.
+- Original, code-drawn clock marks are shipped as 192px and 512px PNG icons. No AI-generated images, illustrations, or video assets are used.
+- `src/components/pwa-controls.tsx` registers the service worker and exposes the browser installation prompt where supported. Browsers without the prompt API receive platform-appropriate manual installation guidance.
+- `public/sw.js` uses a versioned cache for the offline route, previously visited same-origin navigation responses, and same-origin Next.js static assets. It does not cache API requests or cross-origin content.
+- `src/app/offline/page.tsx` provides a branded offline recovery screen.
+
+The service worker is a small, explicit cache strategy rather than a general-purpose offline database. The current workspace remains browser-local storage. Once authentication and private server data are introduced, navigation caching must be reviewed and changed so authenticated HTML or personal responses are never served from a shared cache. Offline access to student records must not be promised until that architecture exists and has been tested.
+
+PWA installation requires HTTPS in deployed environments (localhost is suitable for development). The official production domain is not selected or configured by this implementation. Installation and standalone behaviour vary by browser and operating system; physical-device validation remains a release task.
