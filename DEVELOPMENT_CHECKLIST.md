@@ -267,3 +267,13 @@ This progress log applies only to the student application. It does not report th
 - [x] Added automated manifest tests for product identity, standalone display mode, brand colours, and required PNG icon sizes.
 - [x] Added service-worker tests for app-shell precaching, offline home-page return visits, and exclusion of API, authentication, and cross-origin requests.
 - [ ] Run the full CI quality gate after these changes; address any reported lint, type, test, or production-build failures before requesting merge approval.
+
+
+### 2026-12-03 — Local workspace persistence resilience
+- [x] Make browser storage writes return an explicit success/failure result instead of throwing into UI event handlers.
+- [x] Guard access to the browser storage property itself, including restricted browser contexts.
+- [x] Keep changes usable in the current tab when persistence fails, while visibly identifying the workspace as unsaved.
+- [x] Document the local-only persistence boundary and failure behaviour.
+- [x] Add unit coverage for storage write success and quota/access failure.
+- [ ] Verify lint, TypeScript, unit tests, and production build in CI after this change.
+- [ ] Add browser-level tests for storage denial and cross-tab updates.
