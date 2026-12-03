@@ -304,3 +304,101 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* Install guidance uses the existing Class Clock forest-green and lime palette. */
+.pwa-controls {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 20;
+  max-width: min(320px, calc(100vw - 36px));
+  color: var(--ink);
+}
+.pwa-install {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 10px 35px rgb(18 45 35 / 14%);
+}
+.pwa-install summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 15px;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  list-style-position: inside;
+}
+.pwa-install-content {
+  padding: 0 15px 14px;
+}
+.pwa-install-content p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.pwa-install-content button {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--green-dark);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pwa-install-content button:hover {
+  background: var(--green);
+}
+.offline-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--paper);
+}
+.offline-card {
+  width: min(100%, 440px);
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: center;
+}
+.offline-card .brand-symbol {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 22px;
+  border-radius: 13px;
+}
+.offline-card h1 {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+.offline-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.offline-card a {
+  display: inline-flex;
+  margin-top: 22px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .pwa-controls {
+    right: 12px;
+    bottom: 12px;
+    max-width: min(300px, calc(100vw - 24px));
+  }
+}
