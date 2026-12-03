@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
   WEEKDAYS,
@@ -12,7 +13,7 @@ import {
   type Weekday,
 } from "../types";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
-import { readWorkspace, writeWorkspace } from "../lib/workspace-storage";
+import { readWorkspace, WORKSPACE_STORAGE_KEY, writeWorkspace } from "../lib/workspace-storage";
 
 const NAVIGATION: ReadonlyArray<{
   id: NavigationSection;
@@ -45,28 +46,99 @@ function getGreeting(): string {
   return "Good evening";
 }
 
-export function StudentWorkspace() {
-  const [workspace, setWorkspace] = useState<StudentWorkspaceData>(EMPTY_WORKSPACE);
-  const [isReady, setIsReady] = useState(false);
-  const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
-  const [todayLabel, setTodayLabel] = useState("");
-  const [greeting, setGreeting] = useState("Welcome");
-  const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    setWorkspace(readWorkspace(window.localStorage));
-    setTodayLabel(getTodayLabel());
-    setGreeting(getGreeting());
-    setIsReady(true);
-  }, []);
+const workspaceListeners = new Set<() => void>();
+let cachedWorkspace: StudentWorkspaceData = EMPTY_WORKSPACE;
+let hasLoadedWorkspace = false;
 
-  useEffect(() => {
-    if (isReady) {
-      writeWorkspace(window.localStorage, workspace);
+function getWorkspaceSnapshot(): StudentWorkspaceData {
+  if (typeof window === "undefined") return EMPTY_WORKSPACE;
+
+  if (!hasLoadedWorkspace) {
+    cachedWorkspace = readWorkspace(window.localStorage);
+    hasLoadedWorkspace = true;
+  }
+
+  return cachedWorkspace;
+}
+
+function subscribeToWorkspace(onChange: () => void): () => void {
+  workspaceListeners.add(onChange);
+
+  function handleStorage(event: StorageEvent) {
+    if (event.key === WORKSPACE_STORAGE_KEY || event.key === null) {
+      cachedWorkspace = readWorkspace(window.localStorage);
+      hasLoadedWorkspace = true;
+      onChange();
     }
-  }, [isReady, workspace]);
+  }
 
-  const today = toWeekday(new Date());
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    workspaceListeners.delete(onChange);
+    window.removeEventListener("storage", handleStorage);
+  };
+}
+
+function updateWorkspace(
+  updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
+): void {
+  const nextWorkspace = updater(getWorkspaceSnapshot());
+  cachedWorkspace = nextWorkspace;
+  hasLoadedWorkspace = true;
+  writeWorkspace(window.localStorage, nextWorkspace);
+  workspaceListeners.forEach((listener) => listener());
+}
+
+function getServerWorkspaceSnapshot(): StudentWorkspaceData {
+  return EMPTY_WORKSPACE;
+}
+
+function subscribeToClock(onChange: () => void): () => void {
+  const intervalId = window.setInterval(onChange, 60_000);
+  return () => window.clearInterval(intervalId);
+}
+
+function getServerTodayLabel(): string {
+  return "Your academic day, organised.";
+}
+
+function getServerGreeting(): string {
+  return "Welcome";
+}
+
+function getTodayWeekday(): Weekday {
+  return toWeekday(new Date());
+}
+
+function getServerTodayWeekday(): Weekday {
+  return 1;
+}
+
+export function StudentWorkspace() {
+  const workspace = useSyncExternalStore(
+    subscribeToWorkspace,
+    getWorkspaceSnapshot,
+    getServerWorkspaceSnapshot,
+  );
+  const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
+  const [notice, setNotice] = useState("");
+  const todayLabel = useSyncExternalStore(
+    subscribeToClock,
+    getTodayLabel,
+    getServerTodayLabel,
+  );
+  const greeting = useSyncExternalStore(
+    subscribeToClock,
+    getGreeting,
+    getServerGreeting,
+  );
+  const today = useSyncExternalStore(
+    subscribeToClock,
+    getTodayWeekday,
+    getServerTodayWeekday,
+  );
   const todaysSessions = useMemo(
     () =>
       sortSessions(workspace.sessions).filter((session) => session.weekday === today),
@@ -87,7 +159,7 @@ export function StudentWorkspace() {
   }
 
   function addCourse(course: Omit<Course, "id">) {
-    setWorkspace((current) => ({
+    updateWorkspace((current) => ({
       ...current,
       courses: [...current.courses, { ...course, id: createId() }],
     }));
@@ -99,7 +171,7 @@ export function StudentWorkspace() {
       return false;
     }
 
-    setWorkspace((current) => ({
+    updateWorkspace((current) => ({
       ...current,
       sessions: [...current.sessions, { ...session, id: createId() }],
     }));
@@ -108,7 +180,7 @@ export function StudentWorkspace() {
   }
 
   function removeSession(sessionId: string) {
-    setWorkspace((current) => ({
+    updateWorkspace((current) => ({
       ...current,
       sessions: current.sessions.filter((session) => session.id !== sessionId),
     }));
@@ -116,7 +188,7 @@ export function StudentWorkspace() {
   }
 
   function addTask(task: Omit<StudyTask, "id" | "completed">) {
-    setWorkspace((current) => ({
+    updateWorkspace((current) => ({
       ...current,
       tasks: [...current.tasks, { ...task, id: createId(), completed: false }],
     }));
@@ -124,7 +196,7 @@ export function StudentWorkspace() {
   }
 
   function toggleTask(taskId: string) {
-    setWorkspace((current) => ({
+    updateWorkspace((current) => ({
       ...current,
       tasks: current.tasks.map((task) =>
         task.id === taskId ? { ...task, completed: !task.completed } : task,
@@ -132,22 +204,13 @@ export function StudentWorkspace() {
     }));
   }
 
-  if (!isReady) {
-    return (
-      <main className="workspace-loading" aria-busy="true" aria-label="Loading your workspace">
-        <span className="loading-mark">cc</span>
-        <span>Getting your workspace ready…</span>
-      </main>
-    );
-  }
-
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="/" aria-label="Class Clock home">
+        <Link className="brand" href="/" aria-label="Class Clock home">
           <span className="brand-symbol">cc</span>
           <span className="brand-name">class<span>clock</span></span>
-        </a>
+        </Link>
 
         <div className="sidebar-label">YOUR SPACE</div>
         <nav className="main-nav" aria-label="Student workspace">
@@ -270,7 +333,7 @@ function OverviewSection({
       <div className="page-heading">
         <div>
           <p className="eyebrow">YOUR STUDENT SPACE</p>
-          <h1>{greeting}. <span>Let's make today count.</span></h1>
+          <h1>{greeting}. <span>Let&apos;s make today count.</span></h1>
           <p className="heading-subtitle">{todayLabel || "Your academic day, organised."}</p>
         </div>
         <button className="button button-primary" type="button" onClick={() => onNavigate("timetable")}>
@@ -311,7 +374,7 @@ function OverviewSection({
           <div className="panel-heading">
             <div>
               <p className="eyebrow">STAY ONE STEP AHEAD</p>
-              <h2>Today's classes</h2>
+              <h2>Today&apos;s classes</h2>
             </div>
             <button className="text-button" type="button" onClick={() => onNavigate("timetable")}>Full timetable ↗</button>
           </div>
@@ -561,7 +624,7 @@ function CoursesSection({
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">KNOW WHAT YOU'RE WORKING TOWARDS</p><h1>My courses<span>.</span></h1><p className="heading-subtitle">Keep the details of your semester close.</p></div>
+        <div><p className="eyebrow">KNOW WHAT YOU&apos;RE WORKING TOWARDS</p><h1>My courses<span>.</span></h1><p className="heading-subtitle">Keep the details of your semester close.</p></div>
         <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add course</button>
       </div>
 
@@ -644,7 +707,7 @@ function PlannerSection({
       ) : null}
 
       <div className="planner-grid">
-        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You're all caught up." description="Add a task when there's something you want to work on." action="Create a task" onAction={() => setIsFormOpen(true)} />}</section>
+        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there's something you want to work on." action="Create a task" onAction={() => setIsFormOpen(true)} />}</section>
         <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">LOOK HOW FAR YOU'VE COME</p><h2>Completed <span className="count-pill">{completedTasks.length}</span></h2></div></div>{completedTasks.length ? <div className="task-list">{completedTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <div className="completed-empty"><span aria-hidden="true">✳</span><p>Finished tasks will show up here.</p></div>}</section>
       </div>
     </>
