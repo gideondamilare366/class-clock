@@ -1,6 +1,13 @@
-const CACHE_NAME = "class-clock-static-v1";
+const CACHE_NAME = "class-clock-static-v2";
 const OFFLINE_URL = "/offline.html";
-const APP_SHELL = [OFFLINE_URL, "/icons/class-clock.svg"];
+const APP_SHELL = [
+  OFFLINE_URL,
+  "/manifest.webmanifest",
+  "/icons/class-clock.svg",
+  "/icons/class-clock-180.png",
+  "/icons/class-clock-192.png",
+  "/icons/class-clock-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -34,7 +41,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname === "/icons/class-clock.svg") {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);
@@ -50,9 +57,15 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => {
+      fetch(request).then(async (response) => {
+        if (response.ok && url.pathname === "/") {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put("/", response.clone());
+        }
+        return response;
+      }).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
-        return (await cache.match(OFFLINE_URL)) || Response.error();
+        return (await cache.match(url.pathname === "/" ? "/" : OFFLINE_URL)) || Response.error();
       }),
     );
   }
