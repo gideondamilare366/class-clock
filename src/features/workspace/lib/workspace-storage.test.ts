@@ -50,3 +50,24 @@ describe("workspace storage", () => {
     expect(WORKSPACE_STORAGE_KEY).toBe("class-clock.student-workspace.v1");
   });
 });
+
+
+describe("workspace storage write failures", () => {
+  it("reports when browser storage accepts the workspace", () => {
+    const storage = createMemoryStorage();
+
+    expect(writeWorkspace(storage, EMPTY_WORKSPACE)).toBe(true);
+  });
+
+  it("returns false instead of throwing when browser storage is unavailable", () => {
+    const storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("Storage quota exceeded");
+      },
+    };
+
+    expect(() => writeWorkspace(storage, EMPTY_WORKSPACE)).not.toThrow();
+    expect(writeWorkspace(storage, EMPTY_WORKSPACE)).toBe(false);
+  });
+});
