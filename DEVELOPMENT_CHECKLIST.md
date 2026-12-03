@@ -250,3 +250,14 @@ This progress log applies only to the student application. It does not report th
 - [ ] Confirm backend project ownership, schema, and authentication configuration before cloud persistence.
 
 **Important:** All current workspace records are saved only in the browser that created them. This is not account-based or synchronized storage. No student records are preloaded. Admin Panel and Super Admin Panel remain outside this branch.
+
+
+### 2026-12-03 — Student PWA foundation
+- [x] Chose an installable Progressive Web App as the student application's delivery model; the product remains a web application, not a native wrapper.
+- [x] Added the Next.js web app manifest with the Class Clock identity, standalone display mode, launch URL, and existing forest-green/lime theme.
+- [x] Added original, programmatically drawn 192px and 512px Class Clock icons. No AI-generated pictures, illustrations, or videos were used.
+- [x] Added service-worker registration, a versioned same-origin asset/navigation cache, and an offline recovery route.
+- [x] Added an installation control with browser-prompt support and manual instructions for platforms without that API.
+- [ ] Verify install, update, standalone launch, and offline recovery on supported Android, iOS, and desktop browsers.
+- [ ] Revisit service-worker navigation caching before adding authentication or private server-rendered student data.
+- [ ] Select and approve the official domain, hosting, HTTPS configuration, and production budget before launch.
