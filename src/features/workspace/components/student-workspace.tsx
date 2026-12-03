@@ -201,7 +201,8 @@ export function StudentWorkspace() {
               courses={workspace.courses}
               sessions={todaysSessions}
               tasks={upcomingTasks}
-              totalTasks={workspace.tasks.length}
+              pendingTaskCount={workspace.tasks.filter((task) => !task.completed).length}
+              completedTaskCount={workspace.tasks.filter((task) => task.completed).length}
               onNavigate={setActiveSection}
               onToggleTask={toggleTask}
             />
@@ -246,7 +247,8 @@ type OverviewProps = {
   courses: Course[];
   sessions: ClassSession[];
   tasks: StudyTask[];
-  totalTasks: number;
+  pendingTaskCount: number;
+  completedTaskCount: number;
   onNavigate: (section: NavigationSection) => void;
   onToggleTask: (taskId: string) => void;
 };
@@ -257,11 +259,11 @@ function OverviewSection({
   courses,
   sessions,
   tasks,
-  totalTasks,
+  pendingTaskCount,
+  completedTaskCount,
   onNavigate,
   onToggleTask,
 }: OverviewProps) {
-  const completedTasks = totalTasks - tasks.length;
 
   return (
     <>
@@ -300,8 +302,8 @@ function OverviewSection({
       <div className="stat-grid">
         <StatCard label="My courses" value={String(courses.length).padStart(2, "0")} detail="Courses in this semester" icon="▤" />
         <StatCard label="Classes today" value={String(sessions.length).padStart(2, "0")} detail="On your timetable" icon="▦" />
-        <StatCard label="Study tasks" value={String(tasks.length).padStart(2, "0")} detail="Tasks still to do" icon="✓" />
-        <StatCard label="Completed" value={String(completedTasks).padStart(2, "0")} detail="Tasks checked off" icon="✳" />
+        <StatCard label="Study tasks" value={String(pendingTaskCount).padStart(2, "0")} detail="Tasks still to do" icon="✓" />
+        <StatCard label="Completed" value={String(completedTaskCount).padStart(2, "0")} detail="Tasks checked off" icon="✳" />
       </div>
 
       <div className="overview-grid">
