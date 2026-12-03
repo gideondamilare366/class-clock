@@ -1,0 +1,109 @@
+import { EMPTY_WORKSPACE, type StudentWorkspaceData } from "../types";
+
+export const WORKSPACE_STORAGE_KEY = "class-clock.student-workspace.v1";
+
+type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
+  try {
+    const rawValue = storage.getItem(WORKSPACE_STORAGE_KEY);
+
+    if (!rawValue) {
+      return cloneEmptyWorkspace();
+    }
+
+    const parsed: unknown = JSON.parse(rawValue);
+
+    if (!isWorkspaceData(parsed)) {
+      return cloneEmptyWorkspace();
+    }
+
+    return {
+      courses: parsed.courses,
+      sessions: parsed.sessions,
+      tasks: parsed.tasks,
+    };
+  } catch {
+    return cloneEmptyWorkspace();
+  }
+}
+
+export function writeWorkspace(
+  storage: StorageLike,
+  workspace: StudentWorkspaceData,
+): void {
+  storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace));
+}
+
+function cloneEmptyWorkspace(): StudentWorkspaceData {
+  return {
+    courses: [...EMPTY_WORKSPACE.courses],
+    sessions: [...EMPTY_WORKSPACE.sessions],
+    tasks: [...EMPTY_WORKSPACE.tasks],
+  };
+}
+
+function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+
+  return (
+    Array.isArray(candidate.courses) &&
+    candidate.courses.every(isCourse) &&
+    Array.isArray(candidate.sessions) &&
+    candidate.sessions.every(isSession) &&
+    Array.isArray(candidate.tasks) &&
+    candidate.tasks.every(isTask)
+  );
+}
+
+function isCourse(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const course = value as Record<string, unknown>;
+  return (
+    typeof course.id === "string" &&
+    typeof course.code === "string" &&
+    typeof course.title === "string" &&
+    typeof course.units === "number" &&
+    Number.isInteger(course.units) &&
+    course.units > 0
+  );
+}
+
+function isSession(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const session = value as Record<string, unknown>;
+  return (
+    typeof session.id === "string" &&
+    typeof session.courseId === "string" &&
+    typeof session.weekday === "number" &&
+    session.weekday >= 1 &&
+    session.weekday <= 7 &&
+    typeof session.startTime === "string" &&
+    typeof session.endTime === "string" &&
+    typeof session.room === "string"
+  );
+}
+
+function isTask(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const task = value as Record<string, unknown>;
+  return (
+    typeof task.id === "string" &&
+    typeof task.title === "string" &&
+    typeof task.dueDate === "string" &&
+    typeof task.completed === "boolean"
+  );
+}
