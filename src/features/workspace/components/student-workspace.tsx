@@ -83,12 +83,14 @@ function subscribeToWorkspace(onChange: () => void): () => void {
 
 function updateWorkspace(
   updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
-): void {
+): boolean {
   const nextWorkspace = updater(getWorkspaceSnapshot());
+  const isSaved = writeWorkspace(window.localStorage, nextWorkspace);
+
   cachedWorkspace = nextWorkspace;
   hasLoadedWorkspace = true;
-  writeWorkspace(window.localStorage, nextWorkspace);
   workspaceListeners.forEach((listener) => listener());
+  return isSaved;
 }
 
 function getServerWorkspaceSnapshot(): StudentWorkspaceData {
@@ -124,6 +126,7 @@ export function StudentWorkspace() {
   );
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
   const [notice, setNotice] = useState("");
+  const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(true);
   const todayLabel = useSyncExternalStore(
     subscribeToClock,
     getTodayLabel,
@@ -159,11 +162,12 @@ export function StudentWorkspace() {
   }
 
   function addCourse(course: Omit<Course, "id">) {
-    updateWorkspace((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       courses: [...current.courses, { ...course, id: createId() }],
     }));
-    showNotice("Course added to your workspace.");
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Course added to your workspace." : "Course added for this session, but could not be saved on this device.");
   }
 
   function addSession(session: Omit<ClassSession, "id">): boolean {
@@ -171,37 +175,41 @@ export function StudentWorkspace() {
       return false;
     }
 
-    updateWorkspace((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       sessions: [...current.sessions, { ...session, id: createId() }],
     }));
-    showNotice("Class added to your timetable.");
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Class added to your timetable." : "Class added for this session, but could not be saved on this device.");
     return true;
   }
 
   function removeSession(sessionId: string) {
-    updateWorkspace((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       sessions: current.sessions.filter((session) => session.id !== sessionId),
     }));
-    showNotice("Class removed.");
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Class removed." : "Class removed for this session, but the change could not be saved.");
   }
 
   function addTask(task: Omit<StudyTask, "id" | "completed">) {
-    updateWorkspace((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       tasks: [...current.tasks, { ...task, id: createId(), completed: false }],
     }));
-    showNotice("Study task added.");
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Study task added." : "Task added for this session, but could not be saved on this device.");
   }
 
   function toggleTask(taskId: string) {
-    updateWorkspace((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       tasks: current.tasks.map((task) =>
         task.id === taskId ? { ...task, completed: !task.completed } : task,
       ),
     }));
+    setIsWorkspaceSaved(isSaved);
   }
 
   return (
@@ -251,7 +259,7 @@ export function StudentWorkspace() {
         <header className="topbar">
           <div className="breadcrumb">Workspace <span>/</span> {NAVIGATION.find((item) => item.id === activeSection)?.label}</div>
           <div className="topbar-right">
-            <span className="local-badge"><span /> Saved on this device</span>
+            <span className={isWorkspaceSaved ? "local-badge" : "local-badge local-badge-warning"}><span /> {isWorkspaceSaved ? "Saved on this device" : "Changes not saved"}</span>
             <div className="avatar avatar-small" aria-hidden="true">S</div>
           </div>
         </header>
