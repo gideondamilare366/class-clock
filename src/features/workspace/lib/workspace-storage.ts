@@ -31,8 +31,13 @@ export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
 export function writeWorkspace(
   storage: StorageLike,
   workspace: StudentWorkspaceData,
-): void {
-  storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace));
+): boolean {
+  try {
+    storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function cloneEmptyWorkspace(): StudentWorkspaceData {
