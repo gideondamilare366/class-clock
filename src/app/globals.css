@@ -114,6 +114,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .topbar-right { display: flex; align-items: center; gap: 17px; }
 .local-badge { display: inline-flex; align-items: center; gap: 7px; color: #65756c; font-size: 10px; }
 .local-badge span { width: 7px; height: 7px; border-radius: 50%; background: #70a66b; }
+.local-badge-warning { color: var(--danger); }
+.local-badge-warning span { background: var(--danger); }
 .avatar-small { width: 31px; height: 31px; }
 .content-area { width: min(1440px, 100%); flex: 1; margin: 0 auto; padding: 37px 42px 54px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin-bottom: 25px; }
