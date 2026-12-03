@@ -40,10 +40,7 @@ export function ConsoleShell({ scope, children }: ConsoleShellProps) {
             <span className="note-rule" />
             <p>{isSuperAdmin ? "Govern the platform. Protect every boundary." : "Keep academic operations clear and accountable."}</p>
           </div>
-          <Link className="scope-switch" href={isSuperAdmin ? "/admin" : "/super-admin"}>
-            <span className="scope-switch-label">{isSuperAdmin ? "Operational console" : "Platform governance"}</span>
-            <span aria-hidden="true">↗</span>
-          </Link>
+          <p className="scope-boundary">Separate role previews. Navigation does not grant access.</p>
           <div className="identity-row">
             <span className="identity-avatar">CC</span>
             <span><strong>Console preview</strong><small>Not authenticated</small></span>
