@@ -51,11 +51,27 @@ const workspaceListeners = new Set<() => void>();
 let cachedWorkspace: StudentWorkspaceData = EMPTY_WORKSPACE;
 let hasLoadedWorkspace = false;
 
+function readBrowserWorkspace(): StudentWorkspaceData {
+  try {
+    return readWorkspace(window.localStorage);
+  } catch {
+    return EMPTY_WORKSPACE;
+  }
+}
+
+function writeBrowserWorkspace(workspace: StudentWorkspaceData): boolean {
+  try {
+    return writeWorkspace(window.localStorage, workspace);
+  } catch {
+    return false;
+  }
+}
+
 function getWorkspaceSnapshot(): StudentWorkspaceData {
   if (typeof window === "undefined") return EMPTY_WORKSPACE;
 
   if (!hasLoadedWorkspace) {
-    cachedWorkspace = readWorkspace(window.localStorage);
+    cachedWorkspace = readBrowserWorkspace();
     hasLoadedWorkspace = true;
   }
 
@@ -67,7 +83,7 @@ function subscribeToWorkspace(onChange: () => void): () => void {
 
   function handleStorage(event: StorageEvent) {
     if (event.key === WORKSPACE_STORAGE_KEY || event.key === null) {
-      cachedWorkspace = readWorkspace(window.localStorage);
+      cachedWorkspace = readBrowserWorkspace();
       hasLoadedWorkspace = true;
       onChange();
     }
@@ -85,7 +101,7 @@ function updateWorkspace(
   updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
 ): boolean {
   const nextWorkspace = updater(getWorkspaceSnapshot());
-  const isSaved = writeWorkspace(window.localStorage, nextWorkspace);
+  const isSaved = writeBrowserWorkspace(nextWorkspace);
 
   cachedWorkspace = nextWorkspace;
   hasLoadedWorkspace = true;
