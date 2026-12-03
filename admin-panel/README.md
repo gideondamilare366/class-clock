@@ -10,6 +10,10 @@ A standalone Next.js application for the Admin and Super Admin workspaces.
 - Course Representatives are restricted to courses explicitly assigned to them.
 - Students use the separate student application.
 
+## Application entry point
+
+The earlier static HTML proof-of-concept has been superseded by this standalone Next.js application and removed. Run and review this project through its own package scripts.
+
 ## Current status
 
 This is a frontend and architecture foundation. It does not connect to Supabase, authenticate users, or perform live administrative mutations. The interface labels this limitation explicitly. No real student records or fabricated metrics are included.
