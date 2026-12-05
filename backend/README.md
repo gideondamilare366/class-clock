@@ -1,3 +1,5 @@
+> **Legacy / inactive:** This Cloudflare Workers + Hono + Neon implementation is not the active Class Clock backend. The product owner selected the shared Supabase project instead. Do not extend, deploy, connect frontends to, or provision production resources for this legacy backend. The active architecture and migrations are in [../docs/SUPABASE_ARCHITECTURE.md](../docs/SUPABASE_ARCHITECTURE.md). Keep this folder only as historical work until the repository owner explicitly approves its removal.
+
 # Class Clock API
 
 The shared API for the separate student and administration frontends.
