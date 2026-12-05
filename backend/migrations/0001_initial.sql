@@ -673,8 +673,12 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $func$
 BEGIN
-  IF NEW.assigned_by_user_id IS DISTINCT FROM app.current_user_id() THEN
-    RAISE EXCEPTION 'assigned_by_user_id must match the authenticated actor';
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.assigned_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'assigned_by_user_id must match the authenticated actor';
+    END IF;
+  ELSIF NEW.assigned_by_user_id IS DISTINCT FROM OLD.assigned_by_user_id THEN
+    RAISE EXCEPTION 'assigned_by_user_id is immutable';
   END IF;
   RETURN NEW;
 END
