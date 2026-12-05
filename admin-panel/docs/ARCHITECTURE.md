@@ -4,7 +4,7 @@
 
 The Admin Panel and Super Admin Panel are developed as a standalone application under `admin-panel/`. They are not routes or components inside the student application. The student application remains owned by the co-developer and is not modified by this project.
 
-The applications may use the same approved Supabase backend, but they retain separate frontend deployments and explicit data contracts. A shared backend does not imply shared UI ownership or unrestricted data access.
+The applications use one shared, versioned Cloudflare Workers API backed by PostgreSQL through Hyperdrive. They retain separate frontend deployments and explicit data contracts. A shared backend does not imply shared UI ownership or unrestricted data access.
 
 ## 2. Role model
 
@@ -29,16 +29,16 @@ The Admin and Super Admin routes share visual primitives but have separate navig
 
 ## 4. Backend integration gate
 
-Supabase is the planned shared backend, not a project assumed to belong to this developer. Before any connection or migration:
+The shared backend is being built as Cloudflare Workers + Hono + Hyperdrive + Neon PostgreSQL. Before connecting either frontend:
 
-1. Obtain explicit access and confirm project/environment ownership.
-2. Inspect existing schema, migrations, Auth providers, JWT claims, RLS policies, functions, triggers and storage policies.
-3. Map the existing student identity to administrative identities without duplicating accounts.
+1. Provision separate development and production database environments.
+2. Review migrations and the identity schema.
+3. Map student and administrative identities without duplicating accounts.
 4. Agree canonical institution, department, course, semester and timetable identifiers.
-5. Define least-privilege RLS and server-side permission checks.
+5. Enforce least-privilege server authorization and PostgreSQL RLS.
 6. Add integration tests for allowed and denied access, including cross-institution and cross-course attempts.
 
-No schema or credentials are invented in this foundation.
+No production credentials or student records are committed to the repository.
 
 ## 5. Security architecture
 
