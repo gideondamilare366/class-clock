@@ -18,8 +18,7 @@ CREATE TABLE institutions (
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('active', 'suspended', 'archived')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (id, id)
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE campuses (
@@ -121,12 +120,13 @@ CREATE TABLE platform_roles (
 );
 
 CREATE TABLE student_profiles (
-  user_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
   institution_id TEXT NOT NULL,
   department_id TEXT,
   matric_number TEXT NOT NULL,
   academic_level TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, institution_id),
   UNIQUE (institution_id, matric_number),
   FOREIGN KEY (user_id, institution_id)
     REFERENCES institution_memberships(user_id, institution_id) ON DELETE RESTRICT,
@@ -230,7 +230,8 @@ CREATE TABLE timetable_entries (
   CHECK (starts_at < ends_at),
   CHECK (
     (status = 'published' AND published_at IS NOT NULL AND published_by_user_id IS NOT NULL)
-    OR status <> 'published'
+    OR (status = 'draft' AND published_at IS NULL AND published_by_user_id IS NULL)
+    OR status = 'cancelled'
   )
 );
 
@@ -380,7 +381,16 @@ ALTER TABLE audit_events FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY user_profiles_read ON user_profiles FOR SELECT
   USING (id = app.current_user_id()
-    OR (app.current_institution_id() IS NOT NULL AND app.has_institution_role('admin'))
+    OR (
+      app.current_institution_id() IS NOT NULL
+      AND app.has_institution_role('admin')
+      AND EXISTS (
+        SELECT 1 FROM institution_memberships im
+        WHERE im.user_id = user_profiles.id
+          AND im.institution_id = app.current_institution_id()
+          AND im.status = 'active'
+      )
+    )
     OR app.is_super_admin());
 
 CREATE POLICY institutions_read ON institutions FOR SELECT
@@ -423,8 +433,18 @@ CREATE POLICY memberships_read ON institution_memberships FOR SELECT
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin());
 CREATE POLICY memberships_admin_write ON institution_memberships FOR ALL
-  USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
-  WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
+  USING (
+    (institution_id = app.current_institution_id()
+      AND app.has_institution_role('admin')
+      AND role IN ('student', 'course_representative'))
+    OR app.is_super_admin()
+  )
+  WITH CHECK (
+    (institution_id = app.current_institution_id()
+      AND app.has_institution_role('admin')
+      AND role IN ('student', 'course_representative'))
+    OR app.is_super_admin()
+  );
 
 CREATE POLICY platform_roles_read ON platform_roles FOR SELECT
   USING (user_id = app.current_user_id() OR app.is_super_admin());
@@ -493,7 +513,35 @@ CREATE POLICY timetable_admin_or_rep_write ON timetable_entries FOR ALL
 
 CREATE POLICY announcements_read ON announcements FOR SELECT
   USING (
-    (institution_id = app.current_institution_id() AND status = 'published')
+    (
+      institution_id = app.current_institution_id()
+      AND status = 'published'
+      AND (
+        audience = 'institution'
+        OR (
+          audience = 'department'
+          AND EXISTS (
+            SELECT 1 FROM student_profiles sp
+            WHERE sp.user_id = app.current_user_id()
+              AND sp.institution_id = announcements.institution_id
+              AND sp.department_id = announcements.department_id
+          )
+        )
+        OR (
+          audience = 'course'
+          AND (
+            EXISTS (
+              SELECT 1 FROM course_enrollments ce
+              WHERE ce.student_user_id = app.current_user_id()
+                AND ce.institution_id = announcements.institution_id
+                AND ce.course_offering_id = announcements.course_offering_id
+                AND ce.status = 'enrolled'
+            )
+            OR app.is_course_representative(announcements.course_offering_id)
+          )
+        )
+      )
+    )
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin()
   );
