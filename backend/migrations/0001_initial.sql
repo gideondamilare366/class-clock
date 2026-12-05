@@ -336,14 +336,93 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $$
+AS $
   SELECT EXISTS (
     SELECT 1 FROM public.course_representative_assignments cra
     WHERE cra.user_id = app.current_user_id()
       AND cra.institution_id = app.current_institution_id()
       AND cra.course_offering_id = offering_id
   )
-$$;
+$;
+
+CREATE OR REPLACE FUNCTION app.enforce_student_membership_role()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.institution_memberships im
+    WHERE im.user_id = NEW.user_id
+      AND im.institution_id = NEW.institution_id
+      AND im.role = 'student'
+      AND im.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'student profile requires an active student membership';
+  END IF;
+  RETURN NEW;
+END
+$;
+
+CREATE TRIGGER student_profile_requires_student_membership
+BEFORE INSERT OR UPDATE ON student_profiles
+FOR EACH ROW EXECUTE FUNCTION app.enforce_student_membership_role();
+
+CREATE OR REPLACE FUNCTION app.enforce_course_enrollment_student_role()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.institution_memberships im
+    WHERE im.user_id = NEW.student_user_id
+      AND im.institution_id = NEW.institution_id
+      AND im.role = 'student'
+      AND im.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'course enrollment requires an active student membership';
+  END IF;
+  RETURN NEW;
+END
+$;
+
+CREATE TRIGGER course_enrollment_requires_student_membership
+BEFORE INSERT OR UPDATE ON course_enrollments
+FOR EACH ROW EXECUTE FUNCTION app.enforce_course_enrollment_student_role();
+
+CREATE OR REPLACE FUNCTION app.enforce_course_representative_role()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.institution_memberships im
+    WHERE im.user_id = NEW.user_id
+      AND im.institution_id = NEW.institution_id
+      AND im.role = 'course_representative'
+      AND im.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'course representative assignment requires an active representative membership';
+  END IF;
+  RETURN NEW;
+END
+$;
+
+CREATE TRIGGER assignment_requires_course_representative_membership
+BEFORE INSERT OR UPDATE ON course_representative_assignments
+FOR EACH ROW EXECUTE FUNCTION app.enforce_course_representative_role();
+
+REVOKE ALL ON FUNCTION app.is_super_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.has_institution_role(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.is_course_representative(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.enforce_student_membership_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.enforce_course_enrollment_student_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.enforce_course_representative_role() FROM PUBLIC;
 
 ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_profiles FORCE ROW LEVEL SECURITY;
@@ -392,6 +471,13 @@ CREATE POLICY user_profiles_read ON user_profiles FOR SELECT
       )
     )
     OR app.is_super_admin());
+
+
+CREATE POLICY user_profiles_self_insert ON user_profiles FOR INSERT
+  WITH CHECK (id = app.current_user_id());
+CREATE POLICY user_profiles_self_update ON user_profiles FOR UPDATE
+  USING (id = app.current_user_id())
+  WITH CHECK (id = app.current_user_id());
 
 CREATE POLICY institutions_read ON institutions FOR SELECT
   USING (id = app.current_institution_id() OR app.is_super_admin());
@@ -573,6 +659,7 @@ GRANT SELECT ON institutions, campuses, faculties, departments, academic_session
   user_profiles, institution_memberships, platform_roles, student_profiles, courses,
   course_offerings, course_enrollments, course_representative_assignments, venues,
   timetable_entries, announcements, audit_events TO class_clock_runtime;
+GRANT INSERT, UPDATE ON user_profiles TO class_clock_runtime;
 GRANT INSERT, UPDATE, DELETE ON campuses, faculties, departments, academic_sessions, semesters,
   institution_memberships, student_profiles, courses, course_offerings, course_enrollments,
   course_representative_assignments, venues, timetable_entries, announcements TO class_clock_runtime;
