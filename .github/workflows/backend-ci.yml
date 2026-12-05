@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feat/**"
+      - "fix/**"
     paths:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
@@ -48,10 +49,14 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Apply PostgreSQL migration
+      - name: Apply initial PostgreSQL migration
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d class_clock -v ON_ERROR_STOP=1 -f migrations/0001_initial.sql
+      - name: Apply runtime privilege hardening migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d class_clock -v ON_ERROR_STOP=1 -f migrations/0002_harden_runtime_privileges.sql
       - name: Run unit and database transaction tests
         run: npm test
       - name: Run TypeScript checks
