@@ -53,3 +53,16 @@ The Neon CLI cannot create a Cloudflare Hyperdrive binding. Create a Hyperdrive 
 - Caching: disabled
 
 Do not paste the database password into GitHub or source code. Add the resulting Hyperdrive ID as the Worker binding after it is created.
+
+## Health check function
+
+The `healthcheck` Neon Function is protected by the `NEON_HEALTHCHECK_TOKEN` secret. Its full check performs a database query, verifies that Managed Auth responds, writes/reads/deletes a temporary object in the private bucket, and seals a harmless Realtime query. It reports AI Gateway configuration without sending a billable inference request.
+
+Call it with:
+
+```bash
+curl -H "Authorization: Bearer $NEON_HEALTHCHECK_TOKEN" \
+  "https://$NEON_BRANCH_ID-healthcheck$NEON_FUNCTION_HOST_SUFFIX/health"
+```
+
+Do not expose the health-check token in browser code or logs.
