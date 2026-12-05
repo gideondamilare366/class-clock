@@ -595,7 +595,7 @@ CREATE POLICY rep_assignments_admin_write ON course_representative_assignments F
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY venues_read ON venues FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY venues_admin_write ON venues FOR ALL
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
