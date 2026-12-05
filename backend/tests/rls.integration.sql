@@ -124,6 +124,22 @@ END
 $$;
 ROLLBACK;
 
+-- A valid user cannot switch to another institution by changing only the tenant context.
+BEGIN;
+SET LOCAL ROLE class_clock_runtime;
+SELECT set_config('app.user_id', 'student-a', true);
+SELECT set_config('app.institution_id', 'inst-b', true);
+DO $
+DECLARE visible_count INTEGER;
+BEGIN
+  SELECT count(*) INTO visible_count FROM courses;
+  IF visible_count <> 0 THEN
+    RAISE EXCEPTION 'user without membership accessed another institution';
+  END IF;
+END
+$;
+ROLLBACK;
+
 -- Missing tenant context must deny access by default.
 BEGIN;
 SET LOCAL ROLE class_clock_runtime;
