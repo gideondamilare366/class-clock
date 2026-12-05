@@ -6,7 +6,7 @@ The shared API for the separate student and administration frontends.
 
 The Worker API shell and PostgreSQL tenant foundation are implemented. The initial migration, RLS tests, and transaction-local tenant context are verified against a disposable PostgreSQL service in GitHub Actions.
 
-The API does not yet expose authentication, student-data endpoints, or production database access. A real Neon database and Cloudflare Hyperdrive binding still need to be provisioned and verified.
+The production Neon database and core schema are provisioned. The restricted application role has been verified. Cloudflare Hyperdrive is not yet created, so the Worker does not have production database connectivity. The API currently exposes liveness and readiness checks only; authentication and student-data endpoints are not yet implemented.
 
 ## Runtime and data platform
 
@@ -45,4 +45,10 @@ All requests are untrusted. The API will enforce identity, role and institution/
 
 ## Deployment status
 
-No Neon database, Hyperdrive configuration, Worker deployment, custom domain, or production secret has been created. Provision these only after the schema, authentication model, and environment separation have been reviewed.
+- Neon PostgreSQL schema and restricted application role: provisioned and verified.
+- Cloudflare account: connected; no Hyperdrive configuration exists yet.
+- Worker binding: conditionally declared in `cloudflare.config.ts`; set `CLOUDFLARE_HYPERDRIVE_ID` after provisioning.
+- Worker deployment and custom API domain: not yet completed.
+- Student authentication and data routes: not yet implemented.
+
+The `GET /health/ready` route returns HTTP 503 until the Hyperdrive binding is configured, then runs a harmless `SELECT 1` check. Never use the database owner role or enable Hyperdrive query caching for tenant-context transactions.
