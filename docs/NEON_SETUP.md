@@ -44,7 +44,17 @@ The CLI should preserve the existing project link and pull the branch's Neon-man
 
 ## Cloudflare Hyperdrive
 
-The Neon CLI cannot create a Cloudflare Hyperdrive binding. Create a Hyperdrive configuration in the Cloudflare account using:
+Cloudflare Hyperdrive is the next infrastructure step. The account currently has no Hyperdrive configurations, so the Worker cannot reach the production database through Cloudflare yet. The Cloudflare API create request requires the database password; that credential-bearing request was not submitted from this environment. Create the resource in the Cloudflare dashboard (Workers & Pages → Hyperdrive → Create configuration) or run the command below from an authenticated terminal. Use the direct Neon connection host, not the pooled hostname. Do not paste the password into GitHub, chat, or source files.
+
+CLI alternative (run in a secure terminal; the connection string is a secret):
+
+\`\`\`bash
+npx wrangler hyperdrive create class-clock-neon-production --connection-string='postgresql://class_clock_app:<PASSWORD>@<DIRECT_NEON_HOST>:5432/neondb?sslmode=require' --caching-disabled
+\`\`\`
+
+After creation, copy the returned Hyperdrive ID into the Cloudflare deployment environment as \`CLOUDFLARE_HYPERDRIVE_ID\`. The checked-in \`backend/cloudflare.config.ts\` conditionally attaches the \`HYPERDRIVE\` binding when this value is present. Then deploy the Worker and verify \`GET /health/ready\` returns HTTP 200.
+
+Create the Hyperdrive configuration using:
 - Database: `neondb`
 - Role: `class_clock_app`
 - Host: the direct Neon compute host (remove `-pooler` from the connection host)
