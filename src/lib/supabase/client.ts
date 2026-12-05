@@ -1,3 +1,4 @@
+import type { Database } from "@/types/database.types";
 import { createBrowserClient } from "@supabase/ssr";
 
 export function createClient() {
@@ -8,5 +9,5 @@ export function createClient() {
     throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   }
 
-  return createBrowserClient(url, publishableKey);
+  return createBrowserClient<Database>(url, publishableKey);
 }
