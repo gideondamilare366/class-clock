@@ -456,6 +456,7 @@ export type Database = {
           data: NonNullable<Json>
           id: string
           read_at: string | null
+          reminder_id: string | null
           title: string
           user_id: string
         }
@@ -467,6 +468,7 @@ export type Database = {
           data?: NonNullable<Json>
           id?: string
           read_at?: string | null
+          reminder_id?: string | null
           title: string
           user_id: string
         }
@@ -477,10 +479,19 @@ export type Database = {
           data?: NonNullable<Json>
           id?: string
           read_at?: string | null
+          reminder_id?: string | null
           title?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notifications_reminder_id_fkey"
+            columns: ["reminder_id"]
+            isOneToOne: true
+            referencedRelation: "reminders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       platform_roles: {
         Row: {
