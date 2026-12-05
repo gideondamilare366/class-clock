@@ -451,9 +451,6 @@ REVOKE ALL ON FUNCTION app.is_course_representative(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_student_membership_role() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_course_enrollment_student_role() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_course_representative_role() FROM PUBLIC;
-REVOKE ALL ON FUNCTION app.enforce_assignment_actor() FROM PUBLIC;
-REVOKE ALL ON FUNCTION app.enforce_timetable_actor() FROM PUBLIC;
-REVOKE ALL ON FUNCTION app.enforce_announcement_actor() FROM PUBLIC;
 
 ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_profiles FORCE ROW LEVEL SECURITY;
