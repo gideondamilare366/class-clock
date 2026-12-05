@@ -7,12 +7,14 @@ INSERT INTO institutions (id, name, slug) VALUES
 INSERT INTO user_profiles (id, display_name) VALUES
   ('student-a', 'Student A'),
   ('student-b', 'Student B'),
-  ('admin-a', 'Admin A');
+  ('admin-a', 'Admin A'),
+  ('rep-a', 'Representative A');
 
 INSERT INTO institution_memberships (id, institution_id, user_id, role) VALUES
   ('member-a', 'inst-a', 'student-a', 'student'),
   ('member-b', 'inst-b', 'student-b', 'student'),
-  ('admin-member-a', 'inst-a', 'admin-a', 'admin');
+  ('admin-member-a', 'inst-a', 'admin-a', 'admin'),
+  ('rep-member-a', 'inst-a', 'rep-a', 'course_representative');
 
 INSERT INTO student_profiles (user_id, institution_id, matric_number) VALUES
   ('student-a', 'inst-a', 'FUADSI/A/001'),
@@ -22,12 +24,21 @@ INSERT INTO courses (id, institution_id, code, title, credit_units) VALUES
   ('course-a', 'inst-a', 'COS201', 'Computer Science A', 3),
   ('course-b', 'inst-b', 'COS201', 'Computer Science B', 3);
 
+INSERT INTO academic_sessions (id, institution_id, label, starts_on, ends_on)
+VALUES ('session-a', 'inst-a', '2026/2027', '2026-09-01', '2027-08-31');
+
+INSERT INTO semesters (id, institution_id, academic_session_id, name, starts_on, ends_on)
+VALUES ('semester-a', 'inst-a', 'session-a', 'First Semester', '2026-09-01', '2027-01-31');
+
+INSERT INTO course_offerings (id, institution_id, course_id, semester_id)
+VALUES ('offering-a', 'inst-a', 'course-a', 'semester-a');
+
 -- A student sees only records in their institution and their own user profile.
 BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'student-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 DECLARE visible_count INTEGER;
 DECLARE profile_count INTEGER;
 BEGIN
@@ -51,7 +62,7 @@ BEGIN
     RAISE EXCEPTION 'student should see only their active institution membership, received % memberships', visible_count;
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin can read profiles in their institution, but not another institution.
@@ -59,15 +70,15 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 DECLARE profile_count INTEGER;
 BEGIN
   SELECT count(*) INTO profile_count FROM user_profiles;
-  IF profile_count <> 2 THEN
-    RAISE EXCEPTION 'Admin should see two profiles in institution A, received %', profile_count;
+  IF profile_count <> 3 THEN
+    RAISE EXCEPTION 'Admin should see three profiles in institution A, received %', profile_count;
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin may create records in their own institution.
@@ -77,7 +88,7 @@ SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
 INSERT INTO courses (id, institution_id, code, title, credit_units)
 VALUES ('course-a2', 'inst-a', 'COS202', 'Computer Science A2', 2);
-DO $$
+DO $test$
 DECLARE visible_count INTEGER;
 BEGIN
   SELECT count(*) INTO visible_count FROM courses WHERE institution_id = 'inst-b';
@@ -85,7 +96,7 @@ BEGIN
     RAISE EXCEPTION 'Admin accessed a different institution';
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin cannot insert a course into another institution.
@@ -93,7 +104,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO courses (id, institution_id, code, title, credit_units)
@@ -103,7 +114,7 @@ BEGIN
     WHEN insufficient_privilege THEN NULL;
   END;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin cannot grant another Admin role. Only Super Admin may do that.
@@ -111,7 +122,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO institution_memberships (id, institution_id, user_id, role)
@@ -121,14 +132,83 @@ BEGIN
     WHEN insufficient_privilege THEN NULL;
   END;
 END
-$$;
+$test$;
+ROLLBACK;
+
+-- A valid user cannot switch to another institution by changing only the tenant context.
+BEGIN;
+SET LOCAL ROLE class_clock_runtime;
+SELECT set_config('app.user_id', 'student-a', true);
+SELECT set_config('app.institution_id', 'inst-b', true);
+DO $test$
+DECLARE visible_count INTEGER;
+BEGIN
+  SELECT count(*) INTO visible_count FROM courses;
+  IF visible_count <> 0 THEN
+    RAISE EXCEPTION 'user without membership accessed another institution';
+  END IF;
+END
+$test$;
+ROLLBACK;
+
+ 
+-- Audit attribution fields cannot be forged by an Admin acting for another user.
+BEGIN;
+SET LOCAL ROLE class_clock_runtime;
+SELECT set_config('app.user_id', 'admin-a', true);
+SELECT set_config('app.institution_id', 'inst-a', true);
+DO $test$
+BEGIN
+  BEGIN
+    INSERT INTO timetable_entries (
+      id, institution_id, course_offering_id, day_of_week, starts_at, ends_at,
+      status, created_by_user_id
+    ) VALUES (
+      'spoofed-entry', 'inst-a', 'offering-a', 1, '09:00', '10:00',
+      'draft', 'student-a'
+    );
+    RAISE EXCEPTION 'spoofed timetable author unexpectedly succeeded';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'spoofed timetable author unexpectedly succeeded' THEN
+      RAISE;
+    END IF;
+  END;
+
+  BEGIN
+    INSERT INTO announcements (
+      id, institution_id, title, body, audience, status, created_by_user_id
+    ) VALUES (
+      'spoofed-announcement', 'inst-a', 'Test', 'Test body',
+      'institution', 'draft', 'student-a'
+    );
+    RAISE EXCEPTION 'spoofed announcement author unexpectedly succeeded';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'spoofed announcement author unexpectedly succeeded' THEN
+      RAISE;
+    END IF;
+  END;
+
+  BEGIN
+    INSERT INTO course_representative_assignments (
+      id, institution_id, course_offering_id, user_id, assigned_by_user_id
+    ) VALUES (
+      'spoofed-assignment', 'inst-a', 'offering-a', 'rep-a', 'student-a'
+    );
+    RAISE EXCEPTION 'spoofed assignment actor unexpectedly succeeded';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'spoofed assignment actor unexpectedly succeeded' THEN
+      RAISE;
+    END IF;
+  END;
+END
+$test$;
 ROLLBACK;
 
 -- Missing tenant context must deny access by default.
 BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'student-a', true);
-DO $$
+DO $test$
 DECLARE visible_count INTEGER;
 BEGIN
   SELECT count(*) INTO visible_count FROM courses;
@@ -136,5 +216,5 @@ BEGIN
     RAISE EXCEPTION 'missing institution context must return no rows';
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;

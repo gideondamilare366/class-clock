@@ -3,13 +3,13 @@
 
 CREATE SCHEMA IF NOT EXISTS app;
 
-DO $$
+DO $func$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'class_clock_runtime') THEN
     CREATE ROLE class_clock_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION;
   END IF;
 END
-$$;
+$func$;
 
 CREATE TABLE institutions (
   id TEXT PRIMARY KEY,
@@ -246,6 +246,7 @@ CREATE TABLE announcements (
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft', 'published', 'archived')),
   created_by_user_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE RESTRICT,
+  published_by_user_id TEXT REFERENCES user_profiles(id) ON DELETE RESTRICT,
   published_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (id, institution_id),
@@ -253,6 +254,11 @@ CREATE TABLE announcements (
     REFERENCES departments(id, institution_id) ON DELETE RESTRICT,
   FOREIGN KEY (course_offering_id, institution_id)
     REFERENCES course_offerings(id, institution_id) ON DELETE RESTRICT,
+  CHECK (
+    (status = 'published' AND published_at IS NOT NULL AND published_by_user_id IS NOT NULL)
+    OR (status = 'draft' AND published_at IS NULL AND published_by_user_id IS NULL)
+    OR status = 'archived'
+  ),
   CHECK (
     (audience = 'institution' AND department_id IS NULL AND course_offering_id IS NULL)
     OR (audience = 'department' AND department_id IS NOT NULL AND course_offering_id IS NULL)
@@ -288,17 +294,17 @@ CREATE OR REPLACE FUNCTION app.current_user_id()
 RETURNS TEXT
 LANGUAGE SQL
 STABLE
-AS $$
+AS $func$
   SELECT NULLIF(current_setting('app.user_id', true), '')
-$$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.current_institution_id()
 RETURNS TEXT
 LANGUAGE SQL
 STABLE
-AS $$
+AS $func$
   SELECT NULLIF(current_setting('app.institution_id', true), '')
-$$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.is_super_admin()
 RETURNS BOOLEAN
@@ -306,13 +312,13 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $$
+AS $func$
   SELECT EXISTS (
     SELECT 1 FROM public.platform_roles pr
     WHERE pr.user_id = app.current_user_id()
       AND pr.role = 'super_admin'
   )
-$$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.has_institution_role(required_role TEXT)
 RETURNS BOOLEAN
@@ -320,7 +326,7 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $$
+AS $func$
   SELECT EXISTS (
     SELECT 1 FROM public.institution_memberships im
     WHERE im.user_id = app.current_user_id()
@@ -328,7 +334,23 @@ AS $$
       AND im.role = required_role
       AND im.status = 'active'
   )
-$$;
+$func$;
+
+CREATE OR REPLACE FUNCTION app.is_institution_member()
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $func$
+  SELECT EXISTS (
+    SELECT 1 FROM public.institution_memberships im
+    WHERE im.user_id = app.current_user_id()
+      AND im.institution_id = app.current_institution_id()
+      AND im.status = 'active'
+  )
+$func$;
+
 
 CREATE OR REPLACE FUNCTION app.is_course_representative(offering_id TEXT)
 RETURNS BOOLEAN
@@ -339,9 +361,14 @@ SET search_path = pg_catalog, public
 AS $func$
   SELECT EXISTS (
     SELECT 1 FROM public.course_representative_assignments cra
+    JOIN public.institution_memberships im
+      ON im.user_id = cra.user_id
+     AND im.institution_id = cra.institution_id
     WHERE cra.user_id = app.current_user_id()
       AND cra.institution_id = app.current_institution_id()
       AND cra.course_offering_id = offering_id
+      AND im.role = 'course_representative'
+      AND im.status = 'active'
   )
 $func$;
 
@@ -418,6 +445,7 @@ BEFORE INSERT OR UPDATE ON course_representative_assignments
 FOR EACH ROW EXECUTE FUNCTION app.enforce_course_representative_role();
 
 REVOKE ALL ON FUNCTION app.is_super_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.is_institution_member() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.has_institution_role(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.is_course_representative(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_student_membership_role() FROM PUBLIC;
@@ -480,36 +508,36 @@ CREATE POLICY user_profiles_self_update ON user_profiles FOR UPDATE
   WITH CHECK (id = app.current_user_id());
 
 CREATE POLICY institutions_read ON institutions FOR SELECT
-  USING (id = app.current_institution_id() OR app.is_super_admin());
+  USING ((id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY institutions_update ON institutions FOR UPDATE
   USING (app.is_super_admin()) WITH CHECK (app.is_super_admin());
 
 CREATE POLICY campuses_read ON campuses FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY campuses_admin_write ON campuses FOR ALL
   USING (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin())
   WITH CHECK (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin());
 
 CREATE POLICY faculties_read ON faculties FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY faculties_admin_write ON faculties FOR ALL
   USING (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin())
   WITH CHECK (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin());
 
 CREATE POLICY departments_read ON departments FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY departments_admin_write ON departments FOR ALL
   USING (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin())
   WITH CHECK (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin());
 
 CREATE POLICY academic_sessions_read ON academic_sessions FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY academic_sessions_admin_write ON academic_sessions FOR ALL
   USING (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin())
   WITH CHECK (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin());
 
 CREATE POLICY semesters_read ON semesters FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY semesters_admin_write ON semesters FOR ALL
   USING (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin())
   WITH CHECK (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin());
@@ -536,7 +564,7 @@ CREATE POLICY platform_roles_read ON platform_roles FOR SELECT
   USING (user_id = app.current_user_id() OR app.is_super_admin());
 
 CREATE POLICY student_profiles_read ON student_profiles FOR SELECT
-  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id())
+  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id() AND app.is_institution_member())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin());
 CREATE POLICY student_profiles_admin_write ON student_profiles FOR ALL
@@ -544,19 +572,19 @@ CREATE POLICY student_profiles_admin_write ON student_profiles FOR ALL
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY courses_read ON courses FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY courses_admin_write ON courses FOR ALL
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY offerings_read ON course_offerings FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY offerings_admin_write ON course_offerings FOR ALL
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY enrollments_read ON course_enrollments FOR SELECT
-  USING ((student_user_id = app.current_user_id() AND institution_id = app.current_institution_id())
+  USING ((student_user_id = app.current_user_id() AND institution_id = app.current_institution_id() AND app.is_institution_member())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR (institution_id = app.current_institution_id() AND app.is_course_representative(course_offering_id))
     OR app.is_super_admin());
@@ -565,7 +593,7 @@ CREATE POLICY enrollments_admin_write ON course_enrollments FOR ALL
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY rep_assignments_read ON course_representative_assignments FOR SELECT
-  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id())
+  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id() AND app.is_institution_member())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin());
 CREATE POLICY rep_assignments_admin_write ON course_representative_assignments FOR ALL
@@ -573,14 +601,14 @@ CREATE POLICY rep_assignments_admin_write ON course_representative_assignments F
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY venues_read ON venues FOR SELECT
-  USING (institution_id = app.current_institution_id() OR app.is_super_admin());
+  USING ((institution_id = app.current_institution_id() AND app.is_institution_member()) OR app.is_super_admin());
 CREATE POLICY venues_admin_write ON venues FOR ALL
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY timetable_read ON timetable_entries FOR SELECT
   USING (
-    (institution_id = app.current_institution_id() AND status = 'published')
+    (institution_id = app.current_institution_id() AND app.is_institution_member() AND status = 'published')
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR (institution_id = app.current_institution_id() AND app.is_course_representative(course_offering_id))
     OR app.is_super_admin()
@@ -601,6 +629,7 @@ CREATE POLICY announcements_read ON announcements FOR SELECT
   USING (
     (
       institution_id = app.current_institution_id()
+      AND app.is_institution_member()
       AND status = 'published'
       AND (
         audience = 'institution'
@@ -635,6 +664,103 @@ CREATE POLICY announcements_admin_write ON announcements FOR ALL
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
+
+CREATE OR REPLACE FUNCTION app.enforce_assignment_actor()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $func$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.assigned_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'assigned_by_user_id must match the authenticated actor';
+    END IF;
+  ELSIF NEW.assigned_by_user_id IS DISTINCT FROM OLD.assigned_by_user_id THEN
+    RAISE EXCEPTION 'assigned_by_user_id is immutable';
+  END IF;
+  RETURN NEW;
+END
+$func$;
+
+CREATE TRIGGER course_representative_assignment_actor
+BEFORE INSERT OR UPDATE ON course_representative_assignments
+FOR EACH ROW EXECUTE FUNCTION app.enforce_assignment_actor();
+
+CREATE OR REPLACE FUNCTION app.enforce_timetable_actor()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $func$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'created_by_user_id must match the authenticated actor';
+    END IF;
+
+    IF NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+  ELSE
+    IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
+      RAISE EXCEPTION 'created_by_user_id is immutable';
+    END IF;
+
+    IF NEW.status = 'published' AND OLD.status <> 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+
+    IF OLD.status = 'published' AND NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
+      RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END
+$func$;
+
+CREATE TRIGGER timetable_entry_actor
+BEFORE INSERT OR UPDATE ON timetable_entries
+FOR EACH ROW EXECUTE FUNCTION app.enforce_timetable_actor();
+
+CREATE OR REPLACE FUNCTION app.enforce_announcement_actor()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $func$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'created_by_user_id must match the authenticated actor';
+    END IF;
+
+    IF NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+  ELSE
+    IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
+      RAISE EXCEPTION 'created_by_user_id is immutable';
+    END IF;
+
+    IF NEW.status = 'published' AND OLD.status <> 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+
+    IF OLD.status = 'published' AND NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
+      RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END
+$func$;
+
+CREATE TRIGGER announcement_actor
+BEFORE INSERT OR UPDATE ON announcements
+FOR EACH ROW EXECUTE FUNCTION app.enforce_announcement_actor();
+
 CREATE POLICY audit_events_read ON audit_events FOR SELECT
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 CREATE POLICY audit_events_insert ON audit_events FOR INSERT
@@ -644,11 +770,11 @@ CREATE POLICY audit_events_insert ON audit_events FOR INSERT
 CREATE OR REPLACE FUNCTION app.reject_audit_event_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $$
+AS $func$
 BEGIN
   RAISE EXCEPTION 'audit_events are append-only';
 END
-$$;
+$func$;
 
 CREATE TRIGGER audit_events_no_update
 BEFORE UPDATE OR DELETE ON audit_events
@@ -666,5 +792,5 @@ GRANT INSERT, UPDATE, DELETE ON campuses, faculties, departments, academic_sessi
   course_representative_assignments, venues, timetable_entries, announcements TO class_clock_runtime;
 GRANT INSERT ON audit_events TO class_clock_runtime;
 GRANT EXECUTE ON FUNCTION app.current_user_id(), app.current_institution_id(),
-  app.is_super_admin(), app.has_institution_role(TEXT), app.is_course_representative(TEXT)
+  app.is_super_admin(), app.is_institution_member(), app.has_institution_role(TEXT), app.is_course_representative(TEXT)
   TO class_clock_runtime;

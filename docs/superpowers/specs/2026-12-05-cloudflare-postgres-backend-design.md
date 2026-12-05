@@ -55,7 +55,7 @@ NestJS provides a strong conventional backend structure, but it adds a separate 
 - **HTTP framework:** Hono with TypeScript.
 - **Database:** Neon PostgreSQL.
 - **Database connectivity:** Cloudflare Hyperdrive.
-- **Data access:** Drizzle ORM plus reviewed SQL migrations.
+- **Data access:** node-postgres (`pg`) with parameterized SQL and reviewed SQL migrations. Add an ORM only if a concrete maintenance need justifies it.
 - **Authentication:** evaluate Better Auth with PostgreSQL and Workers compatibility before implementation. Do not hand-roll password hashing, sessions, or token signing.
 - **Authorization:** server-side role and resource-scope checks, with PostgreSQL RLS as defense in depth.
 - **Frontends:** existing student Next.js app and separate Admin/Super Admin Next.js app. Both call the same API.
@@ -70,9 +70,9 @@ NestJS provides a strong conventional backend structure, but it adds a separate 
 5. Course Representatives are restricted to explicit course-offering assignments.
 6. Admins are restricted to their institution and cannot grant Super Admin privileges.
 7. Super Admin is a platform-level role and must be provisioned through a controlled process with audit events.
-8. For protected database work, the API opens a transaction and sets transaction-local actor and institution context. RLS policies use this context. Never use a persistent session-level tenant variable with Hyperdrive transaction pooling.
-9. Authentication, session, and permission reads must use a Hyperdrive configuration with query caching disabled. Stale authorization decisions are unacceptable.
-10. The API database role must not own protected tables and must not have BYPASSRLS. Migrations use a separate privileged role.
+8. For protected database work, the API opens a transaction and sets transaction-local actor and institution context. RLS policies use this context and independently verify that the actor has an active membership in the selected institution. Never use a persistent session-level tenant variable with Hyperdrive transaction pooling.
+9. All tenant-scoped queries that rely on transaction-local RLS context must use a cache-disabled Hyperdrive binding. Hyperdrive cache keys cannot be assumed to include PostgreSQL session settings. Use cached bindings only for explicitly public or non-sensitive reads whose tenant scope is part of the query parameters and whose cache isolation has been tested.
+10. The API database role must not own protected tables and must not have BYPASSRLS. Migrations use a separate privileged role. RLS is enabled on every tenant-scoped table and forced on application data tables. Membership/role/assignment lookup tables use narrowly scoped, fixed-search-path SECURITY DEFINER predicates; the runtime role remains subject to their RLS policies.
 11. Audit events are append-only to the application role. Destructive or high-impact actions require explicit confirmation and audit attribution.
 12. CORS allows only configured frontend origins. Do not use wildcard origins with credentialed requests.
 13. Rate limits, request validation, safe error responses, secure headers, and structured logs are required before public launch.
@@ -124,7 +124,7 @@ Every institution-owned record carries an institution scope or is connected thro
 - Student and admin frontends use the same versioned API without sharing UI ownership.
 - Cross-user, cross-course, and cross-institution access is denied in tests.
 - Admin cannot grant Super Admin.
-- RLS is enabled and forced on tenant-owned tables.
+- RLS is enabled on every tenant-scoped table and forced on application data tables; the runtime role is not a table owner and has no BYPASSRLS privilege.
 - Migration role and runtime role are separate.
 - No secret or live student record is committed.
 - CI runs tests and type checks for the backend.

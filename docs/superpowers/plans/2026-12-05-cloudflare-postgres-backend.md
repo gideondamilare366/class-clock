@@ -6,7 +6,7 @@
 
 **Architecture:** Hono runs as a Cloudflare Worker. Hyperdrive connects it to Neon PostgreSQL. Both existing Next.js applications remain separate clients of the same API. Protected database operations use transaction-local actor/tenant context and PostgreSQL RLS.
 
-**Tech Stack:** TypeScript, Hono, Cloudflare Workers, Hyperdrive, Neon PostgreSQL, Drizzle ORM, Better Auth (after compatibility verification), Vitest.
+**Tech Stack:** TypeScript, Hono, Cloudflare Workers, Hyperdrive, Neon PostgreSQL, node-postgres (`pg`), SQL migrations, Better Auth (after compatibility verification), Vitest.
 
 **Spec:** `docs/superpowers/specs/2026-12-05-cloudflare-postgres-backend-design.md`
 
@@ -62,10 +62,11 @@
 - Use Drizzle over the supported PostgreSQL driver.
 - Keep migration credentials separate from the runtime credential.
 
-- [ ] Add tests for a successful database connection and failed connection handling.
-- [ ] Run the tests against a disposable PostgreSQL service in CI.
-- [ ] Implement the connection helper and initial normalized schema.
-- [ ] Add RLS tests for isolated institutions and roles.
+- [x] Run the initial migration against a disposable PostgreSQL service in CI.
+- [x] Add and pass RLS tests for isolated institutions and roles.
+- [x] Implement the Hyperdrive `pg.Client` connection helper and transaction-local tenant context.
+- [x] Add tests for client lifecycle, transaction rollback, and context isolation.
+- [ ] Verify the helper against a provisioned Hyperdrive binding.
 - [ ] Run migration, integration tests, and typecheck.
 
 ### Task 3: Authentication and request identity

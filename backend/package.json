@@ -5,14 +5,21 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "cf dev",
+    "build": "cf build"
   },
   "dependencies": {
-    "hono": "^4.10.7"
+    "hono": "^4.10.7",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@types/node": "^22.19.1",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "@types/pg": "^8.15.5",
+    "cf": "1.0.0-rc.6",
+    "@cloudflare/vite-plugin": "2.0.0-rc.9",
+    "vite": "^7.2.2"
   }
 }

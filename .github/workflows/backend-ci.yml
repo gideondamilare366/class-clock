@@ -20,6 +20,8 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/class_clock
     services:
       postgres:
         image: postgres:17
@@ -46,14 +48,16 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Run unit tests
-        run: npm test
-      - name: Run TypeScript checks
-        run: npm run typecheck
       - name: Apply PostgreSQL migration
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d class_clock -v ON_ERROR_STOP=1 -f migrations/0001_initial.sql
+      - name: Run unit and database transaction tests
+        run: npm test
+      - name: Run TypeScript checks
+        run: npm run typecheck
+      - name: Build Cloudflare Worker
+        run: npm run build
       - name: Verify row-level security boundaries
         env:
           PGPASSWORD: postgres
