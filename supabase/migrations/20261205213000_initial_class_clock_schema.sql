@@ -27,8 +27,7 @@ create table public.departments (
   created_at timestamptz not null default now(),
   unique (institution_id, name),
   unique (institution_id, code),
-  unique (id, institution_id),
-  foreign key (department_id, institution_id) references public.departments(id, institution_id) on delete restrict
+  unique (id, institution_id)
 );
 
 create table public.profiles (
@@ -62,7 +61,8 @@ create table public.institution_memberships (
   updated_at timestamptz not null default now(),
   unique (institution_id, user_id),
   unique (institution_id, matric_number),
-  unique (institution_id, staff_number)
+  unique (institution_id, staff_number),
+  foreign key (department_id, institution_id) references public.departments(id, institution_id) on delete restrict
 );
 
 create table public.academic_sessions (
@@ -89,7 +89,9 @@ create table public.courses (
   status text not null default 'active' check (status in ('active','archived')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (institution_id, code)
+  unique (institution_id, code),
+  unique (id, institution_id),
+  foreign key (department_id, institution_id) references public.departments(id, institution_id) on delete restrict
 );
 
 create table public.classes (
@@ -511,14 +513,37 @@ for select to authenticated using (
 create policy "keynotes_manage_admin" on public.keynotes
 for all to authenticated using (private.is_institution_admin(institution_id)) with check (private.is_institution_admin(institution_id));
 
-create policy "reminders_owner_all" on public.reminders
-for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "reminders_owner_read" on public.reminders
+for select to authenticated using (user_id = (select auth.uid()));
+create policy "reminders_owner_insert" on public.reminders
+for insert to authenticated with check (
+  user_id = (select auth.uid())
+  and (
+    (class_id is not null and exists (
+      select 1 from public.classes c where c.id = class_id
+        and private.is_institution_member(c.institution_id)
+    ))
+    or (timetable_entry_id is not null and exists (
+      select 1 from public.timetable_entries te where te.id = timetable_entry_id
+        and private.is_institution_member(te.institution_id)
+    ))
+  )
+);
+create policy "reminders_owner_update" on public.reminders
+for update to authenticated using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+create policy "reminders_owner_delete" on public.reminders
+for delete to authenticated using (user_id = (select auth.uid()));
 create policy "notifications_owner_read" on public.notifications
 for select to authenticated using (user_id = (select auth.uid()));
 create policy "notifications_owner_update" on public.notifications
 for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-create policy "push_subscriptions_owner_all" on public.user_push_subscriptions
-for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "push_subscriptions_owner_insert" on public.user_push_subscriptions
+for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "push_subscriptions_owner_update" on public.user_push_subscriptions
+for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "push_subscriptions_owner_delete" on public.user_push_subscriptions
+for delete to authenticated using (user_id = (select auth.uid()));
 
 create policy "audit_logs_read_admin_scope" on public.audit_logs
 for select to authenticated using (
