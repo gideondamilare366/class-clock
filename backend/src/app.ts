@@ -40,7 +40,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   // Readiness: confirms the configured Hyperdrive origin can answer a query.
   // Never return connection strings, hostnames, or driver error details.
   app.get("/ready", async (context) => {
-    const connectionString = context.env.HYPERDRIVE?.connectionString;
+    const connectionString = context.env?.HYPERDRIVE?.connectionString;
 
     if (!connectionString) {
       return context.json(
