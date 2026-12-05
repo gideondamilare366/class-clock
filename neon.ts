@@ -16,26 +16,18 @@ export default defineConfig({
           value: process.env.NEON_HEALTHCHECK_TOKEN,
           required: true,
         },
-        NEON_STORAGE_BUCKET_PRIVATE: "student-private-files",
+        NEON_REALTIME_SECRET: {
+          value: process.env.NEON_REALTIME_SECRET,
+          required: true,
+        },
+        NEON_STORAGE_BUCKET_PRIVATE: {
+          value: "student-private-files",
+          required: true,
+        },
       },
     },
   },
   preview: {
     realtime: true,
-  },
-  branch: (branch) => {
-    if (branch.isDefault) return {};
-    if (!branch.exists) {
-      return {
-        ttl: "7d",
-        postgres: {
-          computeSettings: {
-            autoscalingLimitMinCu: 0.25,
-            autoscalingLimitMaxCu: 0.25,
-          },
-        },
-      };
-    }
-    return {};
   },
 });
