@@ -320,7 +320,7 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $func$
   SELECT EXISTS (
     SELECT 1 FROM public.institution_memberships im
     WHERE im.user_id = app.current_user_id()
@@ -328,7 +328,7 @@ AS $
       AND im.role = required_role
       AND im.status = 'active'
   )
-$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.is_institution_member()
 RETURNS BOOLEAN
