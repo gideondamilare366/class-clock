@@ -1,3 +1,6 @@
+# Current enforcement platform
+The active backend is Supabase, not the legacy Cloudflare Worker/Neon design referenced in the original baseline. All browser data access uses the Supabase publishable key and authenticated sessions. PostgreSQL RLS is enabled and forced on every application table. Service/secret keys must never be sent to browser clients. See [../../docs/SUPABASE_ARCHITECTURE.md](../../docs/SUPABASE_ARCHITECTURE.md) for the active role model and database policy inventory.
+
 # Admin Security Model
 
 ## Non-negotiable rule

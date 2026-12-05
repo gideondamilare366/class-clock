@@ -1,3 +1,6 @@
+# Supabase architecture decision (current)
+The product owner has selected the existing Gideon-owned Supabase project as the shared backend. This decision supersedes any earlier Cloudflare Workers, Hono, Hyperdrive or Neon selection in this document. The student frontend and the separate Admin/Super Admin frontend connect to the same Supabase project using Supabase Auth, PostgreSQL with RLS, Realtime, Storage and Edge Functions. See [SUPABASE_ARCHITECTURE.md](./SUPABASE_ARCHITECTURE.md) for the authoritative schema, integration and rollout status.
+
 # Student Application — Architecture Baseline
 
 ## Status

@@ -1,3 +1,6 @@
+# Current backend decision: Supabase
+The product owner has selected the shared Gideon-owned Supabase project. This supersedes the Cloudflare Workers/Hono/Hyperdrive/Neon backend described in older sections below. The standalone Admin and Super Admin frontend connects directly to the same Supabase project as the separate student application. Use Supabase Auth, PostgreSQL with RLS, Realtime, private Storage buckets and Edge Functions. The active implementation and migration status are documented in [../../docs/SUPABASE_ARCHITECTURE.md](../../docs/SUPABASE_ARCHITECTURE.md).
+
 # Class Clock Admin Architecture
 
 ## 1. Product boundary
