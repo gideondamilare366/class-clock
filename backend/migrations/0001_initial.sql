@@ -246,6 +246,7 @@ CREATE TABLE announcements (
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft', 'published', 'archived')),
   created_by_user_id TEXT NOT NULL REFERENCES user_profiles(id) ON DELETE RESTRICT,
+  published_by_user_id TEXT REFERENCES user_profiles(id) ON DELETE RESTRICT,
   published_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (id, institution_id),
@@ -445,6 +446,9 @@ REVOKE ALL ON FUNCTION app.is_course_representative(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_student_membership_role() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_course_enrollment_student_role() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.enforce_course_representative_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.enforce_assignment_actor() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.enforce_timetable_actor() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.enforce_announcement_actor() FROM PUBLIC;
 
 ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_profiles FORCE ROW LEVEL SECURITY;
@@ -657,6 +661,91 @@ CREATE POLICY announcements_read ON announcements FOR SELECT
 CREATE POLICY announcements_admin_write ON announcements FOR ALL
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin())
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
+
+
+CREATE OR REPLACE FUNCTION app.enforce_assignment_actor()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $func$
+BEGIN
+  IF NEW.assigned_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+    RAISE EXCEPTION 'assigned_by_user_id must match the authenticated actor';
+  END IF;
+  RETURN NEW;
+END
+$func$;
+
+CREATE TRIGGER course_representative_assignment_actor
+BEFORE INSERT OR UPDATE ON course_representative_assignments
+FOR EACH ROW EXECUTE FUNCTION app.enforce_assignment_actor();
+
+CREATE OR REPLACE FUNCTION app.enforce_timetable_actor()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $func$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'created_by_user_id must match the authenticated actor';
+    END IF;
+  ELSE
+    IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
+      RAISE EXCEPTION 'created_by_user_id is immutable';
+    END IF;
+  END IF;
+
+  IF NEW.status = 'published'
+     AND (TG_OP = 'INSERT' OR OLD.status <> 'published') THEN
+    IF NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+  ELSIF TG_OP = 'UPDATE'
+     AND OLD.status = 'published'
+     AND NEW.status = 'published'
+     AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
+    RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+  END IF;
+
+  RETURN NEW;
+END
+$func$;
+
+CREATE TRIGGER timetable_entry_actor
+BEFORE INSERT OR UPDATE ON timetable_entries
+FOR EACH ROW EXECUTE FUNCTION app.enforce_timetable_actor();
+
+CREATE OR REPLACE FUNCTION app.enforce_announcement_actor()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $func$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'created_by_user_id must match the authenticated actor';
+    END IF;
+  ELSIF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
+    RAISE EXCEPTION 'created_by_user_id is immutable';
+  END IF;
+
+  IF NEW.status = 'published'
+     AND (TG_OP = 'INSERT' OR OLD.status <> 'published') THEN
+    IF NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+  ELSIF TG_OP = 'UPDATE'
+     AND OLD.status = 'published'
+     AND NEW.status = 'published'
+     AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
+    RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+  END IF;
+
+  RETURN NEW;
+END
+$func$;
+
+CREATE TRIGGER announcement_actor
+BEFORE INSERT OR UPDATE ON announcements
+FOR EACH ROW EXECUTE FUNCTION app.enforce_announcement_actor();
 
 CREATE POLICY audit_events_read ON audit_events FOR SELECT
   USING ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
