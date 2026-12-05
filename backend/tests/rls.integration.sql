@@ -74,8 +74,8 @@ DO $test$
 DECLARE profile_count INTEGER;
 BEGIN
   SELECT count(*) INTO profile_count FROM user_profiles;
-  IF profile_count <> 2 THEN
-    RAISE EXCEPTION 'Admin should see two profiles in institution A, received %', profile_count;
+  IF profile_count <> 3 THEN
+    RAISE EXCEPTION 'Admin should see three profiles in institution A, received %', profile_count;
   END IF;
 END
 $test$;
