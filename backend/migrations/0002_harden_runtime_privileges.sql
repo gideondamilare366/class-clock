@@ -4,10 +4,16 @@
 
 BEGIN;
 
--- class_clock_app inherits the reviewed grants from class_clock_runtime.
--- Remove accidental direct grants so future role changes do not leave a
--- second, broader permission path behind.
-REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM class_clock_app;
+-- class_clock_app is provisioned separately because its login password must
+-- never live in a migration. Remove any accidental direct grants when present;
+-- the application continues to inherit only the reviewed runtime grants.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'class_clock_app') THEN
+    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM class_clock_app';
+  END IF;
+END
+$$;
 
 -- The API does not hard-delete domain records. Lifecycle changes must use
 -- explicit status fields; audit events are append-only.
