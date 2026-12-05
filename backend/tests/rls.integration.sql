@@ -18,23 +18,45 @@ INSERT INTO courses (id, institution_id, code, title, credit_units) VALUES
   ('course-a', 'inst-a', 'COS201', 'Computer Science A', 3),
   ('course-b', 'inst-b', 'COS201', 'Computer Science B', 3);
 
--- A student must see only the course records in their active institution.
+-- A student sees only records in their institution and their own user profile.
 BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'student-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
 DO $$
 DECLARE visible_count INTEGER;
+DECLARE profile_count INTEGER;
 BEGIN
   SELECT count(*) INTO visible_count FROM courses;
   IF visible_count <> 1 THEN
     RAISE EXCEPTION 'expected 1 institution-scoped course, received %', visible_count;
   END IF;
+
+  SELECT count(*) INTO profile_count FROM user_profiles;
+  IF profile_count <> 1 THEN
+    RAISE EXCEPTION 'student should see only their own profile, received % profiles', profile_count;
+  END IF;
 END
 $$;
 ROLLBACK;
 
--- An Admin may create records in their own institution, not another institution.
+-- An Admin can read profiles in their institution, but not another institution.
+BEGIN;
+SET LOCAL ROLE class_clock_runtime;
+SELECT set_config('app.user_id', 'admin-a', true);
+SELECT set_config('app.institution_id', 'inst-a', true);
+DO $$
+DECLARE profile_count INTEGER;
+BEGIN
+  SELECT count(*) INTO profile_count FROM user_profiles;
+  IF profile_count <> 2 THEN
+    RAISE EXCEPTION 'Admin should see two profiles in institution A, received %', profile_count;
+  END IF;
+END
+$$;
+ROLLBACK;
+
+-- An Admin may create records in their own institution.
 BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
@@ -48,6 +70,42 @@ BEGIN
   IF visible_count <> 0 THEN
     RAISE EXCEPTION 'Admin accessed a different institution';
   END IF;
+END
+$$;
+ROLLBACK;
+
+-- An Admin cannot insert a course into another institution.
+BEGIN;
+SET LOCAL ROLE class_clock_runtime;
+SELECT set_config('app.user_id', 'admin-a', true);
+SELECT set_config('app.institution_id', 'inst-a', true);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO courses (id, institution_id, code, title, credit_units)
+    VALUES ('course-b-denied', 'inst-b', 'COS299', 'Forbidden Course', 2);
+    RAISE EXCEPTION 'cross-institution insert unexpectedly succeeded';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$$;
+ROLLBACK;
+
+-- An Admin cannot grant another Admin role. Only Super Admin may do that.
+BEGIN;
+SET LOCAL ROLE class_clock_runtime;
+SELECT set_config('app.user_id', 'admin-a', true);
+SELECT set_config('app.institution_id', 'inst-a', true);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO institution_memberships (id, institution_id, user_id, role)
+    VALUES ('admin-grant-denied', 'inst-a', 'student-b', 'admin');
+    RAISE EXCEPTION 'Admin role grant unexpectedly succeeded';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
 END
 $$;
 ROLLBACK;
