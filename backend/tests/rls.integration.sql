@@ -27,7 +27,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'student-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 DECLARE visible_count INTEGER;
 DECLARE profile_count INTEGER;
 BEGIN
@@ -51,7 +51,7 @@ BEGIN
     RAISE EXCEPTION 'student should see only their active institution membership, received % memberships', visible_count;
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin can read profiles in their institution, but not another institution.
@@ -59,7 +59,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 DECLARE profile_count INTEGER;
 BEGIN
   SELECT count(*) INTO profile_count FROM user_profiles;
@@ -67,7 +67,7 @@ BEGIN
     RAISE EXCEPTION 'Admin should see two profiles in institution A, received %', profile_count;
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin may create records in their own institution.
@@ -77,7 +77,7 @@ SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
 INSERT INTO courses (id, institution_id, code, title, credit_units)
 VALUES ('course-a2', 'inst-a', 'COS202', 'Computer Science A2', 2);
-DO $$
+DO $test$
 DECLARE visible_count INTEGER;
 BEGIN
   SELECT count(*) INTO visible_count FROM courses WHERE institution_id = 'inst-b';
@@ -85,7 +85,7 @@ BEGIN
     RAISE EXCEPTION 'Admin accessed a different institution';
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin cannot insert a course into another institution.
@@ -93,7 +93,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO courses (id, institution_id, code, title, credit_units)
@@ -103,7 +103,7 @@ BEGIN
     WHEN insufficient_privilege THEN NULL;
   END;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- An Admin cannot grant another Admin role. Only Super Admin may do that.
@@ -111,7 +111,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'admin-a', true);
 SELECT set_config('app.institution_id', 'inst-a', true);
-DO $$
+DO $test$
 BEGIN
   BEGIN
     INSERT INTO institution_memberships (id, institution_id, user_id, role)
@@ -121,7 +121,7 @@ BEGIN
     WHEN insufficient_privilege THEN NULL;
   END;
 END
-$$;
+$test$;
 ROLLBACK;
 
 -- A valid user cannot switch to another institution by changing only the tenant context.
@@ -144,7 +144,7 @@ ROLLBACK;
 BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'student-a', true);
-DO $$
+DO $test$
 DECLARE visible_count INTEGER;
 BEGIN
   SELECT count(*) INTO visible_count FROM courses;
@@ -152,5 +152,5 @@ BEGIN
     RAISE EXCEPTION 'missing institution context must return no rows';
   END IF;
 END
-$$;
+$test$;
 ROLLBACK;
