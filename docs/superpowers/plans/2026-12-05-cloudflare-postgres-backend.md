@@ -64,8 +64,9 @@
 
 - [x] Run the initial migration against a disposable PostgreSQL service in CI.
 - [x] Add and pass RLS tests for isolated institutions and roles.
-- [ ] Implement the Hyperdrive `pg.Client` connection helper and transaction-local tenant context.
-- [ ] Add tests for successful connection, transaction rollback, and context isolation.
+- [x] Implement the Hyperdrive `pg.Client` connection helper and transaction-local tenant context.
+- [x] Add tests for client lifecycle, transaction rollback, and context isolation.
+- [ ] Verify the helper against a provisioned Hyperdrive binding.
 - [ ] Run migration, integration tests, and typecheck.
 
 ### Task 3: Authentication and request identity
