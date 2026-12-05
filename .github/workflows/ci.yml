@@ -4,9 +4,35 @@ on:
   push:
     branches:
       - "feat/**"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "next.config.*"
+      - "postcss.config.*"
+      - "eslint.config.*"
+      - "vitest.config.ts"
+      - "docs/**"
+      - "DEVELOPMENT_CHECKLIST.md"
+      - ".github/workflows/ci.yml"
   pull_request:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "next.config.*"
+      - "postcss.config.*"
+      - "eslint.config.*"
+      - "vitest.config.ts"
+      - "docs/**"
+      - "DEVELOPMENT_CHECKLIST.md"
+      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read
@@ -17,21 +43,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Install dependencies
         run: npm install
-
       - name: Run ESLint
         run: npm run lint
-
       - name: Run TypeScript checks
         run: npm run typecheck
-
       - name: Run unit tests
         run: npm test
       - name: Build for production

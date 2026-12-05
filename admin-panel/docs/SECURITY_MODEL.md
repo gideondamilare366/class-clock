@@ -25,20 +25,21 @@ This matrix is a design baseline, not a live authorization policy. The product o
 1. Authenticate the actor and validate the session server-side.
 2. Resolve the actor's role and institution scope from trusted claims or protected database records.
 3. Authorize the requested action against both role and resource scope.
-4. Apply PostgreSQL RLS as a second enforcement boundary.
+4. Apply PostgreSQL Row-Level Security (RLS) as a second enforcement boundary. The Worker must set actor and institution context transaction-locally; do not persist tenant context on pooled connections.
 5. Validate and normalize all input on the server.
 6. Record privileged changes with actor, action, target, scope, timestamp and outcome.
 7. Require explicit confirmation for destructive changes and additional approval where the risk warrants it.
 
 ## Secrets
 
-- Public browser configuration may contain only the approved Supabase project URL and anon/publishable key.
-- Service-role keys, database passwords and signing secrets must remain in trusted server-side secret storage.
+- Browser applications receive only the public API base URL.
+- Neon database credentials, Hyperdrive connection details, authentication signing secrets and other privileged values remain server-side in Cloudflare secrets or the approved database secret manager.
+- The runtime database role must not own protected tables or have BYPASSRLS; migrations use a separate privileged role.
 - Never commit real credentials or production environment files.
 
 ## Unresolved decisions
 
-- Actual Supabase project owner and environment layout.
+- Cloudflare and Neon environment ownership and deployment layout.
 - Existing user identity and role tables/claims.
 - Single-institution versus multi-institution deployment.
 - Exact Admin and Course Representative delegation rules.

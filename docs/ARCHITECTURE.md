@@ -24,14 +24,7 @@ Create these directories when the first feature needs them; avoid empty abstract
 ## Data and authentication decision
 The repository does not currently contain a student application, database schema, Supabase project configuration, or authentication implementation. Do not fabricate any of these.
 
-Supabase is a candidate backend because the existing product checklist anticipates Supabase and its current Next.js guidance supports cookie-based authentication through `@supabase/ssr`. Before connecting it:
-1. Confirm the actual project and environment ownership.
-2. Inspect existing tables, migrations, Auth settings, and Row Level Security policies.
-3. Define student-owned data models and access rules.
-4. Keep service-role credentials server-only.
-5. Test cross-user access denial and session refresh.
-
-Reference: [Supabase Next.js quickstart](https://supabase.com/docs/guides/getting-started/quickstarts/nextjs) and [Supabase SSR client guidance](https://supabase.com/docs/guides/auth/server-side/creating-a-client).
+The product owner has selected a shared Cloudflare-hosted API backed by PostgreSQL. The API runs on Cloudflare Workers using Hono; Cloudflare Hyperdrive connects it to Neon PostgreSQL. Both the student application and the separate Admin/Super Admin application consume the same versioned API. PostgreSQL Row-Level Security (RLS) is required as a second authorization boundary. See [the shared backend design](./superpowers/specs/2026-12-05-cloudflare-postgres-backend-design.md).
 
 ## Security principles
 - Enforce ownership and authorization on the server/database, never only by hiding UI.
