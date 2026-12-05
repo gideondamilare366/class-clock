@@ -336,21 +336,21 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $func$
   SELECT EXISTS (
     SELECT 1 FROM public.course_representative_assignments cra
     WHERE cra.user_id = app.current_user_id()
       AND cra.institution_id = app.current_institution_id()
       AND cra.course_offering_id = offering_id
   )
-$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.enforce_student_membership_role()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $func$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.institution_memberships im
@@ -363,7 +363,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END
-$;
+$func$;
 
 CREATE TRIGGER student_profile_requires_student_membership
 BEFORE INSERT OR UPDATE ON student_profiles
@@ -374,7 +374,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $func$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.institution_memberships im
@@ -387,7 +387,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END
-$;
+$func$;
 
 CREATE TRIGGER course_enrollment_requires_student_membership
 BEFORE INSERT OR UPDATE ON course_enrollments
@@ -398,7 +398,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $func$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.institution_memberships im
@@ -411,7 +411,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END
-$;
+$func$;
 
 CREATE TRIGGER assignment_requires_course_representative_membership
 BEFORE INSERT OR UPDATE ON course_representative_assignments
