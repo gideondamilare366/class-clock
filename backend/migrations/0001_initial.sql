@@ -659,7 +659,8 @@ GRANT SELECT ON institutions, campuses, faculties, departments, academic_session
   user_profiles, institution_memberships, platform_roles, student_profiles, courses,
   course_offerings, course_enrollments, course_representative_assignments, venues,
   timetable_entries, announcements, audit_events TO class_clock_runtime;
-GRANT INSERT, UPDATE ON user_profiles TO class_clock_runtime;
+GRANT INSERT ON user_profiles TO class_clock_runtime;
+GRANT UPDATE (display_name) ON user_profiles TO class_clock_runtime;
 GRANT INSERT, UPDATE, DELETE ON campuses, faculties, departments, academic_sessions, semesters,
   institution_memberships, student_profiles, courses, course_offerings, course_enrollments,
   course_representative_assignments, venues, timetable_entries, announcements TO class_clock_runtime;
