@@ -1,5 +1,57 @@
 \set ON_ERROR_STOP on
 
+-- The runtime role must never hard-delete domain records, and every public
+-- application table must force row-level security.
+DO $hardening$
+DECLARE
+  unsafe_table_count INTEGER;
+  app_direct_grant_count INTEGER;
+BEGIN
+  SELECT count(*) INTO unsafe_table_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relkind = 'r'
+    AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity);
+
+  IF unsafe_table_count <> 0 THEN
+    RAISE EXCEPTION 'expected FORCE RLS on every public table; found % unsafe tables', unsafe_table_count;
+  END IF;
+
+  SELECT count(*) INTO unsafe_table_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relkind = 'r'
+    AND has_table_privilege('class_clock_runtime', c.oid, 'DELETE');
+
+  IF unsafe_table_count <> 0 THEN
+    RAISE EXCEPTION 'runtime role unexpectedly has DELETE on % public tables', unsafe_table_count;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'class_clock_app') THEN
+    SELECT count(*) INTO app_direct_grant_count
+    FROM information_schema.role_table_grants
+    WHERE table_schema = 'public'
+      AND grantee = 'class_clock_app';
+
+    IF app_direct_grant_count <> 0 THEN
+      RAISE EXCEPTION 'application login has % direct table grants; it must inherit reviewed grants only', app_direct_grant_count;
+    END IF;
+
+    SELECT count(*) INTO unsafe_table_count
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind = 'r'
+      AND has_table_privilege('class_clock_app', c.oid, 'DELETE');
+
+    IF unsafe_table_count <> 0 THEN
+      RAISE EXCEPTION 'application login unexpectedly has DELETE on % public tables', unsafe_table_count;
+    END IF;
+  END IF;
+END
+$hardening$;
 INSERT INTO institutions (id, name, slug) VALUES
   ('inst-a', 'Institution A', 'institution-a'),
   ('inst-b', 'Institution B', 'institution-b');

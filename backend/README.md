@@ -28,7 +28,7 @@ npm run typecheck
 npm run build
 ```
 
-For the PostgreSQL integration tests, provide a disposable local database through `TEST_DATABASE_URL` and apply `migrations/0001_initial.sql` before running the test suite.
+For the PostgreSQL integration tests, provide a disposable local database through `TEST_DATABASE_URL` and apply migrations in order: `migrations/0001_initial.sql`, then `migrations/0002_harden_runtime_privileges.sql`. The second migration removes accidental login-level grants, disables hard deletes for the runtime role, and forces RLS on every public application table.
 
 ## Tenant transaction rules
 
