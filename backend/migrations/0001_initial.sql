@@ -693,22 +693,25 @@ BEGIN
     IF NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
       RAISE EXCEPTION 'created_by_user_id must match the authenticated actor';
     END IF;
+
+    IF NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
   ELSE
     IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
       RAISE EXCEPTION 'created_by_user_id is immutable';
     END IF;
-  END IF;
 
-  IF NEW.status = 'published'
-     AND (TG_OP = 'INSERT' OR OLD.status <> 'published') THEN
-    IF NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+    IF NEW.status = 'published' AND OLD.status <> 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
       RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
     END IF;
-  ELSIF TG_OP = 'UPDATE'
-     AND OLD.status = 'published'
-     AND NEW.status = 'published'
-     AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
-    RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+
+    IF OLD.status = 'published' AND NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
+      RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+    END IF;
   END IF;
 
   RETURN NEW;
@@ -728,20 +731,25 @@ BEGIN
     IF NEW.created_by_user_id IS DISTINCT FROM app.current_user_id() THEN
       RAISE EXCEPTION 'created_by_user_id must match the authenticated actor';
     END IF;
-  ELSIF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
-    RAISE EXCEPTION 'created_by_user_id is immutable';
-  END IF;
 
-  IF NEW.status = 'published'
-     AND (TG_OP = 'INSERT' OR OLD.status <> 'published') THEN
-    IF NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+    IF NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
       RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
     END IF;
-  ELSIF TG_OP = 'UPDATE'
-     AND OLD.status = 'published'
-     AND NEW.status = 'published'
-     AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
-    RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+  ELSE
+    IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN
+      RAISE EXCEPTION 'created_by_user_id is immutable';
+    END IF;
+
+    IF NEW.status = 'published' AND OLD.status <> 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM app.current_user_id() THEN
+      RAISE EXCEPTION 'published_by_user_id must match the publishing actor';
+    END IF;
+
+    IF OLD.status = 'published' AND NEW.status = 'published'
+       AND NEW.published_by_user_id IS DISTINCT FROM OLD.published_by_user_id THEN
+      RAISE EXCEPTION 'published_by_user_id is immutable after publication';
+    END IF;
   END IF;
 
   RETURN NEW;
