@@ -14,6 +14,10 @@ INSERT INTO institution_memberships (id, institution_id, user_id, role) VALUES
   ('member-b', 'inst-b', 'student-b', 'student'),
   ('admin-member-a', 'inst-a', 'admin-a', 'admin');
 
+INSERT INTO student_profiles (user_id, institution_id, matric_number) VALUES
+  ('student-a', 'inst-a', 'FUADSI/A/001'),
+  ('student-b', 'inst-b', 'OTHER/B/001');
+
 INSERT INTO courses (id, institution_id, code, title, credit_units) VALUES
   ('course-a', 'inst-a', 'COS201', 'Computer Science A', 3),
   ('course-b', 'inst-b', 'COS201', 'Computer Science B', 3);
@@ -34,7 +38,17 @@ BEGIN
 
   SELECT count(*) INTO profile_count FROM user_profiles;
   IF profile_count <> 1 THEN
-    RAISE EXCEPTION 'student should see only their own profile, received % profiles', profile_count;
+    RAISE EXCEPTION 'student should see only their own user profile, received % profiles', profile_count;
+  END IF;
+
+  SELECT count(*) INTO profile_count FROM student_profiles;
+  IF profile_count <> 1 THEN
+    RAISE EXCEPTION 'student should see only their institution profile, received % profiles', profile_count;
+  END IF;
+
+  SELECT count(*) INTO visible_count FROM institution_memberships;
+  IF visible_count <> 1 THEN
+    RAISE EXCEPTION 'student should see only their active institution membership, received % memberships', visible_count;
   END IF;
 END
 $$;
