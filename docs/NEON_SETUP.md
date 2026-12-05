@@ -1,0 +1,55 @@
+# Class Clock Neon setup
+
+## Linked project
+
+- Organization: `org-shy-lab-39396509`
+- Project: `plain-voice-47015904`
+- Production branch: `production`
+- Region: AWS US East (Ohio), `aws-us-east-2`
+- PostgreSQL: 18
+
+The repository is linked through `.neon`. The desired service configuration is declared in the root `neon.ts`.
+
+## Services
+
+- PostgreSQL: shared multi-institution schema with RLS.
+- Managed Neon Auth: enabled. Public sign-up is disabled on production until the student identity/onboarding flow is finalized.
+- AI Gateway: enabled. The application client is server-side only; do not expose its token to browser code.
+- Object Storage: `student-private-files` is private. The existing `uploads` bucket remains public-read and must not store student records or other private material.
+- Realtime: enabled. The shared secret is server-side only. Neon Realtime rejects queries over tables with PostgreSQL RLS enabled, so do not expose timetable, student-profile, enrollment, or other RLS-protected tables through Realtime. Use it only for non-sensitive queries over tables without RLS until a reviewed data model exists.
+- Neon Functions: the protected `healthcheck` function tests PostgreSQL, Auth reachability, private storage upload/download/delete, and Realtime query sealing. It reports AI Gateway configuration without issuing a billable model request.
+
+## Environment
+
+Copy `.env.example` to `.env.local`. The real environment file must never be committed. Neon Function runtime variables are injected by Neon when the config is deployed.
+
+The database URL uses the restricted `class_clock_app` role. The Worker production database connection should use Cloudflare Hyperdrive with a direct (non-pooler) Neon origin and caching disabled, because tenant context is transaction-local.
+
+## Authentication decision still required
+
+The current product login requirement is matric-number plus password. Neon Managed Auth currently exposes email/password sign-in. Do not replace the matric-number login with email login or invent an email alias until the product owner approves the identity mapping and account-recovery policy. The backend JWT verifier is ready for signed Neon Auth tokens, but no public signup or student login UI is enabled.
+
+## Deployment
+
+After installing and authenticating the Neon CLI in a terminal with access to npm:
+
+```bash
+npm i -g neon@latest
+neon login
+neon init -y --org-id org-shy-lab-39396509 --project-id plain-voice-47015904 --branch production --services postgres,auth,ai-gateway,object-storage,functions,realtime
+neon deploy
+```
+
+The CLI should preserve the existing project link and pull the branch's Neon-managed variables into `.env.local`. Review `neon config plan` before applying any future changes to production.
+
+## Cloudflare Hyperdrive
+
+The Neon CLI cannot create a Cloudflare Hyperdrive binding. Create a Hyperdrive configuration in the Cloudflare account using:
+- Database: `neondb`
+- Role: `class_clock_app`
+- Host: the direct Neon compute host (remove `-pooler` from the connection host)
+- Port: `5432`
+- SSL mode: `require`
+- Caching: disabled
+
+Do not paste the database password into GitHub or source code. Add the resulting Hyperdrive ID as the Worker binding after it is created.
