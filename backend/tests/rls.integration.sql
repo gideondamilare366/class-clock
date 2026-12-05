@@ -129,7 +129,7 @@ BEGIN;
 SET LOCAL ROLE class_clock_runtime;
 SELECT set_config('app.user_id', 'student-a', true);
 SELECT set_config('app.institution_id', 'inst-b', true);
-DO $
+DO $test$
 DECLARE visible_count INTEGER;
 BEGIN
   SELECT count(*) INTO visible_count FROM courses;
@@ -137,7 +137,7 @@ BEGIN
     RAISE EXCEPTION 'user without membership accessed another institution';
   END IF;
 END
-$;
+$test$;
 ROLLBACK;
 
 -- Missing tenant context must deny access by default.
