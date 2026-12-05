@@ -6,6 +6,9 @@ on:
       - "feat/**"
     paths:
       - "src/**"
+      - "supabase/**"
+      - "proxy.ts"
+      - ".env.example"
       - "public/**"
       - "package.json"
       - "package-lock.json"
