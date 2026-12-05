@@ -309,19 +309,19 @@ $$;
 
 create or replace function private.is_institution_member_text(target_institution text)
 returns boolean language sql stable security definer set search_path = ''
-as $ select exists (
+as $$ select exists (
   select 1 from public.institution_memberships im
   where im.institution_id::text = target_institution
     and im.user_id = (select auth.uid()) and im.status = 'active'
- ); $;
+ ); $$;
 
 create or replace function private.is_institution_admin_text(target_institution text)
 returns boolean language sql stable security definer set search_path = ''
-as $ select private.is_super_admin() or exists (
+as $$ select private.is_super_admin() or exists (
   select 1 from public.institution_memberships im
   where im.institution_id::text = target_institution
     and im.user_id = (select auth.uid()) and im.role = 'admin' and im.status = 'active'
- ); $;
+ ); $$;
 
 revoke all on function private.is_institution_member_text(text) from public;
 revoke all on function private.is_institution_admin_text(text) from public;
