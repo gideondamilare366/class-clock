@@ -8,6 +8,7 @@ describe("Class Clock API", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     await expect(response.json()).resolves.toEqual({
       status: "ok",
       service: "class-clock-api",
