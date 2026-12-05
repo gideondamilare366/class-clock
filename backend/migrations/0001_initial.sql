@@ -9,7 +9,7 @@ BEGIN
     CREATE ROLE class_clock_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION;
   END IF;
 END
-$$;
+$func$;
 
 CREATE TABLE institutions (
   id TEXT PRIMARY KEY,
@@ -288,17 +288,17 @@ CREATE OR REPLACE FUNCTION app.current_user_id()
 RETURNS TEXT
 LANGUAGE SQL
 STABLE
-AS $$
+AS $func$
   SELECT NULLIF(current_setting('app.user_id', true), '')
-$$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.current_institution_id()
 RETURNS TEXT
 LANGUAGE SQL
 STABLE
-AS $$
+AS $func$
   SELECT NULLIF(current_setting('app.institution_id', true), '')
-$$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.is_super_admin()
 RETURNS BOOLEAN
@@ -306,13 +306,13 @@ LANGUAGE SQL
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $$
+AS $func$
   SELECT EXISTS (
     SELECT 1 FROM public.platform_roles pr
     WHERE pr.user_id = app.current_user_id()
       AND pr.role = 'super_admin'
   )
-$$;
+$func$;
 
 CREATE OR REPLACE FUNCTION app.has_institution_role(required_role TEXT)
 RETURNS BOOLEAN
@@ -667,11 +667,11 @@ CREATE POLICY audit_events_insert ON audit_events FOR INSERT
 CREATE OR REPLACE FUNCTION app.reject_audit_event_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $$
+AS $func$
 BEGIN
   RAISE EXCEPTION 'audit_events are append-only';
 END
-$$;
+$func$;
 
 CREATE TRIGGER audit_events_no_update
 BEFORE UPDATE OR DELETE ON audit_events
