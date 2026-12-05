@@ -215,3 +215,65 @@ A feature is not complete until:
 The public release is not ready until the selected official domain is approved and correctly configured; HTTPS and redirects are verified; temporary preview URLs are not presented as the product's public identity; the intended browser/install experience has been tested on supported platforms; and first-time users can understand the product and reach a useful first outcome without avoidable friction.
 
 The release plan must state exactly which platforms and installation modes are supported. Do not claim native-app behaviour, universal standalone support, offline functionality or device compatibility unless it has been implemented and tested.
+
+
+---
+
+## Student application progress log
+
+### 2026-12-03 — Foundation started
+- [x] Confirmed the student-facing application is the scope of this branch.
+- [x] Excluded Admin Panel and Super Admin Panel work; those remain with the co-developer.
+- [x] Created isolated branch `feat/student-app-foundation` from `main`.
+- [x] Added the initial Next.js App Router, React, TypeScript, and Tailwind CSS foundation.
+- [x] Added student product scope and architecture documentation.
+- [x] Added CI checks for lint, TypeScript, and production build.
+- [ ] Run and verify CI checks; no local development device or runner is connected in this session.
+- [ ] Confirm backend project ownership, schema, and authentication configuration before integration.
+
+This progress log applies only to the student application. It does not report the Admin Panel or Super Admin Panel as implemented or tested.
+
+
+## Student application implementation progress
+
+### 2026-12-03 — First functional student workspace
+- [x] Replaced the introductory placeholder page with the student workspace.
+- [x] Added Overview, Timetable, My Courses, and Study Planner sections.
+- [x] Added local-browser persistence with a versioned storage key and defensive parsing.
+- [x] Added course creation with duplicate course-code validation.
+- [x] Added weekly class creation, removal, and same-day overlap prevention.
+- [x] Added study-task creation and completion toggles.
+- [x] Added responsive layouts, semantic controls, keyboard focus indicators, and reduced-motion handling.
+- [x] Added unit tests for schedule conflict detection, sorting, and weekday conversion.
+- [ ] Run lint, TypeScript, unit tests, and production build in a connected development environment or GitHub Actions runner.
+- [ ] Add browser-level accessibility and end-to-end tests.
+- [ ] Confirm backend project ownership, schema, and authentication configuration before cloud persistence.
+
+**Important:** All current workspace records are saved only in the browser that created them. This is not account-based or synchronized storage. No student records are preloaded. Admin Panel and Super Admin Panel remain outside this branch.
+
+
+### 2026-12-03 — Student PWA foundation
+- [x] Chose an installable Progressive Web App as the student application's delivery model; the product remains a web application, not a native wrapper.
+- [x] Added the Next.js web app manifest with the Class Clock identity, standalone display mode, launch URL, and existing forest-green/lime theme.
+- [x] Added original, programmatically drawn 192px and 512px Class Clock icons. No AI-generated pictures, illustrations, or videos were used.
+- [x] Added service-worker registration, a versioned same-origin asset/navigation cache, and an offline recovery route.
+- [x] Added an installation control with browser-prompt support and manual instructions for platforms without that API.
+- [ ] Verify install, update, standalone launch, and offline recovery on supported Android, iOS, and desktop browsers.
+- [ ] Revisit service-worker navigation caching before adding authentication or private server-rendered student data.
+- [ ] Select and approve the official domain, hosting, HTTPS configuration, and production budget before launch.
+
+
+### 2026-12-03 — PWA verification coverage
+- [x] Added automated manifest tests for product identity, standalone display mode, brand colours, and required PNG icon sizes.
+- [x] Added service-worker tests for app-shell precaching, offline home-page return visits, and exclusion of API, authentication, and cross-origin requests.
+- [ ] Run the full CI quality gate after these changes; address any reported lint, type, test, or production-build failures before requesting merge approval.
+
+
+### 2026-12-03 — Local workspace persistence resilience
+- [x] Make browser storage writes return an explicit success/failure result instead of throwing into UI event handlers.
+- [x] Guard access to the browser storage property itself, including restricted browser contexts.
+- [x] Keep changes usable in the current tab when persistence fails, while visibly identifying the workspace as unsaved.
+- [x] Document the local-only persistence boundary and failure behaviour.
+- [x] Add unit coverage for storage write success and quota/access failure.
+- [ ] Verify lint, TypeScript, unit tests, and production build in CI after this change.
+- [ ] Add browser-level tests for storage denial and cross-tab updates.
