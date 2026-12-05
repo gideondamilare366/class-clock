@@ -515,7 +515,7 @@ CREATE POLICY semesters_admin_write ON semesters FOR ALL
   WITH CHECK (institution_id = app.current_institution_id() AND app.has_institution_role('admin') OR app.is_super_admin());
 
 CREATE POLICY memberships_read ON institution_memberships FOR SELECT
-  USING (user_id = app.current_user_id()
+  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin());
 CREATE POLICY memberships_admin_write ON institution_memberships FOR ALL
@@ -536,7 +536,7 @@ CREATE POLICY platform_roles_read ON platform_roles FOR SELECT
   USING (user_id = app.current_user_id() OR app.is_super_admin());
 
 CREATE POLICY student_profiles_read ON student_profiles FOR SELECT
-  USING (user_id = app.current_user_id()
+  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin());
 CREATE POLICY student_profiles_admin_write ON student_profiles FOR ALL
@@ -556,7 +556,7 @@ CREATE POLICY offerings_admin_write ON course_offerings FOR ALL
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY enrollments_read ON course_enrollments FOR SELECT
-  USING (student_user_id = app.current_user_id()
+  USING ((student_user_id = app.current_user_id() AND institution_id = app.current_institution_id())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR (institution_id = app.current_institution_id() AND app.is_course_representative(course_offering_id))
     OR app.is_super_admin());
@@ -565,7 +565,7 @@ CREATE POLICY enrollments_admin_write ON course_enrollments FOR ALL
   WITH CHECK ((institution_id = app.current_institution_id() AND app.has_institution_role('admin')) OR app.is_super_admin());
 
 CREATE POLICY rep_assignments_read ON course_representative_assignments FOR SELECT
-  USING (user_id = app.current_user_id()
+  USING ((user_id = app.current_user_id() AND institution_id = app.current_institution_id())
     OR (institution_id = app.current_institution_id() AND app.has_institution_role('admin'))
     OR app.is_super_admin());
 CREATE POLICY rep_assignments_admin_write ON course_representative_assignments FOR ALL
