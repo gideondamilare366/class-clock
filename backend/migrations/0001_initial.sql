@@ -255,6 +255,11 @@ CREATE TABLE announcements (
   FOREIGN KEY (course_offering_id, institution_id)
     REFERENCES course_offerings(id, institution_id) ON DELETE RESTRICT,
   CHECK (
+    (status = 'published' AND published_at IS NOT NULL AND published_by_user_id IS NOT NULL)
+    OR (status = 'draft' AND published_at IS NULL AND published_by_user_id IS NULL)
+    OR status = 'archived'
+  ),
+  CHECK (
     (audience = 'institution' AND department_id IS NULL AND course_offering_id IS NULL)
     OR (audience = 'department' AND department_id IS NOT NULL AND course_offering_id IS NULL)
     OR (audience = 'course' AND course_offering_id IS NOT NULL)
