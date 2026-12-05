@@ -68,10 +68,14 @@ Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in eac
 - [x] Realtime publication includes timetables, timetable entries, keynotes and notifications.
 - [x] Supabase browser/server client utilities added to both Next.js applications.
 - [x] Exact dependency versions pinned in both package manifests.
+- [x] Generated database types committed to both frontends from the live Supabase schema.
+- [x] Next.js Proxy refreshes Supabase auth cookies in both applications.
+- [x] In-app reminder dispatcher Edge Function deployed with JWT verification and service-role-only execution check.
 - [ ] Authentication screens and full session-refresh Proxy integration.
 - [ ] First Super Admin provisioned through a controlled, audited process.
 - [ ] Institution and initial FUADSI/Computer Science records provisioned.
-- [ ] Reminder and push-notification Edge Functions deployed and scheduled.
+- [ ] Schedule the deployed in-app reminder dispatcher with Supabase Cron after its service-role invocation secret is configured.
+- [ ] Implement Web Push delivery using VAPID secrets and verified device subscriptions.
 - [ ] Frontend feature queries and mutations connected and tested.
 - [ ] Automated RLS integration tests across student, admin, super-admin and cross-institution cases.
 - [ ] Auth provider, email/phone verification, recovery and redirect settings reviewed in the Supabase dashboard.
@@ -82,4 +86,4 @@ SQL migrations are stored under `supabase/migrations/`. Apply them to the correc
 
 ## Security caveats before production
 
-The current schema is a foundation, not a production launch certificate. Super Admin bootstrap, account recovery, Course Representative delegation, audited privileged mutations, scheduled reminders and end-to-end authorization tests remain to be completed. Do not import real student records or open public registration until these are resolved.
+A synthetic authenticated-user smoke test returned zero rows across institution, membership, class, timetable, keynote, reminder and notification data when no membership existed. The security advisor currently reports no findings. Performance advisor reports unused-index INFO findings because the new tables have not yet seen application query traffic; foreign-key index and overlapping-policy warnings were addressed. The current schema is a foundation, not a production launch certificate. Super Admin bootstrap, account recovery, Course Representative delegation, audited privileged mutations, scheduled reminders and end-to-end authorization tests remain to be completed. Do not import real student records or open public registration until these are resolved.
