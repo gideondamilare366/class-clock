@@ -1,5 +1,7 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+const hyperdriveId = process.env.CLOUDFLARE_HYPERDRIVE_ID;
 
 export default defineConfig({
   worker: {
@@ -7,6 +9,11 @@ export default defineConfig({
     entrypoint,
     compatibilityDate: "2026-12-05",
     compatibilityFlags: ["nodejs_compat"],
+    env: hyperdriveId
+      ? {
+          HYPERDRIVE: bindings.hyperdrive({ id: hyperdriveId }),
+        }
+      : {},
     observability: {
       enabled: true,
       headSamplingRate: 1,
