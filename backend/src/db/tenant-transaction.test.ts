@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { withTenantTransaction } from "./tenant-transaction";
+import { withHyperdriveTransaction, withTenantTransaction } from "./tenant-transaction";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -88,6 +88,35 @@ describe.runIf(Boolean(databaseUrl))("tenant transaction context", () => {
 
     expect(first).toEqual({ user_id: "student-a", institution_id: "inst-a" });
     expect(second).toEqual({ user_id: "student-b", institution_id: "inst-b" });
+  });
+
+
+  it("opens a short-lived PostgreSQL client for a Hyperdrive-style connection string", async () => {
+    const result = await withHyperdriveTransaction(
+      databaseUrl ?? "",
+      { userId: "student-a", institutionId: "inst-a" },
+      async (transactionClient) => {
+        const response = await transactionClient.query(
+          "SELECT app.current_user_id() AS user_id, app.current_institution_id() AS institution_id",
+        );
+        return response.rows[0];
+      },
+    );
+
+    expect(result).toEqual({
+      user_id: "student-a",
+      institution_id: "inst-a",
+    });
+  });
+
+  it("rejects an empty Hyperdrive connection string", async () => {
+    await expect(
+      withHyperdriveTransaction(
+        " ",
+        { userId: "student-a", institutionId: "inst-a" },
+        async () => "unreachable",
+      ),
+    ).rejects.toThrow("A Hyperdrive connection string is required.");
   });
 
   it("rejects missing context before opening a transaction", async () => {
