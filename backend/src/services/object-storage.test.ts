@@ -10,12 +10,12 @@ const environment = {
 };
 
 describe("createPrivateObjectStorage", () => {
-  it("rejects unsafe object keys before signing", async () => {
+  it("rejects unsafe object keys before signing", () => {
     const storage = createPrivateObjectStorage(environment);
-    await expect(storage.createUploadUrl("../private.txt", "text/plain")).rejects.toThrow(
+    expect(() => storage.createUploadUrl("../private.txt", "text/plain")).toThrow(
       "safe, relative object key",
     );
-    await expect(storage.createDownloadUrl("/absolute.txt")).rejects.toThrow(
+    expect(() => storage.createDownloadUrl("/absolute.txt")).toThrow(
       "safe, relative object key",
     );
     storage.close();
