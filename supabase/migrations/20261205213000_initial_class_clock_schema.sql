@@ -26,7 +26,9 @@ create table public.departments (
   status text not null default 'active' check (status in ('active','archived')),
   created_at timestamptz not null default now(),
   unique (institution_id, name),
-  unique (institution_id, code)
+  unique (institution_id, code),
+  unique (id, institution_id),
+  foreign key (department_id, institution_id) references public.departments(id, institution_id) on delete restrict
 );
 
 create table public.profiles (
@@ -51,7 +53,7 @@ create table public.institution_memberships (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete restrict,
   user_id uuid not null references auth.users(id) on delete cascade,
-  department_id uuid references public.departments(id) on delete set null,
+  department_id uuid,
   role text not null check (role in ('admin','course_rep','student')),
   matric_number text,
   staff_number text,
@@ -72,13 +74,14 @@ create table public.academic_sessions (
   is_current boolean not null default false,
   created_at timestamptz not null default now(),
   check (ends_on is null or starts_on is null or ends_on >= starts_on),
-  unique (institution_id, name)
+  unique (institution_id, name),
+  unique (id, institution_id)
 );
 
 create table public.courses (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete restrict,
-  department_id uuid references public.departments(id) on delete set null,
+  department_id uuid,
   code text not null,
   title text not null,
   credit_units smallint check (credit_units is null or credit_units > 0),
@@ -92,9 +95,9 @@ create table public.courses (
 create table public.classes (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete restrict,
-  course_id uuid not null references public.courses(id) on delete restrict,
-  academic_session_id uuid references public.academic_sessions(id) on delete set null,
-  department_id uuid references public.departments(id) on delete set null,
+  course_id uuid not null,
+  academic_session_id uuid,
+  department_id uuid,
   name text not null,
   lecturer_name text,
   capacity integer check (capacity is null or capacity > 0),
@@ -102,37 +105,48 @@ create table public.classes (
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (institution_id, course_id, academic_session_id, name)
+  unique (institution_id, course_id, academic_session_id, name),
+  unique (id, institution_id),
+  foreign key (course_id, institution_id) references public.courses(id, institution_id) on delete restrict,
+  foreign key (academic_session_id, institution_id) references public.academic_sessions(id, institution_id) on delete restrict,
+  foreign key (department_id, institution_id) references public.departments(id, institution_id) on delete restrict
 );
 
 create table public.enrollments (
   id uuid primary key default gen_random_uuid(),
-  class_id uuid not null references public.classes(id) on delete cascade,
+  class_id uuid not null,
+  institution_id uuid not null,
   student_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'active' check (status in ('active','withdrawn','completed')),
   enrolled_at timestamptz not null default now(),
-  unique (class_id, student_id)
+  unique (class_id, student_id),
+  foreign key (class_id, institution_id) references public.classes(id, institution_id) on delete cascade,
+  foreign key (institution_id, student_id) references public.institution_memberships(institution_id, user_id) on delete cascade
 );
 
 create table public.timetables (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete restrict,
   title text not null,
-  academic_session_id uuid references public.academic_sessions(id) on delete set null,
-  department_id uuid references public.departments(id) on delete set null,
+  academic_session_id uuid,
+  department_id uuid,
   status text not null default 'draft' check (status in ('draft','published','archived')),
   source_file_path text,
   uploaded_by uuid references auth.users(id) on delete set null,
   published_by uuid references auth.users(id) on delete set null,
   published_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (id, institution_id),
+  foreign key (academic_session_id, institution_id) references public.academic_sessions(id, institution_id) on delete restrict,
+  foreign key (department_id, institution_id) references public.departments(id, institution_id) on delete restrict
 );
 
 create table public.timetable_entries (
   id uuid primary key default gen_random_uuid(),
-  timetable_id uuid not null references public.timetables(id) on delete cascade,
-  class_id uuid not null references public.classes(id) on delete restrict,
+  timetable_id uuid not null,
+  class_id uuid not null,
+  institution_id uuid not null,
   day_of_week smallint not null check (day_of_week between 0 and 6),
   starts_at time not null,
   ends_at time not null,
@@ -140,13 +154,15 @@ create table public.timetable_entries (
   lecturer_name text,
   notes text,
   created_at timestamptz not null default now(),
-  check (ends_at > starts_at)
+  check (ends_at > starts_at),
+  foreign key (timetable_id, institution_id) references public.timetables(id, institution_id) on delete cascade,
+  foreign key (class_id, institution_id) references public.classes(id, institution_id) on delete restrict
 );
 
 create table public.keynotes (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete restrict,
-  class_id uuid references public.classes(id) on delete cascade,
+  class_id uuid,
   title text not null,
   content text not null,
   attachment_path text,
@@ -154,7 +170,8 @@ create table public.keynotes (
   author_id uuid not null references auth.users(id) on delete restrict,
   published_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  foreign key (class_id, institution_id) references public.classes(id, institution_id) on delete cascade
 );
 
 create table public.reminders (
