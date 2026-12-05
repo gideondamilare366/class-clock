@@ -5,7 +5,7 @@ import { withTenantTransaction } from "./tenant-transaction";
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
 describe.runIf(Boolean(databaseUrl))("tenant transaction context", () => {
-  const client = new Client({ connectionString: databaseUrl });
+  const client = new Client({ connectionString: databaseUrl ?? "" });
 
   beforeAll(async () => {
     await client.connect();
