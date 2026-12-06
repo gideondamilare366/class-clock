@@ -67,7 +67,7 @@ The sequence is intended for a disposable CI database first. It is not a product
 
 - Uses auth.users.id as the permanent identity.
 - Removes the superseded roster/claim/matric-login schema from the candidate sequence.
-- Adds optional matric number and normalized institution-scoped uniqueness.
+- Adds optional matric number and institution-scoped uniqueness using a provisional uppercase comparison key; FUADSI must approve or replace this normalization rule before production.
 - Adds not_provided, pending_verification, verified, rejected states.
 - Requires confirmed email before Student institution onboarding.
 - Exposes a narrow self-registration RPC and an AAL2 Admin verification/rejection RPC.
