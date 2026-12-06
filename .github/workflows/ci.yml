@@ -92,6 +92,13 @@ jobs:
 
       - name: Apply migrations and run pgTAP security tests
         run: supabase test db
+      - name: Verify owner-level supabase_admin defaults in isolated database
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE supabase_admin;
+          \i supabase/operations/restrict_supabase_admin_default_privileges.sql
+          RESET ROLE;
+          SQL
 
       - name: Stop isolated Supabase stack
         if: always() && steps.setup-supabase-cli.outcome == 'success'
