@@ -12,6 +12,7 @@ create table public.student_roster (
   status text not null default 'pending_claim'
     check (status in ('pending_claim', 'claimed', 'suspended', 'revoked')),
   auth_user_id uuid unique references auth.users(id) on delete restrict,
+  auth_login_email text unique,
   import_batch_id uuid,
   imported_by uuid not null references auth.users(id) on delete restrict,
   imported_at timestamptz not null default now(),
@@ -23,7 +24,7 @@ create table public.student_roster (
   constraint student_roster_matric_nonempty
     check (length(trim(matric_number)) > 0 and length(trim(matric_number_normalized)) > 0),
   constraint student_roster_claimed_has_user
-    check (status not in ('claimed', 'suspended') or auth_user_id is not null),
+    check (status not in ('claimed', 'suspended') or (auth_user_id is not null and auth_login_email is not null)),
   unique (institution_id, matric_number_normalized)
 );
 
@@ -132,7 +133,8 @@ begin
       using errcode = '42501';
   end if;
 
-  if new.auth_user_id is distinct from old.auth_user_id
+  if (new.auth_user_id is distinct from old.auth_user_id
+      or new.auth_login_email is distinct from old.auth_login_email)
     and current_user not in ('postgres', 'service_role') then
     raise exception 'Only the trusted claim workflow may link an Auth user'
       using errcode = '42501';
@@ -420,7 +422,8 @@ grant execute on function public.release_student_claim(uuid) to service_role;
 
 create or replace function public.complete_student_claim(
   p_reservation_id uuid,
-  p_auth_user_id uuid
+  p_auth_user_id uuid,
+  p_auth_login_email text
 )
 returns uuid
 language plpgsql
@@ -452,7 +455,148 @@ begin
      and auth_user_id is null
    for update;
 
-  if target.id is null or not exists (select 1 from auth.users where id = p_auth_user_id) then
+  if target.id is null
+    or not exists (select 1 from auth.users where id = p_auth_user_id)
+    or p_auth_login_email !~ '^student-[0-9a-f-]+@students\\.classclock\\.invalid
+    raise exception 'Roster entry or Auth user is unavailable'
+      using errcode = '42501';
+  end if;
+
+  update public.student_roster
+     set status = 'claimed', auth_user_id = p_auth_user_id, auth_login_email = p_auth_login_email
+   where id = target.id;
+
+  insert into public.profiles(id, full_name)
+  values (p_auth_user_id, coalesce(target.display_name, ''))
+  on conflict (id) do update set full_name = excluded.full_name;
+
+  insert into public.institution_memberships (
+    institution_id, user_id, department_id, role, matric_number, status
+  ) values (
+    target.institution_id, p_auth_user_id, target.department_id,
+    'student', target.matric_number, 'active'
+  );
+
+  update public.student_claim_codes
+     set consumed_at = now(), reservation_id = null, reservation_expires_at = null
+   where id = claim_row.id;
+
+  insert into public.audit_logs (
+    institution_id, actor_id, action, entity_type, entity_id, details
+  ) values (
+    target.institution_id, p_auth_user_id, 'student_claim.completed',
+    'student_roster', target.id::text, jsonb_build_object('claim_id', claim_row.id)
+  );
+
+  return target.id;
+end;
+$function$;
+
+revoke all on function public.complete_student_claim(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.complete_student_claim(uuid, uuid) to service_role;
+
+create or replace function public.resolve_student_login(
+  p_institution_id uuid,
+  p_matric_number_normalized text
+)
+returns table (roster_id uuid, auth_user_id uuid, auth_login_email text)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select r.id, r.auth_user_id, r.auth_login_email
+    from public.student_roster r
+    join public.institution_memberships m
+      on m.institution_id = r.institution_id
+     and m.user_id = r.auth_user_id
+     and m.role = 'student'
+     and m.status = 'active'
+   where r.institution_id = p_institution_id
+     and r.matric_number_normalized = p_matric_number_normalized
+     and r.status = 'claimed'
+     and r.auth_user_id is not null;
+$function$;
+
+revoke all on function public.resolve_student_login(uuid, text) from public, anon, authenticated;
+grant execute on function public.resolve_student_login(uuid, text) to service_role;
+
+create or replace function public.consume_auth_rate_limit(
+  p_bucket_type text,
+  p_bucket_hash text,
+  p_limit integer,
+  p_window_seconds integer,
+  p_base_backoff_seconds integer default 30
+)
+returns table (allowed boolean, retry_after_seconds integer)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  current_row public.auth_rate_limits%rowtype;
+  next_count integer;
+  backoff_seconds integer;
+begin
+  if p_bucket_type not in ('ip', 'matric')
+    or p_bucket_hash !~ '^[0-9a-f]{64}$'
+    or p_limit < 1 or p_window_seconds < 1 or p_base_backoff_seconds < 1 then
+    raise exception 'Invalid rate limit parameters' using errcode = '22023';
+  end if;
+
+  insert into public.auth_rate_limits(bucket_type, bucket_hash, attempt_count, window_started_at)
+  values (p_bucket_type, p_bucket_hash, 0, now())
+  on conflict (bucket_type, bucket_hash) do nothing;
+
+  select * into current_row
+    from public.auth_rate_limits
+   where bucket_type = p_bucket_type and bucket_hash = p_bucket_hash
+   for update;
+
+  if current_row.blocked_until is not null and current_row.blocked_until > now() then
+    return query select false, greatest(1, ceil(extract(epoch from current_row.blocked_until - now()))::integer);
+    return;
+  end if;
+
+  if current_row.window_started_at <= now() - make_interval(secs => p_window_seconds) then
+    next_count := 1;
+    update public.auth_rate_limits
+       set attempt_count = 1, window_started_at = now(), blocked_until = null, updated_at = now()
+     where bucket_type = p_bucket_type and bucket_hash = p_bucket_hash;
+    return query select true, 0;
+    return;
+  end if;
+
+  next_count := current_row.attempt_count + 1;
+  if next_count > p_limit then
+    backoff_seconds := p_base_backoff_seconds * (2 ^ least(next_count - p_limit - 1, 10));
+    update public.auth_rate_limits
+       set attempt_count = next_count,
+           blocked_until = now() + make_interval(secs => backoff_seconds),
+           updated_at = now()
+     where bucket_type = p_bucket_type and bucket_hash = p_bucket_hash;
+    return query select false, backoff_seconds;
+    return;
+  end if;
+
+  update public.auth_rate_limits
+     set attempt_count = next_count, updated_at = now()
+   where bucket_type = p_bucket_type and bucket_hash = p_bucket_hash;
+
+  return query select true, 0;
+end;
+$function$;
+
+revoke all on function public.consume_auth_rate_limit(text, text, integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_auth_rate_limit(text, text, integer, integer, integer) to service_role;
+
+comment on table public.student_roster is
+  'Institution-scoped source-of-truth roster. A row must exist before a Student Auth account can be claimed.';
+comment on table public.student_claim_codes is
+  'One-time high-entropy claim code digests. Plaintext codes are never stored or logged.';
+comment on table public.auth_rate_limits is
+  'Hashed IP and matric rate-limit buckets used only by trusted authentication Edge Functions.';
+ then
     raise exception 'Roster entry or Auth user is unavailable'
       using errcode = '42501';
   end if;
