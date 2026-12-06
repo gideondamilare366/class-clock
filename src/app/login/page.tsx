@@ -10,6 +10,7 @@ export default function LoginPage() {
         Use your email and password, or continue with Google. Matric verification happens separately during institution onboarding.
       </p>
       <div className="mt-8"><StudentLoginForm /></div>
+      <p className="mt-4 text-sm text-neutral-600"><Link className="font-semibold text-emerald-800 underline" href="/forgot-password">Forgot password?</Link></p>
       <p className="mt-5 text-sm text-neutral-600">New to Class Clock? <Link className="font-semibold text-emerald-800 underline" href="/signup">Create an account</Link>.</p>
     </main>
   );
