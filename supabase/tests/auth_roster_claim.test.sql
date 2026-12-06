@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -143,7 +143,8 @@ select is(
 select is(
   public.complete_student_claim(
     '75000000-0000-4000-8000-000000000001',
-    '71000000-0000-4000-8000-000000000004'
+    '71000000-0000-4000-8000-000000000004',
+    'student-test-opaque@students.classclock.invalid'
   )::text,
   '74000000-0000-4000-8000-000000000001',
   'Claim completion links the Auth user to the roster entry'
@@ -156,6 +157,11 @@ select is(
       and matric_number = 'TEST-MATRIC-A'),
   1,
   'Claim completion creates the linked Student membership'
+);
+select is(
+  (select auth_login_email from public.student_roster where id = '74000000-0000-4000-8000-000000000001'),
+  'student-test-opaque@students.classclock.invalid',
+  'Roster stores a non-correlatable internal Auth alias for server-side matric resolution'
 );
 select is(
   (select count(*)::int from public.reserve_student_claim(
