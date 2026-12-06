@@ -1,6 +1,5 @@
--- A pending Admin-assisted password reset blocks Student data access until
--- the student has authenticated and set a new password. Course Representatives
--- and Admin/Super Admin sessions are unaffected.
+-- Enforce approved email-first Student access and class-scoped Storage reads.
+-- Missing, pending or rejected matric identity never unlocks academic data.
 
 create or replace function private.is_institution_member(target_institution uuid)
 returns boolean
@@ -17,12 +16,7 @@ as $function$
       and im.status = 'active'
       and (
         im.role <> 'student'
-        or not exists (
-          select 1
-          from public.student_roster sr
-          where sr.auth_user_id = im.user_id
-            and sr.password_reset_required = true
-        )
+        or im.matric_verification_status = 'verified'
       )
   );
 $function$;
@@ -42,12 +36,7 @@ as $function$
       and im.status = 'active'
       and (
         im.role <> 'student'
-        or not exists (
-          select 1
-          from public.student_roster sr
-          where sr.auth_user_id = im.user_id
-            and sr.password_reset_required = true
-        )
+        or im.matric_verification_status = 'verified'
       )
   );
 $function$;
@@ -74,11 +63,7 @@ as $function$
       and e.status = 'active'
       and im.role = 'student'
       and im.status = 'active'
-      and not exists (
-        select 1 from public.student_roster sr
-        where sr.auth_user_id = im.user_id
-          and sr.password_reset_required = true
-      )
+      and im.matric_verification_status = 'verified'
   );
 $function$;
 
@@ -93,24 +78,151 @@ as $function$
     select 1
     from public.institution_memberships im
     where im.user_id = (select auth.uid())
-      and im.role in ('student', 'course_rep')
       and im.status = 'active'
       and (
-        im.role <> 'student'
-        or not exists (
-          select 1 from public.student_roster sr
-          where sr.auth_user_id = im.user_id
-            and sr.password_reset_required = true
-        )
+        (im.role = 'student' and im.matric_verification_status = 'verified')
+        or im.role = 'course_rep'
       )
   );
+$function$;
+
+-- Object path contract:
+--   <institution-uuid>/<class-uuid>/<filename>
+--   <institution-uuid>/public/<filename>  (published institution-wide keynote only)
+-- Institution-wide timetable source files are Admin-only; class consumers read
+-- their scoped timetable entries rather than the original bulk upload.
+create or replace function private.can_access_class_storage_object(
+  target_bucket text,
+  target_name text
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  institution_part text := split_part(target_name, '/', 1);
+  scope_part text := split_part(target_name, '/', 2);
+  institution_uuid uuid;
+  class_uuid uuid;
+begin
+  if institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    or scope_part = ''
+    or split_part(target_name, '/', 3) = '' then
+    return false;
+  end if;
+
+  institution_uuid := institution_part::uuid;
+
+  if target_bucket = 'keynote-attachments' and scope_part = 'public' then
+    return private.is_institution_member(institution_uuid);
+  end if;
+
+  if scope_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+
+  class_uuid := scope_part::uuid;
+
+  return exists (
+    select 1
+    from public.classes c
+    where c.id = class_uuid
+      and c.institution_id = institution_uuid
+      and (
+        private.is_institution_admin(institution_uuid)
+        or private.is_assigned_course_rep(institution_uuid, class_uuid)
+        or private.is_enrolled_in_class(institution_uuid, class_uuid)
+      )
+  );
+end;
 $function$;
 
 revoke all on function private.is_institution_member(uuid) from public, anon;
 revoke all on function private.is_institution_member_text(text) from public, anon;
 revoke all on function private.is_enrolled_in_class(uuid, uuid) from public, anon;
 revoke all on function private.can_use_student_workspace() from public, anon;
+revoke all on function private.can_access_class_storage_object(text, text) from public, anon;
 grant execute on function private.is_institution_member(uuid) to authenticated;
 grant execute on function private.is_institution_member_text(text) to authenticated;
 grant execute on function private.is_enrolled_in_class(uuid, uuid) to authenticated;
 grant execute on function private.can_use_student_workspace() to authenticated;
+grant execute on function private.can_access_class_storage_object(text, text) to authenticated;
+
+drop policy if exists timetable_files_read_member on storage.objects;
+drop policy if exists keynote_files_read_member on storage.objects;
+
+create policy timetable_files_read_class_scope
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.can_access_class_storage_object(bucket_id, name)
+);
+
+create policy keynote_files_read_class_scope
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.can_access_class_storage_object(bucket_id, name)
+);
+
+-- Keep writes Admin-only. The first path segment must be the institution scope.
+drop policy if exists timetable_files_admin_insert on storage.objects;
+create policy timetable_files_admin_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists timetable_files_admin_update on storage.objects;
+create policy timetable_files_admin_update
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+)
+with check (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists timetable_files_admin_delete on storage.objects;
+create policy timetable_files_admin_delete
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_insert on storage.objects;
+create policy keynote_files_admin_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_update on storage.objects;
+create policy keynote_files_admin_update
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+)
+with check (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_delete on storage.objects;
+create policy keynote_files_admin_delete
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+comment on function private.can_access_class_storage_object(text, text) is
+  'Authorizes private Storage reads only for a verified institution member enrolled in the exact class, an explicitly assigned Course Representative, or an AAL2 institution Admin. Institution-wide keynote objects use the public path segment.';
