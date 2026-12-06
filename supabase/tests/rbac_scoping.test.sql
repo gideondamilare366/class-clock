@@ -230,7 +230,7 @@ select lives_ok(
   'Institution Admin can revoke an assignment after the representative membership is suspended'
 );
 select throws_ok(
-  $delete$delete from public.course_rep_assignments
+  $$delete$delete from public.course_rep_assignments
     where institution_id = '20000000-0000-4000-8000-000000000002'
       and class_id = '50000000-0000-4000-8000-000000000003'
       and course_rep_user_id = '10000000-0000-4000-8000-000000000004'$delete$,
@@ -255,25 +255,25 @@ select is((select count(*)::int from public.institutions), 2,
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}';
 select throws_ok(
-  $insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
-    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$,
+  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$$,
   '23505', null, 'Admin cannot create a duplicate active assignment'
 );
 select throws_ok(
-  $update public.course_rep_assignments
+  $$update public.course_rep_assignments
     set course_rep_user_id = '10000000-0000-4000-8000-000000000004'
     where institution_id = '20000000-0000-4000-8000-000000000001'
       and class_id = '50000000-0000-4000-8000-000000000001'
-      and course_rep_user_id = '10000000-0000-4000-8000-000000000001'$,
+      and course_rep_user_id = '10000000-0000-4000-8000-000000000001'$$,
   '42501', null, 'Admin cannot rewrite the identity or class of an assignment after creation'
 );
 select throws_ok(
-  $update public.audit_logs set action = 'tampered'
-    where action = 'course_rep_assignment.created'$,
+  $$update public.audit_logs set action = 'tampered'
+    where action = 'course_rep_assignment.created'$$,
   '42501', null, 'Admin cannot alter immutable audit history'
 );
 select throws_ok(
-  $delete from public.audit_logs where action = 'course_rep_assignment.created'$,
+  $$delete from public.audit_logs where action = 'course_rep_assignment.created'$$,
   '42501', null, 'Admin cannot delete immutable audit history'
 );
 
