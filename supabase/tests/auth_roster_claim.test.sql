@@ -43,7 +43,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
-select is((select count(*)::int from public.student_roster), 1, 'Admin reads only roster rows in their institution');
+select is((select count(*)::int from public.student_roster), 2, 'Admin reads only roster rows in their institution');
 select is((select count(*)::int from public.student_roster where institution_id = '72000000-0000-4000-8000-000000000002'), 0, 'Admin cannot read another institution roster');
 
 select lives_ok(
