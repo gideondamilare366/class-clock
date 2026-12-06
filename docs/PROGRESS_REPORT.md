@@ -30,7 +30,7 @@ No candidate migration has been applied to the live Supabase project. No product
 - Added Vitest coverage for safe callback destinations.
 - Added an institution onboarding page. Matric number is optional and can be added after email verification.
 - Added a database registration RPC that requires confirmed email and binds the membership to auth.users.id.
-- Added pending/verified/rejected matric states and institution-scoped normalized uniqueness.
+- Added pending/verified/rejected matric states and institution-scoped uniqueness with a provisional case-insensitive comparison key; FUADSI normalization approval remains required.
 - Added an AAL2 institution Admin verification/rejection RPC, audit event, cross-institution denial, self-verification denial, and one-time pending-state check.
 - Protected academic-data helpers now require active verified Student membership. Course Representative access remains assignment-scoped.
 - Removed the old roster claim, matric-login, and temporary-password Edge Function source paths and retired their UI routes.
@@ -92,7 +92,7 @@ Required current-head checks:
 2. **supabase_admin default ACL:** owner must execute supabase/operations/restrict_supabase_admin_default_privileges.sql as supabase_admin or a member of that role and verify zero broad defaults.
 3. **Supabase Auth settings:** enable email confirmation, configure Google OAuth credentials, and add exact callback URLs to the redirect allowlist. No production settings have been changed.
 4. **Google identity linking:** verify supported account-linking and duplicate-account behavior end to end. The UI offers Google sign-in; identity-linking integration remains open.
-5. **FUADSI matric evidence:** the institution-approved source and review procedure have not been supplied. Admin verification must remain a real review, not self-attestation.
+5. **FUADSI matric evidence and normalization:** the institution-approved source, review procedure, and canonical normalization rule have not been supplied. Admin verification must remain a real review, not self-attestation.
 6. **Storage upload compatibility:** inspect every timetable/keynote upload/download client and confirm the new institution/class path contract. Existing bulk timetable source files remain Admin-only.
 7. **Backup/restore:** confirm production backup readiness and rehearse forward repair before any live migration.
 8. **Human review:** review the full SQL/API diff and approve exact migration files and commit before production operations.
