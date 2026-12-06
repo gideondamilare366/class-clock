@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(45);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -182,6 +182,10 @@ select is(
 select ok((select allowed from public.consume_auth_rate_limit('ip', repeat('b', 64), 2, 3600, 30)), 'First IP rate-limit attempt is allowed');
 select ok((select allowed from public.consume_auth_rate_limit('ip', repeat('b', 64), 2, 3600, 30)), 'Second IP rate-limit attempt is allowed');
 select ok(not (select allowed from public.consume_auth_rate_limit('ip', repeat('b', 64), 2, 3600, 30)), 'Excess IP rate-limit attempt is blocked');
+
+select ok((select allowed from public.consume_auth_rate_limit('matric', repeat('c', 64), 2, 3600, 30)), 'First matric rate-limit attempt is allowed');
+select ok((select allowed from public.consume_auth_rate_limit('matric', repeat('c', 64), 2, 3600, 30)), 'Second matric rate-limit attempt is allowed');
+select ok(not (select allowed from public.consume_auth_rate_limit('matric', repeat('c', 64), 2, 3600, 30)), 'Excess matric rate-limit attempt is blocked');
 
 insert into public.student_workspace_data (user_id, workspace_data)
 values ('71000000-0000-4000-8000-000000000004', '{"fixture":true}'::jsonb);
