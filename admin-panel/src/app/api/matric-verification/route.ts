@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isSameOrigin, isUuid, parseBoundedJson } from "@/lib/security/request-validation";
+import { parseBoundedJson } from "@/lib/security/request-validation";
 import { isSameOrigin, isUuid, parseMatricVerificationDecision } from "@/lib/matric-verification-validation";
 
 export const dynamic = "force-dynamic";
