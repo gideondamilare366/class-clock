@@ -3,13 +3,14 @@ import { isSameOrigin, readBoundedJsonBody } from "./request-validation";
 
 describe("student API request origin validation", () => {
   it("accepts an exact same-origin request", () => {
-    expect(isSameOrigin("https://classclock.example/path", "https://classclock.example/api/student-workspace")).toBe(true);
+    expect(isSameOrigin("https://classclock.example", "https://classclock.example/api/student-workspace")).toBe(true);
   });
 
   it.each([
     ["http://classclock.example", "https://classclock.example/api/student-workspace"],
     ["https://attacker.example", "https://classclock.example/api/student-workspace"],
     ["https://classclock.example:444", "https://classclock.example/api/student-workspace"],
+    ["https://classclock.example/path", "https://classclock.example/api/student-workspace"],
     ["null", "https://classclock.example/api/student-workspace"],
     [null, "https://classclock.example/api/student-workspace"],
     ["not-a-url", "https://classclock.example/api/student-workspace"],
