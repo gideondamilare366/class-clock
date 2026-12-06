@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(28);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -98,6 +98,14 @@ select lives_ok(
     values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$$,
   'Institution Admin can assign an active Course Representative within their institution'
 );
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'course_rep_assignment.created'
+      and actor_id = '10000000-0000-4000-8000-000000000003'
+      and details->>'class_id' = '50000000-0000-4000-8000-000000000002'),
+  1,
+  'Course Representative assignment creation is audit-logged with the verified actor'
+);
 select throws_ok(
   $test$insert into public.institution_memberships (institution_id, user_id, role)
     values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', 'admin')$test$,
@@ -158,6 +166,14 @@ select lives_ok(
       and course_rep_user_id = '10000000-0000-4000-8000-000000000001'
       and revoked_at is null$revoke$,
   'Institution Admin can revoke an active Course Representative assignment'
+);
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'course_rep_assignment.revoked'
+      and actor_id = '10000000-0000-4000-8000-000000000003'
+      and details->>'class_id' = '50000000-0000-4000-8000-000000000001'),
+  1,
+  'Course Representative revocation is audit-logged with the verified actor'
 );
 
 select is(
