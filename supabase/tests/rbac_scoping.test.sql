@@ -151,12 +151,12 @@ select throws_ok(
 -- membership has already been suspended, and it removes the former class scope.
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
 select lives_ok(
-  $update public.course_rep_assignments
+  $revoke$update public.course_rep_assignments
     set revoked_at = now()
     where institution_id = '20000000-0000-4000-8000-000000000001'
       and class_id = '50000000-0000-4000-8000-000000000001'
       and course_rep_user_id = '10000000-0000-4000-8000-000000000001'
-      and revoked_at is null$,
+      and revoked_at is null$revoke$,
   'Institution Admin can revoke an active Course Representative assignment'
 );
 
@@ -178,10 +178,10 @@ select lives_ok(
   'Institution Admin can revoke an assignment after the representative membership is suspended'
 );
 select throws_ok(
-  $delete from public.course_rep_assignments
+  $delete$delete from public.course_rep_assignments
     where institution_id = '20000000-0000-4000-8000-000000000002'
       and class_id = '50000000-0000-4000-8000-000000000003'
-      and course_rep_user_id = '10000000-0000-4000-8000-000000000004'$,
+      and course_rep_user_id = '10000000-0000-4000-8000-000000000004'$delete$,
   '42501', null, 'Authenticated administrator cannot delete assignment history'
 );
 
