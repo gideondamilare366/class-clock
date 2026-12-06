@@ -226,7 +226,7 @@ set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 select lives_ok(
   $stmt$update public.student_roster set status = 'claimed'
-    where id = '74000000-0000-4000-8000-000000000001'$,
+    where id = '74000000-0000-4000-8000-000000000001'$stmt$,
   'Admin can reactivate a previously suspended claimed account'
 );
 
@@ -256,7 +256,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}';
 select throws_ok(
-  $stmt$stmt$select public.revoke_student_claim('74000000-0000-4000-8000-000000000003')$stmt$,
+  $stmt$select public.revoke_student_claim('74000000-0000-4000-8000-000000000003')$stmt$,
   '42501', null, 'Claim revocation requires Admin MFA AAL2'
 );
 
