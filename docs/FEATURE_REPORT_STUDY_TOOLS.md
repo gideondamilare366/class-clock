@@ -1,7 +1,7 @@
 # Feature report — Exams, focus timer and habits
 
 **Branch:** `feat/class-clock-study-tools`  
-**Status:** Implemented in the feature branch; awaiting final CI and PR review  
+**Status:** Implemented in draft PR #13; ESLint, TypeScript, unit tests and production build passed on commit `16eea6a`. Dependency security audit remains a release gate.  
 **Design reference:** ClassTrack's exam countdown, focus timer and habit tracker  
 **Persistence:** Browser-local prototype storage only
 
@@ -60,6 +60,14 @@
 - Notes, flashcards, expenses and student opportunities remain in the approved roadmap.
 - No grade/GPA calculator or AI study assistant has been added.
 
+## Security review
+
+- Supabase project security advisor returned a completed check with no findings at the time of review. This is not a substitute for reviewing application code, policies, Edge Functions and deployment configuration.
+- New exam and habit records are stored in browser localStorage only. Do not store sensitive student records there; data is not yet account-bound or synchronized.
+- No service-role key or privileged Supabase credential was added to browser code.
+- Dependency vulnerabilities remain unresolved; do not merge while critical/high advisories remain.
+- The reminder Edge Function must continue to rely on Supabase's JWT verification at the Edge gateway. Its decoded role check is not a substitute for JWT signature verification; verify `verify_jwt` remains enabled in deployed function configuration before enabling scheduled invocation.
+
 ## Verification status
 
-The feature is not complete for release until the latest Student App CI run passes ESLint, TypeScript, Vitest and production build, and the pull request passes review. Physical-device testing remains required for mobile layout and timer behaviour.
+The latest Student App CI run passed ESLint, TypeScript, Vitest and production build on commit `16eea6a`. A dedicated `npm audit --audit-level=high` gate has now been added to CI and is pending its first result. Earlier dependency installation reported 3 vulnerabilities (1 moderate, 2 critical); the affected packages and dependency paths must be identified and remediated before merge. The repository currently has no committed root package lockfile, so dependency resolution is not yet reproducible. Physical-device testing remains required for mobile layout and timer behaviour.
