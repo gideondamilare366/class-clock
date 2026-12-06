@@ -320,7 +320,7 @@ begin
       using errcode = '42501';
   end if;
 
-  select r.institution_id into target_institution
+  select r.institution_id, c.id into target_institution, claim_id
     from public.student_claim_codes c
     join public.student_roster r on r.id = c.roster_id
    where c.roster_id = p_roster_id
