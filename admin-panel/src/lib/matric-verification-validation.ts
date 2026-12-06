@@ -5,6 +5,7 @@ export type MatricVerificationDecision = {
   membershipId: string;
   verified: boolean;
   method: MatricVerificationMethod;
+  evidenceReference: string;
 };
 
 export function isUuid(value: unknown): value is string {
@@ -17,13 +18,17 @@ export function parseMatricVerificationDecision(value: unknown): MatricVerificat
   if (
     !isUuid(body.membershipId) ||
     typeof body.verified !== "boolean" ||
-    body.method !== "admin_roster_review"
+    body.method !== "admin_roster_review" ||
+    typeof body.evidenceReference !== "string" ||
+    body.evidenceReference.trim().length < 8 ||
+    body.evidenceReference.trim().length > 500
   ) return null;
 
   return {
     membershipId: body.membershipId,
     verified: body.verified,
     method: body.method,
+    evidenceReference: body.evidenceReference.trim(),
   };
 }
 
