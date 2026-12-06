@@ -203,7 +203,7 @@ export function StudentRosterManagement() {
         cache: "no-store",
         body: JSON.stringify({ action, rosterId: row.id }),
       });
-      const result = await response.json() as { claimCode?: string; expiresAt?: string; error?: string };
+      const result = await response.json() as { claimCode?: string; expiresAt?: string; temporaryPassword?: string; error?: string };
       if (!response.ok) throw new Error(result.error ?? "The requested action was not completed.");
 
       if (action === "issue-claim" && result.claimCode && result.expiresAt) {
