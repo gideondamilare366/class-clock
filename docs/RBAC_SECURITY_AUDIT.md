@@ -41,7 +41,7 @@ The RBAC branch now adds:
 - Scoped course, class, published timetable, timetable-entry and class-keynote read policies. Student reads are based on active class enrolments; representative reads are based on active class assignments.
 - SECURITY DEFINER lookup helpers in the private schema with a fixed empty search path and explicit authenticated-only execute grants. The timetable helper avoids recursive policy evaluation.
 
-The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access and assignment governance. These changes are committed to the RBAC branch, not yet applied to the live project. The CI database test must pass before this finding can be closed.
+The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The 25-test suite must pass on the updated branch before this finding can be closed.
 
 ### 3. Membership mutation governance — guard added; broader review remains
 
