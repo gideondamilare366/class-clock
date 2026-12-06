@@ -85,12 +85,16 @@ grant all on public.auth_rate_limits to service_role;
 
 create policy student_roster_admin_read
 on public.student_roster for select to authenticated
-using (private.is_institution_admin(institution_id) or private.is_super_admin());
+using (
+  (private.is_institution_admin(institution_id) or private.is_super_admin())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+);
 
 create policy student_roster_admin_insert
 on public.student_roster for insert to authenticated
 with check (
   (private.is_institution_admin(institution_id) or private.is_super_admin())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
   and imported_by = (select auth.uid())
   and status = 'pending_claim'
   and auth_user_id is null
@@ -101,6 +105,7 @@ on public.student_roster for update to authenticated
 using (private.is_institution_admin(institution_id) or private.is_super_admin())
 with check (
   (private.is_institution_admin(institution_id) or private.is_super_admin())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
   and (status in ('pending_claim', 'suspended', 'revoked', 'claimed'))
 );
 
