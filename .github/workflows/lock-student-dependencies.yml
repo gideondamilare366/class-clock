@@ -27,7 +27,7 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
       - name: Commit lockfile if it changed
         run: |
-          if git diff --quiet -- package-lock.json; then
+          if [ -z "$(git status --porcelain -- package-lock.json)" ]; then
             echo "Lockfile is already current."
             exit 0
           fi
