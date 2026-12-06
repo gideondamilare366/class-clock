@@ -138,7 +138,8 @@ grant execute on function public.register_student_membership(uuid, text) to auth
 create or replace function public.verify_student_matric_number(
   p_membership_id uuid,
   p_verified boolean,
-  p_method text
+  p_method text,
+  p_evidence_reference text
 )
 returns boolean
 language plpgsql
@@ -154,8 +155,11 @@ begin
   end if;
 
   if p_verified is null or p_method is null
-    or p_method <> 'admin_roster_review' then
-    raise exception 'A valid verification decision and method are required' using errcode = '22023';
+    or p_method <> 'admin_roster_review'
+    or p_evidence_reference is null
+    or length(btrim(p_evidence_reference)) < 8
+    or length(btrim(p_evidence_reference)) > 500 then
+    raise exception 'A valid decision, Admin review method, and evidence reference are required' using errcode = '22023';
   end if;
 
   select * into target
@@ -187,14 +191,14 @@ begin
     target.institution_id, actor,
     case when p_verified then 'student_matric.verified' else 'student_matric.rejected' end,
     'institution_membership', target.id::text,
-    jsonb_build_object('method', p_method, 'subject_user_id', target.user_id)
+    jsonb_build_object('method', p_method, 'subject_user_id', target.user_id, 'evidence_reference', btrim(p_evidence_reference))
   );
 
   return true;
 end;
 $function$;
 
-revoke all on function public.verify_student_matric_number(uuid, boolean, text) from public, anon;
+revoke all on function public.verify_student_matric_number(uuid, boolean, text, text) from public, anon;
 grant execute on function public.verify_student_matric_number(uuid, boolean, text) to authenticated;
 
 -- Trusted security-definer onboarding may update the caller's own matric
