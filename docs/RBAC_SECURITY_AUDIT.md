@@ -32,27 +32,36 @@ All guards fail closed: invalid claims, query errors or missing active roles res
 
 **Important limitation:** these are route-level guards, not a replacement for RLS. Every future Server Action, Route Handler and data mutation must independently enforce authorization. The database remains the final data boundary.
 
-### 2. Course Representative scope is not implemented — release blocker
+### 2. Course Representative scope — implementation added; verification pending
 
-- The schema has a `course_rep` membership role.
-- No course-representative-to-course assignment table was found in the reviewed schema.
-- Existing course/class read policies use institution membership, so a representative may see institution-wide course/class data rather than only assigned courses.
+The RBAC branch now adds:
+- `course_rep_assignments`, linked to both the class and institution through a composite foreign key and to the representative's institution membership.
+- Active/revoked assignment state, unique active assignments, and immutable assignment identity/provenance.
+- RLS that lets representatives read only their own active assignments while institution Admins manage assignments within their institution.
+- Scoped course, class, published timetable, timetable-entry and class-keynote read policies. Student reads are based on active class enrolments; representative reads are based on active class assignments.
+- SECURITY DEFINER lookup helpers in the private schema with a fixed empty search path and explicit authenticated-only execute grants. The timetable helper avoids recursive policy evaluation.
 
-**Required fix:** add explicit, institution-scoped representative assignments and corresponding RLS policies. Verify this with negative cross-course and cross-institution tests before claiming representative access is secure.
+The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access and assignment governance. These changes are committed to the RBAC branch, not yet applied to the live project. The CI database test must pass before this finding can be closed.
 
-### 3. Role grant and membership mutation require careful governance — release blocker
+### 3. Membership mutation governance — guard added; broader review remains
 
-- `platform_roles` is readable only by Super Admin through the reviewed policy. No authenticated client write policy was found.
-- Super Admin provisioning therefore needs a controlled, audited operator process. Do not add a public client-side role-grant function.
-- Institution Admin membership policies need negative tests for self-promotion, Admin-to-Super-Admin escalation, cross-institution edits and changing the acting user's own role.
+- `platform_roles` remains without authenticated client write policies. Super Admin provisioning stays outside the browser and requires a controlled operator process.
+- A database trigger now prevents ordinary administrators from changing or deleting their own membership and prevents membership identity/institution fields from being reassigned.
+- Existing membership RLS continues to limit ordinary Admin grants to Student and Course Representative roles within the actor's institution.
+- pgTAP tests cover Admin-role grant denial, self-membership modification denial and attempted user-ID takeover.
 
-**Required fix:** preserve server-only/platform-controlled Super Admin provisioning and test role escalation.
+The controlled Super Admin bootstrap/recovery procedure and a full review of all privileged server workflows remain release gates.
 
-### 4. Student academic records are not yet represented in the database
+### 4. Student workspace persistence — cloud-backed personal snapshot added
 
-The reviewed schema has courses, classes, enrollments, timetables, reminders and notifications. It does not yet define dedicated attendance, exam or assignment tables. Existing workspace attendance, exams and tasks are stored in browser local storage.
+The branch now adds:
+- A private `student_workspace_data` table keyed by the authenticated user's UUID.
+- RLS and explicit grants restricting SELECT/INSERT/UPDATE/DELETE to the row owner with an active Student or Course Representative membership.
+- A server Route Handler that verifies the Supabase session with `auth.getUser()`, validates payload shape/size, checks same-origin writes, and never accepts a client-supplied owner ID.
+- A frontend cloud load/save queue with visible connecting, syncing, synced and failure states.
+- A one-time import path for validated existing local browser data when no cloud row exists. Ongoing workspace writes no longer use localStorage.
 
-**Required fix:** design separate, user/institution-scoped tables and RLS policies before connecting the UI to persistent records.
+This is private personal workspace persistence, not yet normalized institutional attendance/exam/assignment records. The later feature work must replace the relevant prototype structures with institution/course-linked tables and their own RLS. The current cloud snapshot does not make those feature schemas complete.
 
 ### 5. Live Supabase read-only check
 
@@ -62,10 +71,9 @@ This is not proof that the policies are correct. An empty database cannot demons
 
 ### 6. CI verification
 
-- Student app CI passed on commit `d7afac94e28d8f3080fffa5563dd938bd4f14ef3`: lint, typecheck, unit tests, production build and dependency audit. [Run 47657678877](https://github.com/gideondamilare366/class-clock/actions/runs/47657678877)
-- Admin panel CI passed on commit `f38b4f8b0be5f4e2eaa125459ccc149e9104e61e`: lint, typecheck, production build and dependency audit. [Run 47657642543](https://github.com/gideondamilare366/class-clock/actions/runs/47657642543)
+A new GitHub Actions job now initializes an isolated Supabase stack, applies the repository migrations and runs `supabase test db` against `supabase/tests/rbac_scoping.test.sql`. It does not connect to or mutate Gideon's production project.
 
-These are application quality checks. They do not test live RLS isolation or course representative scope.
+The latest application CI initially caught a React Compiler lint error in the cloud-load effect. That error has been corrected in a subsequent commit; the corrected head still needs a fresh completed CI run. Do not treat earlier green Student/Admin checks as evidence for the new cloud persistence or RLS migration.
 
 ## Target role model
 
@@ -133,3 +141,20 @@ RBAC remains blocked until all of the following are completed:
 7. Re-run all application and database checks, then update this audit with actual passing evidence before merging PR #14.
 
 No production database writes or migrations were performed during this re-inspection.
+
+
+## Latest branch implementation update — 6 December 2026
+
+The following changes are committed on `feat/class-clock-rbac` and remain unmerged:
+- Explicit class-level Course Representative assignments and scoped read policies.
+- Membership identity/self-change trigger guard.
+- Eighteen pgTAP assertions for representative scope, student enrolment scope, workspace ownership and membership escalation.
+- Isolated Supabase database CI job using the Supabase CLI and Docker-backed GitHub runner.
+- Private cloud workspace table, owner-only RLS, authenticated Route Handler, schema validation, and one-time localStorage import.
+- Student UI sync states and retry action. Admin preview notice now accurately describes the route-level RBAC foundation and the remaining data-workflow limitations.
+
+### Production migration-history reconciliation
+
+The connected Supabase project reports migration versions `20261205204440` through `20261205204921`, while the repository's six existing migration files use versions `20261205213000` through `20261205234000`. Their migration names align, but the version identifiers differ. This must be reconciled before applying any new migration to the live database. Do not run the new migration against production as a shortcut.
+
+No production migration, data write, Vercel project action, or Vercel deployment has been performed.
