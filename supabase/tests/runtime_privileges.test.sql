@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(9);
 
 -- Anonymous clients have no direct privileges on application tables.
 select ok(
@@ -101,6 +101,18 @@ select ok(
   has_table_privilege('authenticated', 'public.profiles', 'SELECT')
   and has_table_privilege('authenticated', 'public.institution_memberships', 'SELECT'),
   'authenticated retains the explicit row-operation grants needed by RLS-protected application reads'
+);
+
+select ok(
+  not exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind in ('r', 'p')
+      and not has_table_privilege('authenticated', c.oid, 'SELECT')
+  ),
+  'authenticated retains SELECT grants on all RLS-protected public application tables'
 );
 
 select * from finish();
