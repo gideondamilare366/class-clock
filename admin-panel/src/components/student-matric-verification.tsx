@@ -79,7 +79,7 @@ export function StudentMatricVerification() {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">IDENTITY CONTROL</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">Matric verification</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-            Review student-submitted matric numbers. Email or Google verification does not prove institutional identity. Every decision is checked by the database and audit logged.
+            Compare student-submitted matric numbers against an institution-approved source before deciding. Email or Google verification does not prove institutional identity. Every decision is checked by the database and audit logged.
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading || Boolean(busyId)}
