@@ -170,6 +170,36 @@ export type Database = {
           },
         ]
       }
+      course_rep_assignments: {
+        Row: {
+          assigned_at: string
+          assigned_by: string
+          class_id: string
+          course_rep_user_id: string
+          id: string
+          institution_id: string
+          revoked_at: string | null
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by: string
+          class_id: string
+          course_rep_user_id: string
+          id?: string
+          institution_id: string
+          revoked_at?: string | null
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string
+          class_id?: string
+          course_rep_user_id?: string
+          id?: string
+          institution_id?: string
+          revoked_at?: string | null
+        }
+        Relationships: []
+      }
       courses: {
         Row: {
           code: string
