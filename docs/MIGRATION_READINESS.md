@@ -178,7 +178,7 @@ New object read paths:
 
 Students require verified matric and active enrollment in the exact class. Course Representatives require a non-revoked assignment to the exact class. Institution Admin reads and writes require AAL2; writes must target an existing class under the correct institution or the institution-wide keynote public path. Anonymous access is denied because the buckets are private.
 
-The repository currently has no timetable/keynote upload client, so no client path migration was needed. Before adding one, use the exact path contract and validate file content rather than trusting the MIME header alone. Existing bulk timetable source files must remain Admin-only or be split into class-specific objects. Do not assume the policy change automatically migrates existing object names.
+The repository currently has no timetable/keynote upload client, so no client path migration was needed. The bucket MIME allowlists are defense in depth, not content sniffing; future upload handlers must validate file signatures and reject mismatched extensions/content types. Before adding one, use the exact path contract and validate file content rather than trusting the MIME header alone. Existing bulk timetable source files must remain Admin-only or be split into class-specific objects. Do not assume the policy change automatically migrates existing object names.
 
 ## 8. Authentication and institution integration gates
 
