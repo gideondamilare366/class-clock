@@ -35,7 +35,8 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "Unable to claim this account." }, 405);
 
   const origin = request.headers.get("origin");
-  if (origin) return json({ error: "Unable to claim this account." }, 403);
+  const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (!origin || !allowedOrigins.includes(origin)) return json({ error: "Unable to claim this account." }, 403);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
