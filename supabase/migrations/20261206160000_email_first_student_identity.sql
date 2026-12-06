@@ -199,7 +199,7 @@ end;
 $function$;
 
 revoke all on function public.verify_student_matric_number(uuid, boolean, text, text) from public, anon;
-grant execute on function public.verify_student_matric_number(uuid, boolean, text) to authenticated;
+grant execute on function public.verify_student_matric_number(uuid, boolean, text, text) to authenticated;
 
 -- Trusted security-definer onboarding may update the caller's own matric
 -- fields. Direct authenticated self-edits remain denied; identity/scope fields
@@ -304,5 +304,5 @@ comment on column public.institution_memberships.matric_verification_status is
   'Institution-controlled matric verification state. Only the trusted registration and AAL2 Admin verification RPCs may change it.';
 comment on function public.register_student_membership(uuid, text) is
   'Creates or updates only the caller own Student membership after email verification. Matric remains pending until Admin verification.';
-comment on function public.verify_student_matric_number(uuid, boolean, text) is
+comment on function public.verify_student_matric_number(uuid, boolean, text, text) is
   'AAL2 institution Admin/Super Admin verification with self-verification denied and immutable audit attribution.';
