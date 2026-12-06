@@ -214,3 +214,15 @@ A feature is complete only when:
 - Do not create paid Supabase branches.
 - Do not fabricate matric numbers, real student accounts, or production seed data.
 - Keep this report and the RBAC audit synchronized with actual code and test evidence.
+
+
+## 11. Current execution constraint
+
+The available build environment for this inspection does not have the Supabase CLI, Docker, or PostgreSQL client installed, and outbound network access is unavailable. The repository also does not currently contain `supabase/config.toml`. Therefore I cannot honestly claim that a local Supabase stack or RLS integration suite has been run from this environment.
+
+This is a hard verification constraint, not a reason to test against production. The safe path is to establish the local Supabase project configuration using the official CLI workflow, create new migration files with `supabase migration new`, and run the local database/RLS suite in an isolated environment. GitHub Actions runners can provide the disposable Docker-backed test environment. Pin the CLI version explicitly: Supabase CLI v3 is now the default and changes database-command targeting and CI confirmation behavior. Follow the official migration guide before wiring the workflow:
+- https://supabase.com/docs/guides/local-development/cli/getting-started
+- https://supabase.com/docs/guides/local-development/cli/migrating-to-v3
+- https://supabase.com/changelog/supabase-cli-v3
+
+Until the isolated test path is available and passing, RBAC must remain unmerged and later feature work must remain blocked. Do not use production SQL execution as a substitute.
