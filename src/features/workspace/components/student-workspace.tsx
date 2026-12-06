@@ -41,23 +41,6 @@ function createId(): string {
   return globalThis.crypto.randomUUID();
 }
 
-function getTodayLabel(): string {
-  return new Intl.DateTimeFormat("en", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(new Date());
-}
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-
 const workspaceListeners = new Set<() => void>();
 let cachedWorkspace: StudentWorkspaceData = EMPTY_WORKSPACE;
 let hasLoadedWorkspace = false;
@@ -125,24 +108,21 @@ function getServerWorkspaceSnapshot(): StudentWorkspaceData {
 }
 
 function subscribeToClock(onChange: () => void): () => void {
-  const intervalId = window.setInterval(onChange, 60_000);
+  const intervalId = window.setInterval(() => {
+    clockSnapshot = Date.now();
+    onChange();
+  }, 60_000);
   return () => window.clearInterval(intervalId);
 }
 
-function getServerTodayLabel(): string {
-  return "Your academic day, organised.";
+let clockSnapshot = Date.now();
+
+function getClockSnapshot(): number {
+  return clockSnapshot;
 }
 
-function getServerGreeting(): string {
-  return "Welcome";
-}
-
-function getTodayWeekday(): Weekday {
-  return toWeekday(new Date());
-}
-
-function getServerTodayWeekday(): Weekday {
-  return 1;
+function getServerClockSnapshot(): number {
+  return 0;
 }
 
 export function StudentWorkspace() {
@@ -163,21 +143,20 @@ export function StudentWorkspace() {
       }
     };
   }, []);
-  const todayLabel = useSyncExternalStore(
+  const currentTime = useSyncExternalStore(
     subscribeToClock,
-    getTodayLabel,
-    getServerTodayLabel,
+    getClockSnapshot,
+    getServerClockSnapshot,
   );
-  const greeting = useSyncExternalStore(
-    subscribeToClock,
-    getGreeting,
-    getServerGreeting,
-  );
-  const today = useSyncExternalStore(
-    subscribeToClock,
-    getTodayWeekday,
-    getServerTodayWeekday,
-  );
+  const currentDate = new Date(currentTime);
+  const todayLabel = new Intl.DateTimeFormat("en", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  }).format(currentDate);
+  const hour = currentDate.getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const today = toWeekday(currentDate);
   const todaysSessions = useMemo(
     () =>
       sortSessions(workspace.sessions).filter((session) => session.weekday === today),
@@ -429,6 +408,7 @@ export function StudentWorkspace() {
               onAddExam={addExam}
               onRemoveExam={removeExam}
               onNavigate={setActiveSection}
+              now={currentTime}
             />
           ) : null}
 
@@ -1146,12 +1126,14 @@ function ExamSection({
   onAddExam,
   onRemoveExam,
   onNavigate,
+  now,
 }: {
   courses: Course[];
   exams: Exam[];
   onAddExam: (exam: Omit<Exam, "id">) => void;
   onRemoveExam: (examId: string) => void;
   onNavigate: (section: NavigationSection) => void;
+  now: number;
 }) {
   const [title, setTitle] = useState("");
   const [courseId, setCourseId] = useState(courses[0]?.id ?? "");
@@ -1162,8 +1144,8 @@ function ExamSection({
   const sortedExams = [...exams].sort((first, second) => {
     const firstTime = Date.parse(first.startsAt);
     const secondTime = Date.parse(second.startsAt);
-    const firstIsPast = firstTime < Date.now();
-    const secondIsPast = secondTime < Date.now();
+    const firstIsPast = firstTime < now;
+    const secondIsPast = secondTime < now;
     if (firstIsPast !== secondIsPast) return firstIsPast ? 1 : -1;
     return firstIsPast ? secondTime - firstTime : firstTime - secondTime;
   });
@@ -1213,7 +1195,7 @@ function ExamSection({
           <h1>Exams & tests<span>.</span></h1>
           <p className="heading-subtitle">Keep every assessment visible, with a countdown that makes the next deadline hard to miss.</p>
         </div>
-        <div className="exam-heading-count"><strong>{exams.filter((exam) => Date.parse(exam.startsAt) >= Date.now()).length}</strong><span>upcoming assessments</span></div>
+        <div className="exam-heading-count"><strong>{exams.filter((exam) => Date.parse(exam.startsAt) >= now).length}</strong><span>upcoming assessments</span></div>
       </div>
 
       {courses.length ? (
@@ -1237,7 +1219,7 @@ function ExamSection({
               <div className="exam-list">
                 {sortedExams.map((exam) => {
                   const course = courses.find((item) => item.id === exam.courseId);
-                  const countdown = getExamCountdownLabel(exam.startsAt);
+                  const countdown = getExamCountdownLabel(exam.startsAt, new Date(now));
                   return (
                     <article className="exam-card" key={exam.id}>
                       <div className="exam-card-date"><strong>{new Intl.DateTimeFormat("en", { day: "2-digit" }).format(new Date(exam.startsAt))}</strong><span>{new Intl.DateTimeFormat("en", { month: "short" }).format(new Date(exam.startsAt))}</span></div>
