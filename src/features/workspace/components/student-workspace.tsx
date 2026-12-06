@@ -1273,9 +1273,10 @@ function FocusTimerSection({ hidden }: { hidden: boolean }) {
 
   useEffect(() => {
     if (!isRunning || endsAt === null) return;
+    const targetEndsAt = endsAt;
 
     function tick() {
-      const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      const remaining = Math.max(0, Math.ceil((targetEndsAt - Date.now()) / 1000));
       setRemainingSeconds(remaining);
       if (remaining === 0) {
         setIsRunning(false);
