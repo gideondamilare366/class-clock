@@ -39,7 +39,7 @@ insert into public.classes (id, institution_id, course_id, name) values
 
 insert into public.enrollments (class_id, institution_id, student_id) values
   ('50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'),
-  ('50000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005');
+  ('50000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000005');
 
 insert into public.course_rep_assignments (
   institution_id, class_id, course_rep_user_id, assigned_by
