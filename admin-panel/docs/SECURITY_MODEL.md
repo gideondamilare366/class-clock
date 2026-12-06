@@ -28,22 +28,22 @@ This matrix is a design baseline, not a live authorization policy. The product o
 1. Authenticate the actor and validate the session server-side.
 2. Resolve the actor's role and institution scope from trusted claims or protected database records.
 3. Authorize the requested action against both role and resource scope.
-4. Apply PostgreSQL Row-Level Security (RLS) as a second enforcement boundary. The Worker must set actor and institution context transaction-locally; do not persist tenant context on pooled connections.
+4. Apply Supabase PostgreSQL Row-Level Security (RLS) as a second enforcement boundary. Resolve institution and role scope from trusted authenticated identity and protected membership records; never trust client-supplied role or tenant identifiers.
 5. Validate and normalize all input on the server.
 6. Record privileged changes with actor, action, target, scope, timestamp and outcome.
 7. Require explicit confirmation for destructive changes and additional approval where the risk warrants it.
 
 ## Secrets
 
-- Browser applications receive only the public API base URL.
-- Neon database credentials, Hyperdrive connection details, authentication signing secrets and other privileged values remain server-side in Cloudflare secrets or the approved database secret manager.
-- The runtime database role must not own protected tables or have BYPASSRLS; migrations use a separate privileged role.
+- Browser applications receive only the Supabase project URL and publishable/anon key.
+- Supabase service-role keys and other privileged credentials remain server-side only.
+- Database access is enforced through Supabase RLS. Never expose privileged credentials in browser code or public repositories.
 - Never commit real credentials or production environment files.
 
 ## Unresolved decisions
 
-- Cloudflare and Neon environment ownership and deployment layout.
-- Existing user identity and role tables/claims.
+- Supabase Auth provider configuration, account recovery and first Super Admin provisioning.
+- Existing user identity and role mapping.
 - Single-institution versus multi-institution deployment.
 - Exact Admin and Course Representative delegation rules.
 - Audit retention, export and review policy.
