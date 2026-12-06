@@ -3,7 +3,7 @@
 -- supabase_admin defaults are separately handled by the owner-run operations script.
 
 revoke all privileges on all tables in schema public from anon;
-revoke truncate, references, trigger on all tables in schema public from authenticated;
+revoke truncate, references, trigger, maintain on all tables in schema public from authenticated;
 revoke all privileges on all sequences in schema public from anon, authenticated;
 revoke all privileges on all functions in schema public from public, anon, authenticated;
 
