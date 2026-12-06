@@ -50,7 +50,7 @@ function sameOrigin(request: NextRequest) {
 
 async function readSmallJson(request: NextRequest): Promise<{ body?: unknown; response?: NextResponse }> {
   const contentLength = request.headers.get("content-length");
-  if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > 4096) {
+  if (contentLength && /^[0-9]+$/.test(contentLength) && Number(contentLength) > 4096) {
     return { response: NextResponse.json({ error: "Request is too large." }, { status: 413 }) };
   }
   const parsed = await readBoundedJsonBody(request.body, 4096);
