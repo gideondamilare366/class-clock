@@ -432,6 +432,7 @@ export function StudentWorkspace() {
               onAddHabit={addHabit}
               onToggleHabit={toggleHabit}
               onRemoveHabit={removeHabit}
+              now={currentTime}
             />
           ) : null}
 
@@ -890,8 +891,7 @@ function TaskRow({
   );
 }
 
-function getLocalDateValue(): string {
-  const date = new Date();
+function getLocalDateValue(date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
@@ -1398,15 +1398,17 @@ function HabitsSection({
   onAddHabit,
   onToggleHabit,
   onRemoveHabit,
+  now,
 }: {
   habits: Habit[];
   onAddHabit: (title: string) => void;
   onToggleHabit: (habitId: string) => void;
   onRemoveHabit: (habitId: string) => void;
+  now: number;
 }) {
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
-  const today = getLocalDateValue();
+  const today = getLocalDateValue(new Date(now));
   const completedToday = habits.filter((habit) => isHabitCompletedOn(habit.completedDates, today)).length;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
