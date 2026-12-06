@@ -9,12 +9,16 @@ import {
   type AttendanceStatus,
   type ClassSession,
   type Course,
+  type Exam,
+  type Habit,
   type NavigationSection,
   type StudentWorkspaceData,
   type StudyTask,
   type Weekday,
 } from "../types";
 import { calculateAttendanceSummary } from "../lib/attendance";
+import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
+import { getExamCountdownLabel } from "../lib/exams";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
 import { readWorkspace, WORKSPACE_STORAGE_KEY, writeWorkspace } from "../lib/workspace-storage";
 
@@ -26,8 +30,11 @@ const NAVIGATION: ReadonlyArray<{
   { id: "overview", label: "Overview", icon: "⌂" },
   { id: "timetable", label: "Timetable", icon: "▦" },
   { id: "attendance", label: "Attendance", icon: "◷" },
+  { id: "exams", label: "Exams", icon: "⌁" },
   { id: "courses", label: "My courses", icon: "▤" },
   { id: "planner", label: "Study planner", icon: "✓" },
+  { id: "focus", label: "Focus timer", icon: "◴" },
+  { id: "habits", label: "Habits", icon: "✦" },
 ];
 
 function createId(): string {
@@ -253,6 +260,63 @@ export function StudentWorkspace() {
     showNotice(isSaved ? "Attendance saved." : "Attendance updated for this session, but could not be saved on this device.");
   }
 
+  function addExam(exam: Omit<Exam, "id">) {
+    const isSaved = updateWorkspace((current) => ({
+      ...current,
+      exams: [...current.exams, { ...exam, id: createId() }],
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Exam added to your calendar." : "Exam added for this session, but could not be saved on this device.");
+  }
+
+  function removeExam(examId: string) {
+    const isSaved = updateWorkspace((current) => ({
+      ...current,
+      exams: current.exams.filter((exam) => exam.id !== examId),
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Exam removed." : "Exam removed for this session, but could not be saved on this device.");
+  }
+
+  function addHabit(title: string) {
+    const isSaved = updateWorkspace((current) => ({
+      ...current,
+      habits: [
+        ...current.habits,
+        { id: createId(), title, createdAt: new Date().toISOString(), completedDates: [] },
+      ],
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Habit added." : "Habit added for this session, but could not be saved on this device.");
+  }
+
+  function toggleHabit(habitId: string) {
+    const todayDate = getLocalDateValue();
+    const isSaved = updateWorkspace((current) => ({
+      ...current,
+      habits: current.habits.map((habit) => {
+        if (habit.id !== habitId) return habit;
+        const isComplete = habit.completedDates.includes(todayDate);
+        return {
+          ...habit,
+          completedDates: isComplete
+            ? habit.completedDates.filter((date) => date !== todayDate)
+            : [...habit.completedDates, todayDate],
+        };
+      }),
+    }));
+    setIsWorkspaceSaved(isSaved);
+  }
+
+  function removeHabit(habitId: string) {
+    const isSaved = updateWorkspace((current) => ({
+      ...current,
+      habits: current.habits.filter((habit) => habit.id !== habitId),
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Habit removed." : "Habit removed for this session, but could not be saved on this device.");
+  }
+
   function addTask(task: Omit<StudyTask, "id" | "completed">) {
     const isSaved = updateWorkspace((current) => ({
       ...current,
@@ -358,8 +422,29 @@ export function StudentWorkspace() {
             />
           ) : null}
 
+          {activeSection === "exams" ? (
+            <ExamSection
+              courses={workspace.courses}
+              exams={workspace.exams}
+              onAddExam={addExam}
+              onRemoveExam={removeExam}
+              onNavigate={setActiveSection}
+            />
+          ) : null}
+
           {activeSection === "courses" ? (
             <CoursesSection courses={workspace.courses} onAddCourse={addCourse} />
+          ) : null}
+
+          {activeSection === "focus" ? <FocusTimerSection /> : null}
+
+          {activeSection === "habits" ? (
+            <HabitsSection
+              habits={workspace.habits}
+              onAddHabit={addHabit}
+              onToggleHabit={toggleHabit}
+              onRemoveHabit={removeHabit}
+            />
           ) : null}
 
           {activeSection === "planner" ? (
