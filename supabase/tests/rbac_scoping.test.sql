@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(30);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -13,11 +13,15 @@ insert into auth.users (
   ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'admin-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rep-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'student-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('10000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'rep-suspended@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+  ('10000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'rep-suspended@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000007', 'authenticated', 'authenticated', 'super-admin@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
 insert into public.institutions (id, name, slug) values
   ('20000000-0000-4000-8000-000000000001', 'Test Institution A', 'test-institution-a'),
   ('20000000-0000-4000-8000-000000000002', 'Test Institution B', 'test-institution-b');
+
+insert into public.platform_roles (user_id, role, granted_by) values
+  ('10000000-0000-4000-8000-000000000007', 'super_admin', '10000000-0000-4000-8000-000000000003');
 
 insert into public.institution_memberships (id, institution_id, user_id, role, status) values
   ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'course_rep', 'active'),
@@ -93,6 +97,7 @@ select is((select count(*)::int from public.course_rep_assignments), 0, 'Student
 select is((select count(*)::int from public.student_workspace_data), 1, 'Student sees only their own workspace row');
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}';
 select lives_ok(
   $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
     values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$$,
@@ -212,6 +217,14 @@ select throws_ok(
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
 select is((select count(*)::int from public.classes), 0, 'Suspended Course Representative has no assigned class access');
+
+
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000007';
+set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000007","role":"authenticated","aal":"aal1"}';
+select ok(not private.is_super_admin(), 'Super Admin cannot exercise platform privileges at AAL1');
+
+set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000007","role":"authenticated","aal":"aal2"}';
+select ok(private.is_super_admin(), 'Existing Super Admin role retains platform privileges at AAL2');
 
 select * from finish();
 rollback;
