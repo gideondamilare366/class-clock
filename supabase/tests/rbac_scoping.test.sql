@@ -169,12 +169,12 @@ select is(
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
 select lives_ok(
-  $update public.course_rep_assignments
+  $revoke$ public.course_rep_assignments
     set revoked_at = now()
     where institution_id = '20000000-0000-4000-8000-000000000001'
       and class_id = '50000000-0000-4000-8000-000000000002'
       and course_rep_user_id = '10000000-0000-4000-8000-000000000006'
-      and revoked_at is null$,
+      and revoked_at is null$revoke$,
   'Institution Admin can revoke an assignment after the representative membership is suspended'
 );
 select throws_ok(
