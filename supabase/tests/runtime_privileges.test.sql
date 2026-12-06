@@ -203,7 +203,7 @@ select ok(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private')
       and p.prosecdef
-      and not coalesce(p.proconfig, array[]::text[]) @> array['search_path=""']::text[]
+      and not (coalesce(p.proconfig, array[]::text[]) @> array['search_path=""']::text[])
   ),
   'every public/private SECURITY DEFINER function pins an empty search_path'
 );
