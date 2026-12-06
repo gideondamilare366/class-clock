@@ -46,6 +46,7 @@ export function StudentLoginForm() {
         access_token?: string;
         refresh_token?: string;
         error?: string;
+        password_reset_required?: boolean;
       };
 
       if (!response.ok || !result.access_token || !result.refresh_token) {
@@ -66,7 +67,7 @@ export function StudentLoginForm() {
       if (sessionError) throw sessionError;
 
       setPassword("");
-      router.replace("/");
+      router.replace(result.password_reset_required ? "/change-password" : "/");
       router.refresh();
     } catch (cause) {
       setPassword("");
