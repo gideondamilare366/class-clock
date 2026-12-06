@@ -2,8 +2,8 @@
 
 **Audit date:** 6 December 2026  
 **Baseline:** `main` at `45d47dd677de83ecef7480fbbc9c8195368d191d`  
-**Working branch:** `feat/class-track-student-experience`  
-**Mode:** Read-only inspection followed by one narrowly scoped, documented bug fix. No production data, Supabase project settings, secrets, or deployments were changed.
+**Working branch:** `feat/class-clock-study-tools`  
+**Mode:** Read-only repository and live Supabase inspection, followed by isolated feature implementation and documented fixes on the feature branch. No production data, Supabase project settings, secrets, schema migrations, or deployments were changed.
 
 ## Executive summary
 
