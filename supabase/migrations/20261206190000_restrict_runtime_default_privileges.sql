@@ -2,7 +2,10 @@
 -- RLS does not protect TRUNCATE, REFERENCES, or TRIGGER privileges.
 -- Keep authenticated SELECT/INSERT/UPDATE/DELETE grants where policies authorize
 -- them, but remove non-row privileges and all direct anonymous table access.
--- Also stop broad default grants from being inherited by future public objects.
+-- Also stop broad default grants from being inherited by future public objects
+-- created by the postgres migration owner. The supabase_admin-owned default ACL
+-- cannot be altered by this migration role and is documented as an operational
+-- boundary; keep schema changes on the postgres migration path.
 
 revoke all privileges on all tables in schema public from anon;
 revoke truncate, references, trigger on all tables in schema public from authenticated;
