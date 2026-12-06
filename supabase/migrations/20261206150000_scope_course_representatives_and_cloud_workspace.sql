@@ -385,3 +385,50 @@ comment on table public.course_rep_assignments is
   'Explicit class-level Course Representative assignments. Revocation timestamp and actor are recorded; history cannot be deleted.';
 comment on table public.student_workspace_data is
   'Private per-user workspace snapshot. RLS restricts all operations to the authenticated owner with an active student/course_rep membership.';
+
+
+-- Audit every authenticated Course Representative assignment and revocation.
+-- Fixture/bootstrap writes with no authenticated actor are not application mutations.
+create or replace function private.audit_course_rep_assignment()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := (select auth.uid());
+begin
+  if actor is null then
+    return coalesce(new, old);
+  end if;
+
+  if tg_op = 'INSERT' then
+    insert into public.audit_logs (
+      institution_id, actor_id, action, entity_type, entity_id, details
+    ) values (
+      new.institution_id, actor, 'course_rep_assignment.created',
+      'course_rep_assignment', new.id::text,
+      jsonb_build_object('class_id', new.class_id, 'representative_user_id', new.course_rep_user_id)
+    );
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and old.revoked_at is null and new.revoked_at is not null then
+    insert into public.audit_logs (
+      institution_id, actor_id, action, entity_type, entity_id, details
+    ) values (
+      new.institution_id, actor, 'course_rep_assignment.revoked',
+      'course_rep_assignment', new.id::text,
+      jsonb_build_object('class_id', new.class_id, 'representative_user_id', new.course_rep_user_id)
+    );
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.audit_course_rep_assignment() from public, anon, authenticated;
+drop trigger if exists audit_course_rep_assignment on public.course_rep_assignments;
+create trigger audit_course_rep_assignment
+after insert or update on public.course_rep_assignments
+for each row execute function private.audit_course_rep_assignment();
