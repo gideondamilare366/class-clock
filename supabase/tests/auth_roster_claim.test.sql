@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -9,7 +9,9 @@ insert into auth.users (
   ('81000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'admin-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('81000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'admin-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('81000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'student-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('81000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+  ('81000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('81000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'student-c@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('81000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'unverified@class-clock.test', '', null, '{}'::jsonb, '{}'::jsonb, now(), now());
 
 insert into public.institutions (id, name, slug) values
   ('82000000-0000-4000-8000-000000000001', 'Email Auth Institution A', 'email-auth-a'),
@@ -134,8 +136,28 @@ select throws_ok(
 
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1","email":"student-b@class-clock.test","email_verified":true}';
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000005';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1","email":"student-c@class-clock.test","email_verified":true}';
+select throws_ok(
+  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
+  '23505', null,
+  'A different Auth UUID cannot claim an already-submitted matric in the same institution'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000006';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000006","role":"authenticated","aal":"aal1","email":"unverified@class-clock.test","email_verified":false}';
+select throws_ok(
+  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', null)$,
+  '42501', null,
+  'Unverified email cannot create an institution membership'
+);
+
 select lives_ok(
-  $$select public.register_student_membership('82000000-0000-4000-8000-000000000002', 'FUADSI/CS/2026/001')$$,
+  $select public.register_student_membership('82000000-0000-4000-8000-000000000002', 'FUADSI/CS/2026/001')$,
   'The same matric text may exist in a different institution scope'
 );
 
