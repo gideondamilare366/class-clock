@@ -13,6 +13,7 @@ export const adminNavigation: NavigationItem[] = [
   { label: "Courses", href: "/admin/courses", description: "Course catalogue and assignments" },
   { label: "Timetables", href: "/admin/timetables", description: "Class schedule administration" },
   { label: "Examinations", href: "/admin/examinations", description: "Examination scheduling" },
+  { label: "Opportunities", href: "/admin/opportunities", description: "Student opportunity moderation and publishing" },
   { label: "Announcements", href: "/admin/announcements", description: "Academic communications" },
   { label: "Audit activity", href: "/admin/audit", description: "Operational activity history" },
 ];
