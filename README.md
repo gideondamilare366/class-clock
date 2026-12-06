@@ -7,7 +7,7 @@ The repository contains two separately maintained Next.js applications that shar
 - **Student application** at the repository root.
 - **Admin and Super Admin application** in `admin-panel/`.
 
-The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector.
+The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
 > **Project status:** Active development. The repository includes the student workspace, Supabase integration foundation, server-side role checks, and an Admin workflow for assigning and revoking Course Representatives. This is not a public production launch. Matric-number account provisioning, some authentication/recovery flows and further feature integration remain pending. The latest RBAC migration is tested in isolated CI but has not been applied to Gideon's live Supabase project.
 
@@ -17,6 +17,9 @@ The applications have separate route trees, build pipelines and access boundarie
 - [Repository structure](#repository-structure)
 - [Technology stack](#technology-stack)
 - [Architecture and security](#architecture-and-security)
+- [Authentication design](docs/AUTH_DESIGN.md)
+- [Migration readiness](docs/MIGRATION_READINESS.md)
+- [Delivery progress report](docs/PROGRESS_REPORT.md)
 - [Getting started](#getting-started)
 - [Environment configuration](#environment-configuration)
 - [Development commands](#development-commands)
@@ -243,7 +246,7 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Production RBAC migration | Not applied; explicit approval required |
 | Production launch | Not declared ready |
 
-For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14).
+For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
 
 ## Engineering rules
 
