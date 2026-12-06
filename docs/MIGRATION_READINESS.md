@@ -209,3 +209,10 @@ At feature branch commit `32126b41a37ef2b6ca100e430ce3bf5a761a573a`, all four Gi
 - Additional quality job: passed.
 
 This validates the candidate migration and test sequence in the isolated GitHub Actions Supabase stack. It does **not** prove the production project's object-owner/default-ACL setup is identical. Before production use, re-check the live grants and default ACLs after applying only with explicit approval. The migration remains unapplied to the live database.
+
+
+### Default ACL limitation discovered in live metadata
+
+A deeper read-only query of `pg_default_acl` shows that current public tables are owned by `postgres` (17/17), while both `postgres` and `supabase_admin` have default grants for future public objects. The CI migration role cannot alter `supabase_admin`'s default privileges; attempting to do so caused the first CI failure. The candidate now hardens the `postgres` migration-owner defaults, which match the owner of all existing application tables.
+
+The `supabase_admin` default ACL remains unchanged. Therefore, schema changes must continue through the approved `postgres` migration path. Do not create application tables/functions through a workflow that executes as `supabase_admin` until its defaults have been separately reviewed and restricted by an authorized Supabase owner-level operation. This limitation is not hidden by the passing CI result.
