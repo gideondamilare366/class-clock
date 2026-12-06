@@ -7,7 +7,6 @@ on:
     paths:
       - "src/**"
       - "scripts/**"
-      - "scripts/**"
       - "supabase/**"
       - "proxy.ts"
       - ".env.example"
@@ -27,6 +26,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "scripts/**"
       - "supabase/**"
       - "public/**"
       - "package.json"
