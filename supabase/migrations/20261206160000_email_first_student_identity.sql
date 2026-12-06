@@ -260,7 +260,7 @@ begin
 
     if new.matric_number is not null then
       new.matric_number := btrim(new.matric_number);
-      new.matric_number_normalized := new.matric_number;
+      new.matric_number_normalized := upper(new.matric_number);
       new.matric_verification_status := 'pending_verification';
     else
       new.matric_number_normalized := null;
