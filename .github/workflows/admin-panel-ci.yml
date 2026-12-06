@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "admin-panel/**"
+      - "scripts/**"
       - ".github/workflows/admin-panel-ci.yml"
   pull_request:
     paths:
@@ -36,3 +37,5 @@ jobs:
         run: npm run build
       - name: Audit production and development dependencies
         run: npm audit --audit-level=high
+      - name: Scan frontend source and build assets for secrets
+        run: node ../scripts/security/scan-frontend-secrets.mjs
