@@ -38,7 +38,7 @@ export function AdminMfaSetup() {
 
       // Remove stale, unverified enrollment attempts so repeated page visits
       // do not accumulate unusable factors without exposing their old secrets.
-      for (const factor of factors.totp.filter((item) => item.status === "unverified")) {
+      for (const factor of factors.all.filter((item) => item.factor_type === "totp" && item.status === "unverified")) {
         const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
         if (removeError) throw removeError;
       }
