@@ -630,6 +630,75 @@ export type Database = {
           },
         ]
       }
+      student_roster: {
+        Row: {
+          auth_login_email: string | null
+          auth_user_id: string | null
+          created_at: string
+          department_id: string
+          display_name: string | null
+          id: string
+          import_batch_id: string | null
+          imported_at: string
+          imported_by: string
+          institution_id: string
+          matric_number: string
+          matric_number_normalized: string
+          password_reset_required: boolean
+          status: "pending_claim" | "claimed" | "suspended" | "revoked"
+          updated_at: string
+        }
+        Insert: {
+          auth_login_email?: never
+          auth_user_id?: never
+          created_at?: string
+          department_id: string
+          display_name?: string | null
+          id?: string
+          import_batch_id?: string | null
+          imported_at?: string
+          imported_by: string
+          institution_id: string
+          matric_number: string
+          matric_number_normalized: string
+          password_reset_required?: never
+          status?: "pending_claim"
+          updated_at?: string
+        }
+        Update: {
+          auth_login_email?: never
+          auth_user_id?: never
+          created_at?: string
+          department_id?: never
+          display_name?: never
+          id?: never
+          import_batch_id?: never
+          imported_at?: never
+          imported_by?: never
+          institution_id?: never
+          matric_number?: never
+          matric_number_normalized?: never
+          password_reset_required?: never
+          status?: "pending_claim" | "claimed" | "suspended" | "revoked"
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_roster_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_roster_institution_department_fk"
+            columns: ["department_id", "institution_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id", "institution_id"]
+          },
+        ]
+      }
       system_settings: {
         Row: {
           key: string
