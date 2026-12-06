@@ -65,7 +65,7 @@ select ok(
   not exists (
     select 1 from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
-    where d.defaclnamespace in (0, 'public'::regnamespace)
+    where d.defaclnamespace in (0::oid, 'public'::regnamespace::oid)
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'r'
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
@@ -77,7 +77,7 @@ select ok(
   not exists (
     select 1 from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
-    where d.defaclnamespace in (0, 'public'::regnamespace)
+    where d.defaclnamespace in (0::oid, 'public'::regnamespace::oid)
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'S'
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
@@ -89,7 +89,7 @@ select ok(
   not exists (
     select 1 from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
-    where d.defaclnamespace in (0, 'public'::regnamespace)
+    where d.defaclnamespace in (0::oid, 'public'::regnamespace::oid)
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'f'
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
@@ -101,7 +101,7 @@ select ok(
   not exists (
     select 1 from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
-    where d.defaclnamespace in (0, 'private'::regnamespace)
+    where d.defaclnamespace in (0::oid, 'private'::regnamespace::oid)
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype in ('r', 'S', 'f')
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
