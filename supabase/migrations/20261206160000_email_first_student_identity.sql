@@ -11,7 +11,7 @@ alter table public.institution_memberships
   add column matric_verified_at timestamptz,
   add column matric_verified_by uuid references auth.users(id) on delete restrict,
   add column matric_verification_method text
-    check (matric_verification_method is null or matric_verification_method in ('admin_roster_review', 'institution_registry'));
+    check (matric_verification_method is null or matric_verification_method in ('admin_roster_review'));
 
 update public.institution_memberships
 set matric_number_normalized = upper(nullif(btrim(matric_number), '')),
@@ -154,7 +154,7 @@ begin
   end if;
 
   if p_verified is null or p_method is null
-    or p_method not in ('admin_roster_review', 'institution_registry') then
+    or p_method <> 'admin_roster_review' then
     raise exception 'A valid verification decision and method are required' using errcode = '22023';
   end if;
 
