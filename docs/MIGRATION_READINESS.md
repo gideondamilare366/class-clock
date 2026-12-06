@@ -128,7 +128,7 @@ Migration 200000: Storage upload restrictions
 
 The file supabase/operations/restrict_supabase_admin_default_privileges.sql contains the exact owner-level SQL to revoke broad default grants for future public/private objects created by supabase_admin.
 
-This operation is separate from normal migrations because PostgreSQL requires the executing role to be supabase_admin or a member of it. The postgres migration role cannot alter another role's default privileges without membership.
+This operation is separate from normal migrations because PostgreSQL requires the executing role to be supabase_admin or a member of it. The live connection reports current_user=postgres, rolcreaterole=true, rolsuper=false, and no membership in supabase_admin. The live supabase_admin role is LOGIN and SUPERUSER, but its credentials are not available through this connection. The postgres migration role cannot alter its default privileges without membership.
 
 **State: prepared, not executed.**
 
