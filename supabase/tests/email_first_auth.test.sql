@@ -206,7 +206,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000006';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000006","role":"authenticated","aal":"aal1","email":"unverified@class-clock.test","email_verified":false}';
 select throws_ok(
-  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', null)$,
+  $unverified$select public.register_student_membership('82000000-0000-4000-8000-000000000001', null)$unverified$,
   '42501', null,
   'Unverified email cannot create an institution membership'
 );
