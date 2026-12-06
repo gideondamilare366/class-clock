@@ -196,6 +196,50 @@ $function$;
 revoke all on function public.verify_student_matric_number(uuid, boolean, text) from public, anon;
 grant execute on function public.verify_student_matric_number(uuid, boolean, text) to authenticated;
 
+-- Trusted security-definer onboarding may update the caller's own matric
+-- fields. Direct authenticated self-edits remain denied; identity/scope fields
+-- remain immutable for every caller.
+create or replace function private.guard_membership_identity_and_self_change()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+begin
+  if tg_op = 'UPDATE' then
+    if new.id is distinct from old.id
+      or new.institution_id is distinct from old.institution_id
+      or new.user_id is distinct from old.user_id
+      or new.created_at is distinct from old.created_at then
+      raise exception 'Membership identity and institution scope are immutable'
+        using errcode = '42501';
+    end if;
+
+    if old.user_id = (select auth.uid())
+      and not private.is_super_admin()
+      and current_user not in ('postgres', 'service_role') then
+      raise exception 'Administrators cannot change their own membership'
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  if tg_op = 'DELETE' then
+    if old.user_id = (select auth.uid())
+      and not private.is_super_admin()
+      and current_user not in ('postgres', 'service_role') then
+      raise exception 'Administrators cannot delete their own membership'
+        using errcode = '42501';
+    end if;
+    return old;
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_membership_identity_and_self_change() from public, anon, authenticated;
+
 -- Matric and verification fields may only be changed by the trusted RPCs above.
 create or replace function private.guard_matric_verification_fields()
 returns trigger
