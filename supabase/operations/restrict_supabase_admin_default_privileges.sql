@@ -35,17 +35,39 @@ alter default privileges for role supabase_admin in schema private
 alter default privileges for role supabase_admin in schema private
   revoke all on functions from public, anon, authenticated;
 
--- Post-operation verification query:
+-- Fail closed if any global or schema-scoped broad default ACL remains.
+do $verify$
+begin
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    where d.defaclrole = 'supabase_admin'::regrole
+      and (
+        d.defaclnamespace = 0
+        or d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
+      )
+      and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
+  ) then
+    raise exception 'supabase_admin still has broad default privileges; do not proceed with production rollout';
+  end if;
+end;
+$verify$;
+
+-- Post-operation verification query. Expected result: zero rows.
 select
   d.defaclobjtype,
-  n.nspname as schema_name,
+  coalesce(n.nspname, '<global>') as schema_name,
   pg_get_userbyid(d.defaclrole) as owner_role,
   pg_get_userbyid(a.grantee) as grantee,
   a.privilege_type
 from pg_default_acl d
-join pg_namespace n on n.oid = d.defaclnamespace
+left join pg_namespace n on n.oid = d.defaclnamespace
 cross join lateral aclexplode(d.defaclacl) a
-where n.nspname in ('public', 'private')
-  and d.defaclrole = 'supabase_admin'::regrole
+where d.defaclrole = 'supabase_admin'::regrole
+  and (
+    d.defaclnamespace = 0
+    or d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
+  )
   and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
-order by d.defaclobjtype, n.nspname, grantee, a.privilege_type;
+order by d.defaclobjtype, schema_name, grantee, a.privilege_type;
