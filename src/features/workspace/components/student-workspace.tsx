@@ -98,6 +98,7 @@ export function StudentWorkspace() {
   const [notice, setNotice] = useState("");
   const noticeTimeoutRef = useRef<number | null>(null);
   const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(false);
+  const [workspaceLoadFailed, setWorkspaceLoadFailed] = useState(false);
   const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(false);
   const [isWorkspaceSaving, setIsWorkspaceSaving] = useState(false);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -178,14 +179,15 @@ export function StudentWorkspace() {
 
         if (cancelled) return;
         replaceWorkspace(workspace);
+        setWorkspaceLoadFailed(false);
         setIsWorkspaceLoaded(true);
         setIsWorkspaceSaved(synced);
         if (!synced) showNotice("Your previous workspace is loaded, but its cloud import failed. Use Retry sync when your connection is stable.");
       } catch {
         if (cancelled) return;
-        setIsWorkspaceLoaded(true);
+        setWorkspaceLoadFailed(true);
         setIsWorkspaceSaved(false);
-        showNotice("Your cloud workspace could not be loaded. Check your connection and retry.");
+        showNotice("Your cloud workspace could not be loaded. Retry the connection before making changes.");
       }
     }
 
@@ -422,8 +424,10 @@ export function StudentWorkspace() {
         <header className="topbar">
           <div className="breadcrumb">Workspace <span>/</span> {NAVIGATION.find((item) => item.id === activeSection)?.label}</div>
           <div className="topbar-right">
-            <span className={isWorkspaceSaved ? "local-badge" : "local-badge local-badge-warning"}><span /> {!isWorkspaceLoaded ? "Connecting to cloud" : isWorkspaceSaving ? "Syncing changes" : isWorkspaceSaved ? "Cloud synced" : "Sync issue"}</span>
-            {isWorkspaceLoaded && !isWorkspaceSaved && !isWorkspaceSaving ? (
+            <span className={isWorkspaceSaved ? "local-badge" : "local-badge local-badge-warning"}><span /> {workspaceLoadFailed ? "Cloud unavailable" : !isWorkspaceLoaded ? "Connecting to cloud" : isWorkspaceSaving ? "Syncing changes" : isWorkspaceSaved ? "Cloud synced" : "Sync issue"}</span>
+            {workspaceLoadFailed ? (
+              <button className="sync-retry-button" type="button" onClick={() => window.location.reload()}>Retry connection</button>
+            ) : isWorkspaceLoaded && !isWorkspaceSaved && !isWorkspaceSaving ? (
               <button className="sync-retry-button" type="button" onClick={() => saveWorkspaceChange((current) => current, "Workspace synced.")}>Retry sync</button>
             ) : null}
             <div className="avatar avatar-small" aria-hidden="true">S</div>
@@ -432,7 +436,7 @@ export function StudentWorkspace() {
 
         <div className="content-area">
           {!isWorkspaceLoaded ? (
-            <div className="workspace-loading" role="status">Connecting to your secure workspace…</div>
+            <div className="workspace-loading" role="status">{workspaceLoadFailed ? "Your secure workspace could not be reached. Retry the connection to continue." : "Connecting to your secure workspace…"}</div>
           ) : (
             <>
           {activeSection === "overview" ? (
