@@ -119,9 +119,14 @@ begin
     or new.display_name is distinct from old.display_name
     or new.import_batch_id is distinct from old.import_batch_id
     or new.imported_by <> old.imported_by
-    or new.imported_at <> old.imported_at
-    or new.auth_user_id is distinct from old.auth_user_id then
+    or new.imported_at <> old.imported_at then
     raise exception 'Roster identity and linked account are immutable'
+      using errcode = '42501';
+  end if;
+
+  if new.auth_user_id is distinct from old.auth_user_id
+    and current_user not in ('postgres', 'service_role') then
+    raise exception 'Only the trusted claim workflow may link an Auth user'
       using errcode = '42501';
   end if;
 
@@ -289,6 +294,58 @@ $function$;
 
 revoke all on function public.issue_student_claim(uuid, text, timestamptz) from public, anon;
 grant execute on function public.issue_student_claim(uuid, text, timestamptz) to authenticated;
+
+
+create or replace function public.revoke_student_claim(p_claim_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := (select auth.uid());
+  target_institution uuid;
+  affected integer;
+begin
+  if actor is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Verified administrator MFA is required'
+      using errcode = '42501';
+  end if;
+
+  select r.institution_id into target_institution
+    from public.student_claim_codes c
+    join public.student_roster r on r.id = c.roster_id
+   where c.id = p_claim_id
+     and c.consumed_at is null
+     and c.revoked_at is null
+   for update of c;
+
+  if target_institution is null
+    or not (private.is_institution_admin(target_institution) or private.is_super_admin()) then
+    raise exception 'Claim code is unavailable'
+      using errcode = '42501';
+  end if;
+
+  update public.student_claim_codes
+     set revoked_at = now(), reservation_id = null, reservation_expires_at = null
+   where id = p_claim_id and consumed_at is null and revoked_at is null;
+  get diagnostics affected = row_count;
+
+  if affected = 1 then
+    insert into public.audit_logs (
+      institution_id, actor_id, action, entity_type, entity_id, details
+    ) values (
+      target_institution, actor, 'student_claim.revoked',
+      'student_claim_code', p_claim_id::text, '{}'::jsonb
+    );
+  end if;
+
+  return affected = 1;
+end;
+$function$;
+
+revoke all on function public.revoke_student_claim(uuid) from public, anon;
+grant execute on function public.revoke_student_claim(uuid) to authenticated;
 
 create or replace function public.reserve_student_claim(
   p_institution_id uuid,
@@ -474,7 +531,7 @@ begin
   end if;
 
   insert into public.auth_rate_limits(bucket_type, bucket_hash, attempt_count, window_started_at)
-  values (p_bucket_type, p_bucket_hash, 1, now())
+  values (p_bucket_type, p_bucket_hash, 0, now())
   on conflict (bucket_type, bucket_hash) do nothing;
 
   select * into current_row
