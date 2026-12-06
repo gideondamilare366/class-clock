@@ -50,7 +50,7 @@ No candidate migration has been applied to the live Supabase project. No product
 - Added unique institution-scoped matric normalization.
 - Prevented direct client writes to verification fields and removed table-wide authenticated UPDATE on institution_memberships; only the status column remains updateable through the normal grant.
 - Revoked direct anon privileges on public application tables.
-- Removed authenticated TRUNCATE, REFERENCES, TRIGGER, and sequence privileges.
+- Removed authenticated TRUNCATE, REFERENCES, TRIGGER, MAINTAIN, and sequence privileges.
 - Revoked broad public-function execution and granted only the approved onboarding and verification RPCs.
 - Restricted future public/private default grants created by postgres.
 - Added a separate owner-run SQL operation for supabase_admin default ACLs. It cannot be executed by the normal postgres migration role and remains pending owner action.
@@ -72,8 +72,8 @@ No candidate migration has been applied to the live Supabase project. No product
 - Expanded Course Representative/RBAC tests to 37 assertions covering class and institution scope, revocation, suspension, duplicate assignment, immutable assignment identity, deletion denial, audit-history immutability, and Super Admin visibility.
 - Added 27 email-first authentication assertions for confirmed email, optional matric, duplicate matric, pending/verified access, AAL2, self-verification, cross-institution verification, and audit events.
 - Added 15 Storage authorization and bucket-configuration assertions, including MIME allowlists and upload-size limits.
-- Expanded runtime privilege tests to 24 assertions.
-- Total candidate pgTAP assertions: 103.
+- Expanded runtime privilege tests to 25 assertions.
+- Total candidate pgTAP assertions: 104.
 - Added OAuth redirect helper tests.
 
 ## Current CI status
@@ -86,7 +86,7 @@ Required current-head checks:
 2. Admin ESLint, TypeScript, production build, dependency audit, frontend secret scan.
 3. Deno check for the remaining deployed reminder function.
 4. Fresh isolated Supabase migration run across the six baselines plus all six candidate migrations.
-5. All 103 pgTAP assertions.
+5. All 104 pgTAP assertions.
 6. Review of the resulting CI logs for SQL errors, RLS failures, missing types, and build warnings.
 
 ## Remaining blockers
