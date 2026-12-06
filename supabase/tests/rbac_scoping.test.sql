@@ -169,7 +169,7 @@ select is(
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
 select lives_ok(
-  $revoke$ public.course_rep_assignments
+  $revoke$update public.course_rep_assignments
     set revoked_at = now()
     where institution_id = '20000000-0000-4000-8000-000000000001'
       and class_id = '50000000-0000-4000-8000-000000000002'
