@@ -108,10 +108,21 @@ The sequence is intended for a disposable CI database first. It is not a product
 ### Migration 190000: runtime privileges
 
 - Revokes direct public-table privileges from anon.
-- Removes TRUNCATE, REFERENCES, TRIGGER and sequence privileges from authenticated.
+- Removes TRUNCATE, REFERENCES, TRIGGER, MAINTAIN and sequence privileges from authenticated.
+- Removes direct INSERT, UPDATE and DELETE on audit_logs from authenticated; trusted trigger/RPC code remains the only append path.
+- Restricts CREATE on public/private schemas and keeps private schema usage for authenticated/service_role only.
 - Revokes broad execute privileges on public functions and grants only the approved Student registration and Admin verification RPCs.
-- Removes broad default grants for future public/private objects created by postgres.
+- Removes broad global and schema-scoped default grants for future public/private objects created by postgres.
 - Does not change supabase_admin default ACLs because the normal migration role is not a member of supabase_admin.
+
+Migration 200000: Storage upload restrictions
+
+- Keeps avatars, timetable-files, and keynote-attachments private.
+- Restricts avatars to JPEG, PNG, and WebP.
+- Restricts timetable uploads to PDF and supported raster images.
+- Restricts keynote attachments to PDF, supported raster images, Office Open XML, CSV, and plain text.
+- Preserves 5/10/20 MiB per-bucket size limits.
+- The live buckets contained zero objects at the read-only audit.
 
 ## 4. Owner-level supabase_admin ACL operation
 
@@ -165,13 +176,13 @@ New object read paths:
 - institution-uuid/class-uuid/filename for class-specific timetable and keynote objects.
 - institution-uuid/public/filename for institution-wide keynote attachments only.
 
-Students require verified matric and active enrollment in the exact class. Course Representatives require a non-revoked assignment to the exact class. Institution Admin reads require AAL2. Anonymous access is denied because the buckets are private.
+Students require verified matric and active enrollment in the exact class. Course Representatives require a non-revoked assignment to the exact class. Institution Admin reads and writes require AAL2; writes must target an existing class under the correct institution or the institution-wide keynote public path. Anonymous access is denied because the buckets are private.
 
-Before production, inspect every upload/download client and confirm it writes the new path contract. Existing bulk timetable source files must remain Admin-only or be split into class-specific objects. Do not assume the policy change automatically migrates existing object names.
+The repository currently has no timetable/keynote upload client, so no client path migration was needed. Before adding one, use the exact path contract and validate file content rather than trusting the MIME header alone. Existing bulk timetable source files must remain Admin-only or be split into class-specific objects. Do not assume the policy change automatically migrates existing object names.
 
 ## 8. Authentication and institution integration gates
 
-The code supports email/password registration and login, Google OAuth, safe callback handling, optional matric onboarding, and the Admin verification queue. The following project-level work is still required:
+The code supports email/password registration and login, Google OAuth, generic email password recovery, safe callback handling, optional matric onboarding, and the Admin verification queue. The following project-level work is still required:
 
 - Enable and verify email confirmation and a server-side minimum password length of 12 in Supabase Auth.
 - Configure Google OAuth provider credentials in the owner-controlled Supabase project.
@@ -184,8 +195,6 @@ The code supports email/password registration and login, Google OAuth, safe call
 No production Auth settings or secrets have been changed.
 
 ## 9. Rollback and forward-repair posture
-
-A sixth candidate migration, 20261206200000_restrict_storage_bucket_upload_types.sql, keeps all three buckets private, limits avatar uploads to JPEG/PNG/WebP, timetable uploads to PDF/raster images, and keynote attachments to PDF/raster images/Office Open XML/CSV/plain text, with existing 5/10/20 MiB size caps. The live buckets were empty during the read-only audit. MIME allowlists are defense in depth, not content sniffing; future upload handlers must validate actual file content.
 
 The candidate migrations have not been applied to production, so there is no live data to roll back from these changes. The six baseline migrations must remain untouched.
 
