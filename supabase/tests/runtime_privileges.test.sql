@@ -98,9 +98,13 @@ select ok(
 );
 
 select ok(
-  not has_table_privilege('authenticated', 'public.student_claim_codes', 'SELECT')
-  and not has_table_privilege('authenticated', 'public.auth_rate_limits', 'SELECT'),
-  'superseded claim/rate-limit objects are not exposed to authenticated clients'
+  not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname in ('student_roster', 'student_claim_codes', 'auth_rate_limits')
+  ),
+  'superseded roster, claim and custom rate-limit tables are absent'
 );
 
 select ok(
