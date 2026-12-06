@@ -118,8 +118,8 @@ Deno.serve(async (request: Request) => {
   if (resolveError) return json({ error: "Sign-in is temporarily unavailable." }, 503);
 
   const account = Array.isArray(resolved) ? resolved[0] : null;
-  const loginEmail = account?.roster_id
-    ? `student-${account.roster_id}@students.classclock.invalid`
+  const loginEmail = account?.auth_login_email
+    ? account.auth_login_email
     : `unknown-${await sha256Hex(`${institutionId}:${matric}`)}@students.classclock.invalid`;
 
   const { data: authData, error: authError } = await anon.auth.signInWithPassword({
