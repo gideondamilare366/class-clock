@@ -38,7 +38,7 @@ jobs:
         working-directory: .
         run: |
           npm ci
-          npm test
+          npm test -- --reporter=dot
       - name: Build production application
         run: npm run build
       - name: Audit production and development dependencies
