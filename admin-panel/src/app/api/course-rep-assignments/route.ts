@@ -48,9 +48,26 @@ function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
   try {
-    return new URL(origin).host === request.headers.get("host");
+    return new URL(origin).origin === request.nextUrl.origin;
   } catch {
     return false;
+  }
+}
+
+async function readSmallJson(request: NextRequest): Promise<{ body?: unknown; response?: NextResponse }> {
+  let raw: string;
+  try {
+    raw = await request.text();
+  } catch {
+    return { response: NextResponse.json({ error: "Invalid request body." }, { status: 400 }) };
+  }
+  if (new TextEncoder().encode(raw).byteLength > 4096) {
+    return { response: NextResponse.json({ error: "Request is too large." }, { status: 413 }) };
+  }
+  try {
+    return { body: JSON.parse(raw) as unknown };
+  } catch {
+    return { response: NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }) };
   }
 }
 
@@ -128,15 +145,9 @@ export async function POST(request: NextRequest) {
   const context = await getAdminContext();
   if (!context) return unauthorized();
 
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 4096) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
+  const parsed = await readSmallJson(request);
+  if (parsed.response) return parsed.response;
+  const body = parsed.body;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
   const { institutionId, classId, representativeUserId } = body as Record<string, unknown>;
@@ -173,17 +184,11 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 4096) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const parsed = await readSmallJson(request);
+  if (parsed.response) return parsed.response;
+  const body = parsed.body;
   const context = await getAdminContext();
   if (!context) return unauthorized();
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const { assignmentId, action } = body as Record<string, unknown>;
   if (action !== "revoke" || typeof assignmentId !== "string" || !UUID.test(assignmentId)) {
