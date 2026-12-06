@@ -292,3 +292,6 @@ Core rules:
 7. Open a pull request for review. Keep it unmerged until the product owner explicitly approves the merge.
 
 Do not claim a feature, integration, test, deployment or production change is complete unless it has actually been verified.
+
+
+**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. A candidate least-privilege migration (`20261206190000_restrict_runtime_default_privileges.sql`) and pgTAP tests have been added on `fix/auth-migration-reconciliation`. They are not production-applied and still require isolated CI verification. The current Storage read policies also need class-aware scope.
