@@ -11,10 +11,12 @@ describe("Admin matric verification request validation", () => {
       membershipId: "81000000-0000-4000-8000-000000000001",
       verified: true,
       method: "admin_roster_review",
+      evidenceReference: "FUADSI registry ref 2026-001",
     })).toEqual({
       membershipId: "81000000-0000-4000-8000-000000000001",
       verified: true,
       method: "admin_roster_review",
+      evidenceReference: "FUADSI registry ref 2026-001",
     });
   });
 
@@ -46,7 +48,8 @@ describe("Admin matric verification request validation", () => {
     expect(parseMatricVerificationDecision({
       membershipId: "81000000-0000-4000-8000-000000000001",
       verified: true,
-      method: "institution_registry",
+      method: "admin_roster_review",
+      evidenceReference: "short",
     })).toBeNull();
   });
 
