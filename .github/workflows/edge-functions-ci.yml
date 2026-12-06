@@ -30,7 +30,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check deployed and new Edge Functions
         run: |
-          deno check \
+          deno check --node-modules-dir=auto \
             supabase/functions/dispatch-reminders/index.ts \
             supabase/functions/issue-student-claim/index.ts \
             supabase/functions/claim-student-account/index.ts \
