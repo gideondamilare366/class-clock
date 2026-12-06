@@ -161,12 +161,19 @@ as $function$
 declare
   institution_part text := split_part(target_name, '/', 1);
   scope_part text := split_part(target_name, '/', 2);
+  filename_part text := split_part(target_name, '/', 3);
   institution_uuid uuid;
   class_uuid uuid;
 begin
   if target_bucket not in ('timetable-files', 'keynote-attachments')
+    or target_name is null
+    or array_length(string_to_array(target_name, '/'), 1) <> 3
     or length(institution_part) <> 36
-    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+    or scope_part = ''
+    or filename_part in ('', '.', '..') then
+    return false;
+  end if;
 
   institution_uuid := institution_part::uuid;
   if not private.is_institution_admin(institution_uuid) then
