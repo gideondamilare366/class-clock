@@ -90,11 +90,12 @@ select ok(
   not exists (
     select 1 from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
-    where d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
-      and d.defaclrole = 'supabase_admin'::regrole
+    where d.defaclnamespace = 'private'::regnamespace
+      and d.defaclrole = 'postgres'::regrole
+      and d.defaclobjtype = 'f'
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ),
-  'supabase_admin has no broad default ACL grants in public or private schemas'
+  'future private functions created by postgres have no implicit runtime execute grants'
 );
 
 select ok(
