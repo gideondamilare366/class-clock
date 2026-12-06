@@ -1140,3 +1140,324 @@ function AttendanceSection({
   );
 }
 
+function ExamSection({
+  courses,
+  exams,
+  onAddExam,
+  onRemoveExam,
+  onNavigate,
+}: {
+  courses: Course[];
+  exams: Exam[];
+  onAddExam: (exam: Omit<Exam, "id">) => void;
+  onRemoveExam: (examId: string) => void;
+  onNavigate: (section: NavigationSection) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [courseId, setCourseId] = useState(courses[0]?.id ?? "");
+  const [startsAt, setStartsAt] = useState("");
+  const [venue, setVenue] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+  const sortedExams = [...exams].sort(
+    (first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt),
+  );
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    if (!courses.some((course) => course.id === courseId)) {
+      setError("Choose a course for this exam.");
+      return;
+    }
+
+    if (!title.trim()) {
+      setError("Enter an exam title.");
+      return;
+    }
+
+    if (!startsAt || Number.isNaN(Date.parse(startsAt))) {
+      setError("Choose a valid exam date and time.");
+      return;
+    }
+
+    const duplicate = exams.some(
+      (exam) =>
+        exam.courseId === courseId &&
+        exam.title.trim().toLowerCase() === title.trim().toLowerCase() &&
+        exam.startsAt === startsAt,
+    );
+    if (duplicate) {
+      setError("This exam is already in your calendar.");
+      return;
+    }
+
+    onAddExam({ courseId, title: title.trim(), startsAt, venue: venue.trim(), notes: notes.trim() });
+    setTitle("");
+    setStartsAt("");
+    setVenue("");
+    setNotes("");
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">PLAN AHEAD</p>
+          <h1>Exams & tests<span>.</span></h1>
+          <p className="heading-subtitle">Keep every assessment visible, with a countdown that makes the next deadline hard to miss.</p>
+        </div>
+        <div className="exam-heading-count"><strong>{exams.filter((exam) => getExamCountdownLabel(exam.startsAt) !== "Completed").length}</strong><span>upcoming assessments</span></div>
+      </div>
+
+      {courses.length ? (
+        <div className="exam-workspace-grid">
+          <section className="panel exam-form-panel">
+            <div className="panel-heading"><div><p className="eyebrow">ADD TO CALENDAR</p><h2>New exam</h2></div></div>
+            <form className="exam-form" onSubmit={handleSubmit}>
+              <label>Exam title<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Data Structures test" required maxLength={90} /></label>
+              <label>Course<select value={courseId} onChange={(event) => setCourseId(event.target.value)} required>{courses.map((course) => <option value={course.id} key={course.id}>{course.code} · {course.title}</option>)}</select></label>
+              <label>Date and time<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} required /></label>
+              <label>Venue <span className="optional-label">Optional</span><input value={venue} onChange={(event) => setVenue(event.target.value)} placeholder="e.g. LT 2" maxLength={80} /></label>
+              <label>Notes <span className="optional-label">Optional</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What should you remember?" rows={3} maxLength={500} /></label>
+              {error ? <p className="form-error" role="alert">{error}</p> : null}
+              <button className="button button-primary" type="submit">Add exam</button>
+            </form>
+          </section>
+
+          <section className="panel exam-list-panel">
+            <div className="panel-heading"><div><p className="eyebrow">YOUR CALENDAR</p><h2>Upcoming assessments</h2></div><span className="count-pill">{exams.length}</span></div>
+            {sortedExams.length ? (
+              <div className="exam-list">
+                {sortedExams.map((exam) => {
+                  const course = courses.find((item) => item.id === exam.courseId);
+                  const countdown = getExamCountdownLabel(exam.startsAt);
+                  return (
+                    <article className="exam-card" key={exam.id}>
+                      <div className="exam-card-date"><strong>{new Intl.DateTimeFormat("en", { day: "2-digit" }).format(new Date(exam.startsAt))}</strong><span>{new Intl.DateTimeFormat("en", { month: "short" }).format(new Date(exam.startsAt))}</span></div>
+                      <div className="exam-card-main">
+                        <div className="exam-card-top"><span className="course-code">{course?.code ?? "Course"}</span><span className={countdown === "Completed" ? "exam-countdown completed" : "exam-countdown"}>{countdown}</span></div>
+                        <strong>{exam.title}</strong>
+                        <span>{new Intl.DateTimeFormat("en", { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(exam.startsAt))}{exam.venue ? ` · ${exam.venue}` : ""}</span>
+                        {exam.notes ? <small>{exam.notes}</small> : null}
+                      </div>
+                      <button className="icon-button" type="button" aria-label={`Remove ${exam.title}`} onClick={() => onRemoveExam(exam.id)}>×</button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="completed-empty"><span aria-hidden="true">⌁</span><p>No exams added yet. Add your next test to start the countdown.</p></div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <section className="panel">
+          <EmptyState
+            icon="⌁"
+            title="Add your courses first."
+            description="Exams are linked to a course so your academic calendar stays organised."
+            action="Open courses"
+            onAction={() => onNavigate("courses")}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
+function FocusTimerSection() {
+  const [mode, setMode] = useState<"focus" | "break">("focus");
+  const [focusMinutes, setFocusMinutes] = useState(25);
+  const [breakMinutes, setBreakMinutes] = useState(5);
+  const [remainingSeconds, setRemainingSeconds] = useState(25 * 60);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const [completedSessions, setCompletedSessions] = useState(0);
+
+  useEffect(() => {
+    if (!isRunning || endsAt === null) return;
+
+    function tick() {
+      const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setRemainingSeconds(remaining);
+      if (remaining === 0) {
+        setIsRunning(false);
+        setEndsAt(null);
+        if (mode === "focus") setCompletedSessions((count) => count + 1);
+      }
+    }
+
+    tick();
+    const intervalId = window.setInterval(tick, 250);
+    return () => window.clearInterval(intervalId);
+  }, [endsAt, isRunning, mode]);
+
+  const totalSeconds = (mode === "focus" ? focusMinutes : breakMinutes) * 60;
+  const progress = totalSeconds > 0 ? ((totalSeconds - remainingSeconds) / totalSeconds) * 100 : 0;
+  const minutes = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+  const seconds = String(remainingSeconds % 60).padStart(2, "0");
+
+  function startTimer() {
+    setEndsAt(Date.now() + remainingSeconds * 1000);
+    setIsRunning(true);
+  }
+
+  function pauseTimer() {
+    if (endsAt !== null) {
+      setRemainingSeconds(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
+    }
+    setEndsAt(null);
+    setIsRunning(false);
+  }
+
+  function resetTimer() {
+    setIsRunning(false);
+    setEndsAt(null);
+    setRemainingSeconds(totalSeconds);
+  }
+
+  function chooseMode(nextMode: "focus" | "break") {
+    setIsRunning(false);
+    setEndsAt(null);
+    setMode(nextMode);
+    setRemainingSeconds((nextMode === "focus" ? focusMinutes : breakMinutes) * 60);
+  }
+
+  function chooseFocusDuration(value: number) {
+    setFocusMinutes(value);
+    if (mode === "focus" && !isRunning) setRemainingSeconds(value * 60);
+  }
+
+  function chooseBreakDuration(value: number) {
+    setBreakMinutes(value);
+    if (mode === "break" && !isRunning) setRemainingSeconds(value * 60);
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div><p className="eyebrow">MAKE THE NEXT 25 MINUTES COUNT</p><h1>Focus timer<span>.</span></h1><p className="heading-subtitle">A simple study sprint with a proper break. No fake productivity graphs.</p></div>
+        <div className="focus-session-count"><strong>{completedSessions}</strong><span>focus sessions completed</span></div>
+      </div>
+      <section className="focus-timer-layout">
+        <div className="focus-timer-card">
+          <div className="focus-mode-switch">
+            <button type="button" className={mode === "focus" ? "selected" : ""} onClick={() => chooseMode("focus")}>Focus</button>
+            <button type="button" className={mode === "break" ? "selected" : ""} onClick={() => chooseMode("break")}>Break</button>
+          </div>
+          <div className="focus-timer-ring" style={{ "--timer-progress": `${progress}%` } as CSSProperties}>
+            <span className="focus-timer-mode">{mode === "focus" ? "STAY ON TASK" : "TAKE A BREATHER"}</span>
+            <strong>{minutes}:{seconds}</strong>
+            <span>{isRunning ? "Timer running" : remainingSeconds === 0 ? "Session complete" : "Ready when you are"}</span>
+          </div>
+          <div className="focus-timer-actions">
+            {isRunning ? <button className="button button-primary" type="button" onClick={pauseTimer}>Pause</button> : (
+              <button className="button button-primary" type="button" onClick={remainingSeconds === 0 ? () => chooseMode(mode === "focus" ? "break" : "focus") : startTimer}>
+                {remainingSeconds === 0 ? (mode === "focus" ? "Start break" : "Back to focus") : "Start"}
+              </button>
+            )}
+            <button className="button button-secondary" type="button" onClick={resetTimer}>Reset</button>
+          </div>
+          <p className="focus-timer-status" aria-live="polite">
+            {remainingSeconds === 0 && mode === "focus"
+              ? "Focus sprint complete. Take a short break before your next session."
+              : remainingSeconds === 0
+                ? "Break complete. Ready for another focus sprint?"
+                : mode === "focus"
+                  ? "Silence distractions and work on one task until the timer ends."
+                  : "Step away from the screen, stretch and rest your eyes."}
+          </p>
+        </div>
+        <aside className="panel focus-settings-panel">
+          <div className="panel-heading"><div><p className="eyebrow">YOUR RHYTHM</p><h2>Timer settings</h2></div></div>
+          <div className="focus-setting-group">
+            <strong>Focus duration</strong>
+            <div className="duration-options">{[15, 25, 45, 50].map((value) => <button type="button" key={value} className={focusMinutes === value ? "selected" : ""} disabled={isRunning} onClick={() => chooseFocusDuration(value)}>{value} min</button>)}</div>
+          </div>
+          <div className="focus-setting-group">
+            <strong>Break duration</strong>
+            <div className="duration-options">{[5, 10, 15].map((value) => <button type="button" key={value} className={breakMinutes === value ? "selected" : ""} disabled={isRunning} onClick={() => chooseBreakDuration(value)}>{value} min</button>)}</div>
+          </div>
+          <div className="focus-tip"><span>✦</span><p>Pick one task before starting. A timer is useful; staring at it while avoiding the task is less useful.</p></div>
+          <p className="form-hint">The timer recalculates when you return to the app, but it does not run as a guaranteed background alarm when Class Clock is closed.</p>
+        </aside>
+      </section>
+    </>
+  );
+}
+
+function HabitsSection({
+  habits,
+  onAddHabit,
+  onToggleHabit,
+  onRemoveHabit,
+}: {
+  habits: Habit[];
+  onAddHabit: (title: string) => void;
+  onToggleHabit: (habitId: string) => void;
+  onRemoveHabit: (habitId: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+  const today = getLocalDateValue();
+  const completedToday = habits.filter((habit) => isHabitCompletedOn(habit.completedDates, today)).length;
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalizedTitle = title.trim();
+    if (!normalizedTitle) {
+      setError("Enter a habit name.");
+      return;
+    }
+    if (habits.some((habit) => habit.title.toLowerCase() === normalizedTitle.toLowerCase())) {
+      setError("You already track this habit.");
+      return;
+    }
+    setError("");
+    onAddHabit(normalizedTitle);
+    setTitle("");
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div><p className="eyebrow">SMALL ACTIONS, REPEATED</p><h1>Study habits<span>.</span></h1><p className="heading-subtitle">Track the routines that support your learning, one day at a time.</p></div>
+        <div className="habit-today-count"><strong>{completedToday}/{habits.length}</strong><span>completed today</span></div>
+      </div>
+      <div className="habit-workspace-grid">
+        <section className="panel habit-form-panel">
+          <div className="panel-heading"><div><p className="eyebrow">BUILD A ROUTINE</p><h2>Add a habit</h2></div></div>
+          <form className="habit-form" onSubmit={handleSubmit}>
+            <label>Habit name<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Review notes for 20 minutes" maxLength={80} required /></label>
+            {error ? <p className="form-error" role="alert">{error}</p> : null}
+            <button className="button button-primary" type="submit">Add habit</button>
+          </form>
+          <p className="form-hint">Keep habits specific and realistic. You can mark each one complete once per day.</p>
+        </section>
+        <section className="panel habit-list-panel">
+          <div className="panel-heading"><div><p className="eyebrow">YOUR ROUTINES</p><h2>Daily habits</h2></div><span className="count-pill">{habits.length}</span></div>
+          {habits.length ? (
+            <div className="habit-list">
+              {habits.map((habit) => {
+                const isComplete = isHabitCompletedOn(habit.completedDates, today);
+                const streak = getCurrentHabitStreak(habit.completedDates, today);
+                return (
+                  <article className={isComplete ? "habit-row is-complete" : "habit-row"} key={habit.id}>
+                    <button type="button" className="habit-check" aria-pressed={isComplete} aria-label={isComplete ? `Mark ${habit.title} incomplete` : `Mark ${habit.title} complete`} onClick={() => onToggleHabit(habit.id)}>{isComplete ? "✓" : ""}</button>
+                    <div className="habit-row-main"><strong>{habit.title}</strong><span>{streak} day {streak === 1 ? "streak" : "streak"}{isComplete ? " · completed today" : ""}</span></div>
+                    <button type="button" className="icon-button" aria-label={`Remove ${habit.title}`} onClick={() => onRemoveHabit(habit.id)}>×</button>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="completed-empty"><span aria-hidden="true">✦</span><p>No habits yet. Start with one small routine you can repeat.</p></div>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
