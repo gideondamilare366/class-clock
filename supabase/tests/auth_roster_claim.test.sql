@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(28);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -34,7 +34,10 @@ insert into public.student_roster (
    'Synthetic Fixture A', 'pending_claim', '71000000-0000-4000-8000-000000000001'),
   ('74000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000002',
    '73000000-0000-4000-8000-000000000002', 'TEST-MATRIC-B', 'TEST-MATRIC-B',
-   'Synthetic Fixture B', 'pending_claim', '71000000-0000-4000-8000-000000000002');
+   'Synthetic Fixture B', 'pending_claim', '71000000-0000-4000-8000-000000000002'),
+  ('74000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000001',
+   '73000000-0000-4000-8000-000000000001', 'TEST-MATRIC-RECLAIM', 'TEST-MATRIC-RECLAIM',
+   'Synthetic Re-claim Fixture', 'pending_claim', '71000000-0000-4000-8000-000000000001');
 
 set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
@@ -196,6 +199,65 @@ select is(
   )),
   0,
   'Suspended roster account is excluded from matric login resolution'
+);
+
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000003';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}';
+select throws_ok(
+  $select public.revoke_student_claim('74000000-0000-4000-8000-000000000003')$,
+  '42501', null, 'Claim revocation requires Admin MFA AAL2'
+);
+
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select lives_ok(
+  $select public.issue_student_claim(
+    '74000000-0000-4000-8000-000000000003',
+    repeat('c', 64),
+    now() + interval '1 hour'
+  )$,
+  'Admin can issue a new claim for a pending roster entry'
+);
+select ok(
+  public.revoke_student_claim('74000000-0000-4000-8000-000000000003'),
+  'Admin can explicitly revoke a pending claim before re-issue'
+);
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'student_claim.revoked'
+      and actor_id = '71000000-0000-4000-8000-000000000001'
+      and entity_id is not null),
+  1,
+  'Claim revocation is recorded in the audit log'
+);
+
+reset role;
+set local role service_role;
+select is(
+  (select count(*)::int from public.reserve_student_claim(
+    '72000000-0000-4000-8000-000000000001',
+    'TEST-MATRIC-RECLAIM',
+    repeat('c', 64),
+    '75000000-0000-4000-8000-000000000004'
+  )),
+  0,
+  'Revoked claim code cannot be reserved'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select lives_ok(
+  $select public.issue_student_claim(
+    '74000000-0000-4000-8000-000000000003',
+    repeat('d', 64),
+    now() + interval '1 hour'
+  )$,
+  'A new claim may be issued only after the prior claim is revoked'
 );
 
 select * from finish();
