@@ -7,6 +7,15 @@ revoke truncate, references, trigger on all tables in schema public from authent
 revoke all privileges on all sequences in schema public from anon, authenticated;
 revoke all privileges on all functions in schema public from public, anon, authenticated;
 
+-- Runtime roles must not create arbitrary objects in application schemas.
+revoke create on schema public from public, anon, authenticated, service_role;
+grant usage on schema public to anon, authenticated, service_role;
+
+-- Private authorization helpers are callable by authenticated/service roles only.
+revoke all on schema private from public, anon;
+revoke create on schema private from authenticated, service_role;
+grant usage on schema private to authenticated, service_role;
+
 -- Keep only the two authenticated RPC entry points needed by the approved
 -- Student onboarding and institution verification flows.
 grant execute on function public.register_student_membership(uuid, text) to authenticated;
