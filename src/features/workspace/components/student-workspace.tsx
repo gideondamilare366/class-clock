@@ -103,6 +103,18 @@ export function StudentWorkspace() {
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const saveRevisionRef = useRef(0);
 
+  const showNotice = useCallback((message: string) => {
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
+
+    setNotice(message);
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setNotice("");
+      noticeTimeoutRef.current = null;
+    }, 3500);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (noticeTimeoutRef.current !== null) {
@@ -217,18 +229,6 @@ export function StudentWorkspace() {
         .slice(0, 4),
     [workspace.tasks],
   );
-
-  const showNotice = useCallback((message: string) => {
-    if (noticeTimeoutRef.current !== null) {
-      window.clearTimeout(noticeTimeoutRef.current);
-    }
-
-    setNotice(message);
-    noticeTimeoutRef.current = window.setTimeout(() => {
-      setNotice("");
-      noticeTimeoutRef.current = null;
-    }, 3500);
-  }, []);
 
   function saveWorkspaceChange(
     updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
