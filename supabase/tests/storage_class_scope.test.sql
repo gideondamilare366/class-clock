@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(15);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -88,6 +88,42 @@ set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
 select is((select count(*)::int from storage.objects where bucket_id = 'timetable-files'), 1,
   'A Student in another institution cannot read first-institution objects');
+
+select ok(
+  not exists (
+    select 1 from storage.buckets
+    where id in ('avatars', 'timetable-files', 'keynote-attachments')
+      and public is distinct from false
+  ),
+  'All Class Clock Storage buckets remain private'
+);
+select is(
+  (select allowed_mime_types from storage.buckets where id = 'avatars'),
+  array['image/jpeg', 'image/png', 'image/webp']::text[],
+  'Avatar bucket accepts only JPEG, PNG and WebP images'
+);
+select is(
+  (select allowed_mime_types from storage.buckets where id = 'timetable-files'),
+  array['application/pdf', 'image/jpeg', 'image/png', 'image/webp']::text[],
+  'Timetable bucket accepts only PDF and supported raster images'
+);
+select is(
+  (select allowed_mime_types from storage.buckets where id = 'keynote-attachments'),
+  array[
+    'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/csv', 'text/plain'
+  ]::text[],
+  'Keynote bucket accepts only supported documents and raster images'
+);
+select ok(
+  (select file_size_limit = 5242880 from storage.buckets where id = 'avatars')
+  and (select file_size_limit = 10485760 from storage.buckets where id = 'timetable-files')
+  and (select file_size_limit = 20971520 from storage.buckets where id = 'keynote-attachments'),
+  'Storage bucket size limits remain bounded at 5, 10 and 20 MiB'
+);
 
 select ok(
   not private.can_access_class_storage_object(
