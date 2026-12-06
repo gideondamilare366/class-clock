@@ -230,7 +230,7 @@ select lives_ok(
   'Institution Admin can revoke an assignment after the representative membership is suspended'
 );
 select throws_ok(
-  $$delete$delete from public.course_rep_assignments
+  $delete$delete from public.course_rep_assignments
     where institution_id = '20000000-0000-4000-8000-000000000002'
       and class_id = '50000000-0000-4000-8000-000000000003'
       and course_rep_user_id = '10000000-0000-4000-8000-000000000004'$delete$,
