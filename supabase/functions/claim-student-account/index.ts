@@ -144,7 +144,7 @@ Deno.serve(async (request: Request) => {
 
   // Supabase Auth uses a deterministic internal alias. It is not a personal
   // email address, is never shown to the user, and is not used for recovery.
-  const internalEmail = `student-${roster.roster_id}@students.classclock.invalid`;
+  const internalEmail = `student-${crypto.randomUUID()}@students.classclock.invalid`;
   const { data: created, error: createError } = await supabase.auth.admin.createUser({
     email: internalEmail,
     password,
@@ -159,6 +159,7 @@ Deno.serve(async (request: Request) => {
   const { error: completeError } = await supabase.rpc("complete_student_claim", {
     p_reservation_id: reservationId,
     p_auth_user_id: created.user.id,
+    p_auth_login_email: internalEmail,
   });
 
   if (completeError) {
