@@ -215,7 +215,7 @@ select is(
   'Existing Student session loses workspace read access immediately after suspension'
 );
 select throws_ok(
-  $insert into public.student_workspace_data (user_id, workspace_data)
+  $stmt$insert into public.student_workspace_data (user_id, workspace_data)
     values ('71000000-0000-4000-8000-000000000004', '{"attempt":"suspended"}'::jsonb)$,
   '42501', null, 'Existing Student session cannot write workspace data after suspension'
 );
@@ -225,7 +225,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 select lives_ok(
-  $update public.student_roster set status = 'claimed'
+  $stmt$update public.student_roster set status = 'claimed'
     where id = '74000000-0000-4000-8000-000000000001'$,
   'Admin can reactivate a previously suspended claimed account'
 );
@@ -256,18 +256,18 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}';
 select throws_ok(
-  $select public.revoke_student_claim('74000000-0000-4000-8000-000000000003')$,
+  $stmt$stmt$select public.revoke_student_claim('74000000-0000-4000-8000-000000000003')$stmt$,
   '42501', null, 'Claim revocation requires Admin MFA AAL2'
 );
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 select lives_ok(
-  $select public.issue_student_claim(
+  $stmt$select public.issue_student_claim(
     '74000000-0000-4000-8000-000000000003',
     repeat('c', 64),
     now() + interval '1 hour'
-  )$,
+  )$stmt$,
   'Admin can issue a new claim for a pending roster entry'
 );
 select ok(
@@ -306,11 +306,11 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 select lives_ok(
-  $select public.issue_student_claim(
+  $stmt$select public.issue_student_claim(
     '74000000-0000-4000-8000-000000000003',
     repeat('d', 64),
     now() + interval '1 hour'
-  )$,
+  )$stmt$,
   'A new claim may be issued only after the prior claim is revoked'
 );
 
