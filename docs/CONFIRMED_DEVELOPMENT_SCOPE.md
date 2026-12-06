@@ -17,13 +17,13 @@ Each feature must be completed, tested, security-reviewed, documented and merged
 
 ## Login dependency
 
-The institution's matric-number data is not yet available. Do not invent, fabricate or seed real-looking matric numbers. Defer the matric-number identity lookup and real student account provisioning until the institution supplies a verified source and confirms the identifier rules.
+The institution's matric-number data is not yet available. Do not invent, fabricate or seed real-looking matric numbers. The roster-first claim and matric-login implementation is now present on the feature branch, but activation and real account provisioning remain blocked until FUADSI supplies an approved roster source and confirms exact matric normalization rules.
 
-RBAC development may proceed using Supabase Auth UUIDs and synthetic identities in isolated automated tests. Do not use synthetic identities or test data in production.
+RBAC and authentication development may proceed using synthetic identities only inside isolated automated tests. Do not use synthetic identities or test data in production. No real roster rows, student accounts or claim codes have been created.
 
 ## Pilot boundary and retained platform architecture
 
-The FUADSI pilot's active operational workflows are Student, Course Representative and Institution Admin for the Computer Science department. The existing Super Admin role, database schema, platform-level authorization policies, separate Super Admin routes and existing UI are retained. Super Admin is not deleted, disabled, weakened or converted into an ordinary Admin. Institution-management UI and new Super Admin workflows are not part of the pilot build unless separately authorized. The underlying schema remains institution-scoped and capable of supporting multiple institutions.
+The FUADSI pilot's active operational workflows are Student, Course Representative and Institution Admin for the Computer Science department. Admin privileged routes and database mutations require verified AAL2 MFA. The existing Super Admin role, database schema, platform-level authorization policies, separate Super Admin routes and existing UI are retained. Super Admin is not deleted, disabled, weakened or converted into an ordinary Admin; its existing platform scope also requires AAL2. Institution-management UI and new Super Admin workflows are not part of the pilot build unless separately authorized. The underlying schema remains institution-scoped and capable of supporting multiple institutions.
 
 ## Explicitly not in the current delivery scope
 
