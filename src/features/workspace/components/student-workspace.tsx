@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
@@ -354,6 +354,7 @@ export function StudentWorkspace() {
               sessions={workspace.sessions}
               records={workspace.attendance}
               onSaveAttendance={saveAttendance}
+              onNavigate={setActiveSection}
             />
           ) : null}
 
@@ -829,11 +830,13 @@ function AttendanceSection({
   sessions,
   records,
   onSaveAttendance,
+  onNavigate,
 }: {
   courses: Course[];
   sessions: ClassSession[];
   records: AttendanceRecord[];
   onSaveAttendance: (record: Omit<AttendanceRecord, "id">) => void;
+  onNavigate: (section: NavigationSection) => void;
 }) {
   const [sessionId, setSessionId] = useState(sessions[0]?.id ?? "");
   const [date, setDate] = useState(getLocalDateValue);
@@ -912,7 +915,7 @@ function AttendanceSection({
             className="attendance-ring"
             role="img"
             aria-label={`${overall.percentage} percent attendance`}
-            style={{ "--attendance-value": `${overall.percentage}%` } as React.CSSProperties}
+            style={{ "--attendance-value": `${overall.percentage}%` } as CSSProperties}
           >
             <span>{overall.percentage}%</span>
           </div>
@@ -964,7 +967,7 @@ function AttendanceSection({
               title="Your attendance starts with a timetable."
               description="Add your courses and weekly classes first. Then you can mark each class as present, absent or cancelled."
               action="Open timetable"
-              onAction={() => window.dispatchEvent(new CustomEvent("class-clock:navigate-timetable"))}
+              onAction={() => onNavigate("timetable")}
             />
           )}
         </section>
