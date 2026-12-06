@@ -29,7 +29,7 @@ set matric_number_normalized = matric_number,
     matric_verification_status = 'verified',
     matric_verified_at = now(),
     matric_verified_by = '91000000-0000-4000-8000-000000000003',
-    matric_verification_method = 'institution_registry'
+    matric_verification_method = 'admin_roster_review'
 where user_id in ('91000000-0000-4000-8000-000000000002', '91000000-0000-4000-8000-000000000004');
 
 insert into public.courses (id, institution_id, code, title) values
