@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(10);
 
 -- Anonymous clients have no direct privileges on application tables.
 select ok(
@@ -67,6 +67,7 @@ select ok(
     from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
     where d.defaclnamespace = 'public'::regnamespace
+      and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'r'
       and pg_get_userbyid(a.grantee) in ('anon', 'authenticated')
   ),
@@ -79,6 +80,7 @@ select ok(
     from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
     where d.defaclnamespace = 'public'::regnamespace
+      and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'S'
       and pg_get_userbyid(a.grantee) in ('anon', 'authenticated')
   ),
@@ -91,6 +93,7 @@ select ok(
     from pg_default_acl d
     cross join lateral aclexplode(d.defaclacl) a
     where d.defaclnamespace = 'public'::regnamespace
+      and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'f'
       and pg_get_userbyid(a.grantee) in ('anon', 'authenticated')
   ),
@@ -113,6 +116,14 @@ select ok(
       and not has_table_privilege('authenticated', c.oid, 'SELECT')
   ),
   'authenticated retains SELECT grants on all RLS-protected public application tables'
+);
+
+select ok(
+  not exists (
+    select 1 from pg_tables
+    where schemaname = 'public' and tableowner <> 'postgres'
+  ),
+  'public application tables remain owned by the migration role'
 );
 
 select * from finish();
