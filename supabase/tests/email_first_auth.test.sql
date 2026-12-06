@@ -96,8 +96,13 @@ select throws_ok(
   'A different Auth UUID cannot claim an already-submitted matric in the same institution'
 );
 
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000003';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1","email":"student-a@class-clock.test","email_verified":true}';
+
 select throws_ok(
-  $$update public.institution_memberships
+  $update public.institution_memberships
       set matric_verification_status = 'verified',
           matric_verified_at = now(),
           matric_verified_by = '81000000-0000-4000-8000-000000000003',
