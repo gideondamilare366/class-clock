@@ -11,6 +11,7 @@ create table public.course_rep_assignments (
   assigned_by uuid not null references auth.users(id) on delete restrict,
   assigned_at timestamptz not null default now(),
   revoked_at timestamptz,
+  revoked_by uuid references auth.users(id) on delete restrict,
   constraint course_rep_assignments_class_scope_fk
     foreign key (class_id, institution_id)
     references public.classes(id, institution_id) on delete restrict,
@@ -223,6 +224,13 @@ begin
       using errcode = '42501';
   end if;
 
+  if (select auth.uid()) is null then
+    raise exception 'A verified actor is required to revoke an assignment'
+      using errcode = '42501';
+  end if;
+
+  new.revoked_at := now();
+  new.revoked_by := (select auth.uid());
   return new;
 end;
 $function$;
@@ -374,6 +382,6 @@ before update on public.student_workspace_data
 for each row execute function public.set_updated_at();
 
 comment on table public.course_rep_assignments is
-  'Explicit class-level Course Representative assignments. Revocation is timestamped.';
+  'Explicit class-level Course Representative assignments. Revocation timestamp and actor are recorded; history cannot be deleted.';
 comment on table public.student_workspace_data is
   'Private per-user workspace snapshot. RLS restricts all operations to the authenticated owner with an active student/course_rep membership.';
