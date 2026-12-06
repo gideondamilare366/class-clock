@@ -2,8 +2,8 @@
 
 **Target project:** `mcpaofxjxtardiqiajvr` (Gideon's Supabase project, eu-west-2).
 **Branch:** `feat/class-clock-rbac`.
-**Candidate migration:** `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`.
-**Status:** Reviewed; isolated CI dry-run passed; production application NOT approved or performed.
+**Candidate migrations:** four ordered files listed in sections 8 and 9.
+**Status:** Reviewed; earlier isolated migration application succeeded but pgTAP failed on test SQL; corrections and expanded tests are pending a fresh current-head run. Production application NOT approved or performed.
 
 ## 1. Live migration history and ordering
 
@@ -18,7 +18,7 @@ A read-only query of the target project's `supabase_migrations.schema_migrations
 
 The branch's six historical migration filenames use those same versions. The candidate migration is version `20261206150000`, which sorts after the six recorded versions. It is not present in the live migration history. No migration was applied during this review.
 
-The existing PR's isolated GitHub Actions database job initialized a disposable Supabase stack, started the local database, applied the repository migrations, ran `supabase test db`, and stopped the stack. The job completed successfully on PR head `709ee2b92cea6f0f4de23d500fad4c86efbf12db` (run 47666468626). The pgTAP file declares `plan(26)`; the job success is evidence that this migration sequence and current 26-assertion suite passed in that isolated CI environment. This is not a production dry-run and does not prove production compatibility or zero-downtime behavior.
+An earlier isolated CI job initialized a disposable Supabase stack, applied the six baseline migrations and first candidate migration, and passed the original 26-assertion pgTAP suite on an earlier branch head. A later expanded run applied candidate migrations through `20261206180000` successfully but failed in pgTAP because new assertions had malformed dollar quoting and a stale expected roster-fixture count. Those test defects have been corrected and the suite expanded to 77 declared assertions. A fresh current-head isolated run is still pending. None of these runs is a production dry-run or proves production compatibility or zero-downtime behavior.
 
 ## 2. Read-only production baseline
 
@@ -70,32 +70,33 @@ A migration rollback is not guaranteed to reverse side effects in Auth, Storage,
 
 ## 5. Production approval request (prepared, not submitted)
 
-> **Approval required: apply one reviewed database migration to the correct production project**
+> **Approval required: apply the four reviewed Class Clock pilot migrations to the correct production project only after all current-head checks pass.**
 >
 > Target: Gideon's Class Clock Supabase project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`.
 >
-> Exact migration: `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`.
+> Exact migration sequence, in order:
+> 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
+> 2. `supabase/migrations/20261206160000_roster_claim_authentication.sql`
+> 3. `supabase/migrations/20261206170000_require_mfa_for_privileged_rls.sql`
+> 4. `supabase/migrations/20261206180000_block_student_data_until_password_reset.sql`
 >
-> Expected prior migration head: `20261205204921_enforce_unique_reminder_notification`.
+> Expected prior live migration head: `20261205204921_enforce_unique_reminder_notification`.
 >
-> Candidate code head at review: `709ee2b92cea6f0f4de23d500fad4c86efbf12db` on `feat/class-clock-rbac`.
+> Candidate branch: `feat/class-clock-rbac`. The exact commit must be refreshed in this request immediately before approval; the current progress report records the latest reviewed code head.
 >
-> Isolated CI evidence: GitHub Actions run [47666468626](https://github.com/gideondamilare366/class-clock/actions/runs/47666468626), including migration application and the current 26-assertion pgTAP suite.
+> Requested action: authorize applying **only these four files, in this exact order**, to the named project after the owner has reviewed the migration diff, the complete current-head isolated migration/77-assertion pgTAP run, all Student/Admin quality checks, Storage-policy/grant findings, backup/restore readiness and rollback plan.
 >
-> Requested action: authorize applying **only** the exact migration named above to the exact project reference above, after the owner has reviewed the migration diff, the outstanding Storage-policy/grant findings, backup/restore readiness and rollback plan.
+> Exclusions: no other project, no real student imports, no Auth account creation, no claim-code delivery, no seed data, no production secret creation/change, no Vercel operations, no deployment and no merge to `main`.
 >
-> Exclusions: no other migrations, no real student imports, no account creation, no claim-code delivery, no seed data, no production secrets, no Vercel operations, and no merge to `main`.
->
-> **Current decision: NOT APPROVED. No live migration has been applied.**
+> **Current decision: NOT READY FOR APPROVAL. No live migration has been applied.**
 
-## 6. Additional pending authentication migration
+## 6. Authentication and MFA migrations
 
-A subsequent feature-branch migration, `20261206160000_roster_claim_authentication.sql`, has now been added after the Course Representative/workspace migration. It introduces the student roster, one-time claim-code digest store, claim reservations, rate-limit buckets, Admin AAL2 policies and claim lifecycle functions. It is not in the live migration history and has not been applied to any production database. Its isolated pgTAP verification is pending. It is **not included** in the approval request in section 5. It requires a separate review, rollback plan and exact approval request after its CI tests pass. Do not interpret approval of the first candidate migration as approval of this second migration.
+The second candidate migration creates the roster-first claim/login schema and functions. The third requires AAL2 in privileged Admin/Super Admin RLS helpers while preserving Super Admin and adding self-only role visibility for MFA enrollment. The fourth blocks Student data access while an Admin-assisted password reset is pending. All are ordered after the Course Representative/workspace migration. They must be reviewed and applied as a sequence only after the owner approves the exact files and commit.
 
 ## 7. Release recommendation
 
-Do not apply either candidate migration yet. The first migration passed isolated CI at the recorded 26-assertion baseline; the second authentication migration is pending isolated CI. The broader release gate remains open because Storage Course Representative scoping, least-privilege grants, comprehensive table-by-table adversarial tests, complete audit coverage, and the authentication UI/session integration are not complete. Each migration must be reviewed separately; approval must name the exact file(s), target project and commit.
-
+Do not apply any candidate migration yet. The earlier isolated run proved the SQL migrations could be applied in a disposable database, but the expanded pgTAP suite did not pass on that run. The test defects have been corrected and the current suite now declares 77 assertions; the fresh current-head run remains pending. Storage object isolation, least-privilege grants, exhaustive table-by-table adversarial tests and real Auth integration are still release gates. Approval must name all four files, the exact target project and the exact branch commit.
 
 ## 8. Expanded candidate migration set — 6 December 2026
 
