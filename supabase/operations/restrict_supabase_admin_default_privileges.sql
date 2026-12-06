@@ -45,7 +45,7 @@ begin
     where d.defaclrole = 'supabase_admin'::regrole
       and (
         d.defaclnamespace = 0::oid
-        or d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
+        or d.defaclnamespace in ('public'::regnamespace::oid, 'private'::regnamespace::oid)
       )
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ) then
@@ -67,7 +67,7 @@ cross join lateral aclexplode(d.defaclacl) a
 where d.defaclrole = 'supabase_admin'::regrole
   and (
     d.defaclnamespace = 0::oid
-    or d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
+    or d.defaclnamespace in ('public'::regnamespace::oid, 'private'::regnamespace::oid)
   )
   and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
 order by d.defaclobjtype, schema_name, grantee, a.privilege_type;
