@@ -169,12 +169,13 @@ The feature branch now contains the following candidate work:
 - Private timetable and keynote Storage reads use institution/class object paths. Students need active enrollment; Course Representatives need an explicit active assignment; Admins need AAL2 institution scope. Institution-wide keynote objects use the public path segment and require active institution membership.
 - The Admin /admin/students route is now a matric-verification queue. Its API requires same-origin POSTs, AAL2, institution-scoped membership, and the trusted database RPC.
 - The old roster claim, matric-login, and temporary-password Edge Function sources and routes have been removed from the candidate branch.
+- Student password recovery now uses Supabase's standard email recovery link and an authenticated password-update page; recovery responses do not disclose whether an email is registered.
 
 ### Remaining integration gates
 
-1. Run the complete isolated Supabase migration and pgTAP suite against the exact current branch head. The current candidate suites declare 37 RBAC, 27 email-first authentication, 10 Storage, and 24 privilege assertions.
+1. Run the complete isolated Supabase migration and pgTAP suite against the exact current branch head. The current candidate suites declare 37 RBAC, 27 email-first authentication, 15 Storage, and 24 privilege assertions.
 2. Run Student and Admin lint, typecheck, tests, production builds, dependency audits, and frontend secret scans on the exact current head.
-3. Configure and verify Supabase email confirmation, Google provider credentials, and the exact OAuth redirect allowlist in the owner-controlled project. These settings have not been changed here.
+3. Configure and verify Supabase email confirmation, a server-side 12-character password minimum, Google provider credentials, and the exact signup/recovery OAuth redirect allowlist in the owner-controlled project. These settings have not been changed here.
 4. Verify Google identity linking/duplicate-account behavior using Supabase's supported linking flow. The UI supports Google sign-in; provider linking configuration and end-to-end verification remain open.
 5. The FUADSI-approved matric source has not been supplied. Admin verification must not be used as a rubber stamp; academic access remains blocked until a real institution-approved source and review procedure exist.
 6. Run supabase/operations/restrict_supabase_admin_default_privileges.sql as supabase_admin or a member of that role, then confirm its post-operation query returns no PUBLIC/anon/authenticated default grants. The normal migration role cannot perform this operation.
