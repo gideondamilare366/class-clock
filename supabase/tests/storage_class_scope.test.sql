@@ -67,8 +67,8 @@ set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 select is((select count(*)::int from storage.objects where bucket_id = 'timetable-files'), 1,
   'Course Representative reads only timetable objects for explicitly assigned classes');
-select is((select count(*)::int from storage.objects where bucket_id = 'keynote-attachments'), 1,
-  'Course Representative reads only class-scoped keynote attachments, not institution-wide notes');
+select is((select count(*)::int from storage.objects where bucket_id = 'keynote-attachments'), 2,
+  'Course Representative reads class-scoped and published institution-wide keynote attachments');
 
 set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000002';
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
