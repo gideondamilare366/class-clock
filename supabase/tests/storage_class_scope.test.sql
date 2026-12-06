@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -96,13 +96,22 @@ select ok(
   ),
   'Malformed object paths fail closed'
 );
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 select ok(
   not private.can_access_class_storage_object(
     'timetable-files',
     '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000002/forged.pdf'
   ),
-  'A Course Representative cannot resolve an unassigned class object'
+  'Course Representative cannot resolve an unassigned class object'
 );
+
+reset role;
+set local role anon;
+select is((select count(*)::int from storage.objects), 0,
+  'Anonymous users cannot read objects in private Storage buckets');
 
 select * from finish();
 rollback;
