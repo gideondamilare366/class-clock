@@ -159,5 +159,6 @@ Deno.serve(async (request: Request) => {
     expires_at: authData.session.expires_at,
     expires_in: authData.session.expires_in,
     token_type: authData.session.token_type,
-  });
+    password_reset_required: account.password_reset_required === true,
+  }, 200, origin);
 });
