@@ -4,7 +4,7 @@
 **Repository:** `gideondamilare366/class-clock`  
 **Branch:** `feat/class-clock-rbac`  
 **Pull request:** [#14](https://github.com/gideondamilare366/class-clock/pull/14)  
-**Current branch head at report preparation:** `06c2d52a17432f02930bc09f71b4ec57a3f7505e`  
+**Current reviewed feature-branch head:** `baef5ad689c96ff0cd72b13a839b94a1d1676d8e`  
 **PR size at report preparation:** 215 commits, 69 changed files  
 **Supabase target:** Gideon's existing project `mcpaofxjxtardiqiajvr`, region `eu-west-2`  
 **Production writes:** None  
@@ -15,24 +15,24 @@
 
 The two-application Next.js architecture and shared Gideon Supabase project are preserved. Student and Admin/Super Admin remain separate applications. The Super Admin role, schema, permissions, platform authorization helpers, routes and existing UI are retained. The FUADSI pilot's active operating workflows are Student, Course Representative and Admin for Computer Science; no Super Admin functionality has been removed, demoted or weakened.
 
-PR #14 remains open, ready for review and unmerged. Squash remains the recommended eventual merge strategy because the PR contains one cohesive delivery rather than 215 independently releasable changes. GitHub currently reports the PR as not mergeable while current-head verification is outstanding.
+PR #14 remains open, ready for review and unmerged. Squash remains the recommended eventual merge strategy because the PR contains one cohesive delivery rather than 215 independently releasable changes. GitHub currently reports the PR as mergeable; it remains open and unmerged. Merge is still prohibited without explicit owner approval.
 
-The roster-first authentication, Admin MFA, Admin roster workflows and recovery code are now implemented on the feature branch. They are **not production-activated**. No real roster rows, student accounts or claim codes have been created. The four candidate migrations have not been applied to the live project. Production secrets have not been created or changed.
+The roster-first authentication, Admin MFA, Admin roster workflows and recovery code are implemented on the feature branch but are **not the approved initial authentication design**. The owner has approved email/password and Google registration, with optional institution-scoped matric collection and separate verification. The current roster-first authentication code must be redesigned before release. No real roster rows, student accounts or claim codes have been created. The four candidate migrations have not been applied to the live project. Production secrets have not been created or changed.
 
-**Current release status: not complete.** Earlier CI runs passed for the code state they tested, but later commits expanded authentication, recovery, database tests and UI. Current-head checks must pass again before any phase can be marked complete.
+**Current release status: not complete.** All six GitHub checks on current head `baef5ad689c96ff0cd72b13a839b94a1d1676d8e` completed successfully: database migrations/pgTAP, Deno type checks, and three quality jobs. These checks validate the current roster-first implementation, not the newly approved email-first design. New checks are required after redesign.
 
 ## Phase tracker
 
 | Phase | Status | Evidence / remaining gate |
 |---|---|---|
-| 1. PR hygiene | Partially complete | PR #14 reviewed; 215 commits/69 files; squash recommended; PR is ready for review and unmerged. Student/Admin quality checks passed on an earlier head, not the current head. Current-head full CI is required. |
+| 1. PR hygiene | Partially complete | PR #14 reviewed; 215 commits/69 files; squash recommended; PR is ready for review and unmerged. All six checks passed on current head `baef5ad689c96ff0cd72b13a839b94a1d1676d8e`; the authentication redesign requires a new full run. |
 | 2. Migration readiness | Reviewed; live apply blocked | Six live migration versions match baseline history. Four candidate migrations are ordered and rollback notes/approval request are prepared. Earlier isolated CI applied migrations through 180000 but pgTAP failed due test SQL quoting and a fixture count. Both defects were corrected; a fresh current-head migration/pgTAP run is pending. |
 | 3. Authentication | Implementation present; integration gates open | Auth design was written first. Roster-first claim, matric login, opaque Auth aliases, IP+matric throttling, Admin AAL2 MFA, suspension/reactivation and Admin-assisted temporary-password recovery are implemented. Real Auth session refresh/expiry, alias acceptance, trusted IP header and first-Admin bootstrap still need isolated integration verification. |
 | 4. Institution setup | Schema ready; provisioning blocked | Institution/department/session/course/class/enrollment relationships are institution-scoped. Pilot imports are server-restricted to configured FUADSI and Computer Science IDs. Those IDs and real institutional records have not been provisioned. |
 | 5. Admin workflows | Implemented on branch; tests/activation pending | Course Representative assignment/revocation, roster CSV preview/import, one-time claim issue/revoke, suspension/reactivation and temporary-password reset UI/API exist. Database audit events cover roster status and claim/reset mutations. Full adversarial verification and real Admin operation are still blocked. |
 | 6. Student integration | Partial | Authenticated owner-scoped workspace persistence remains. Student login, account claim and forced password-change screens are added. Other normalized academic features, cross-device verification, offline/retry/conflict and device behavior remain incomplete. |
 | 7. Notifications | Partial / secret gate | Existing reminder dispatcher is unchanged. Cron scheduling, Web Push, VAPID, delivery failure/retry and real Android device verification remain open. No background alarm reliability is advertised. |
-| 8. Security verification | Expanded tests authored; current run pending | `rbac_scoping.test.sql` declares 32 assertions and `auth_roster_claim.test.sql` declares 49, 81 total. Deno tests now compare login failure response shapes. Full current-head pgTAP/Deno results, exhaustive table-by-table adversarial tests and Storage object tests remain required. |
+| 8. Security verification | Expanded tests authored; current run pending | `rbac_scoping.test.sql` declares 32 assertions and `auth_roster_claim.test.sql` declares 49, 81 total. Deno tests now compare login failure response shapes. Current-head pgTAP/Deno checks passed in CI. The 49 auth assertions cover the superseded roster-first flow and must be replaced; exhaustive table-by-table adversarial tests and Storage object tests remain required. |
 | 9. UI, accessibility and performance | Partial | Admin MFA and roster operations UI, Student login/claim/password reset UI and responsive roster styles are present. Full keyboard/screen-reader/contrast/reduced-motion/low-end Android/bundle/memory review remains open. |
 | 10. Launch review | Not started | Written checklist only. No deployment. |
 
@@ -246,3 +246,19 @@ Not started. Produce a written checklist only after all prior phases are verifie
 - Do not advertise background alarms until real-device validation.
 - Do not start the Personalized Behaviour Learning System.
 - Keep all unverified work labelled as unverified.
+
+
+## Owner-approved authentication correction — 6 December 2026
+
+The product owner has approved email/password and Google as the initial registration/sign-in methods. Matric number is not required to create or sign in to an account. It may be collected at registration or later onboarding, stored against the institution membership, and remains pending until institution-approved verification. Pending or missing matric identity cannot access protected academic data. The permanent identity remains the Supabase Auth UUID.
+
+This changes the release assessment:
+- The current code and migrations implement roster-first claim-code activation and matric-number login. They are not the approved initial authentication flow.
+- The current CI is green for the old implementation, not for the approved replacement.
+- The roster/claim migration and its password-reset dependent migration must be revised before any production migration.
+- Google OAuth callback, verified identity linking, email signup, optional matric onboarding, verification state, and revised authorization tests remain to be implemented.
+- The existing RBAC and Admin/Super Admin separation must be preserved.
+
+The current feature branch head was verified as `baef5ad689c96ff0cd72b13a839b94a1d1676d8e`. All six GitHub checks at that exact commit passed. This is not a production migration approval. No live Supabase migration, Vercel operation, deployment, or merge was performed.
+
+The follow-up repair work is tracked on `fix/auth-migration-reconciliation`. The live migration target remains Gideon's project `mcpaofxjxtardiqiajvr`; the currently connected Supabase account is not that project and must not be used for production operations.
