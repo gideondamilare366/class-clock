@@ -35,6 +35,7 @@ jobs:
             supabase/functions/issue-student-claim/index.ts \
             supabase/functions/claim-student-account/index.ts \
             supabase/functions/student-matric-login/index.ts \
-            supabase/functions/admin-reset-student-password/index.ts
+            supabase/functions/admin-reset-student-password/index.ts \
+            supabase/functions/complete-student-password-reset/index.ts
       - name: Test non-enumerating login response behavior
         run: deno test --node-modules-dir=auto supabase/functions/_shared/auth-responses.test.ts
