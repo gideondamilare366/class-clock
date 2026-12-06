@@ -22,18 +22,34 @@ export function StudentPasswordResetForm() {
     setBusy(true);
     try {
       const supabase = createClient();
-      const { error: updateError } = await supabase.auth.updateUser({ password });
-      if (updateError) throw updateError;
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        throw sessionError ?? new Error("Your session has expired. Sign in again.");
+      }
 
-      const { data: completed, error: completeError } =
-        await supabase.rpc("complete_student_password_reset");
-      if (completeError || completed !== true) {
-        throw completeError ?? new Error("Password reset completion was not recorded.");
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      if (!supabaseUrl || !publishableKey) throw new Error("Password recovery is not configured.");
+
+      const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/functions/v1/complete-student-password-reset`, {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({ password }),
+      });
+      const result = await response.json() as { completed?: boolean; error?: string };
+      if (!response.ok || result.completed !== true) {
+        throw new Error(result.error ?? "Password reset could not be completed.");
       }
 
       setPassword("");
       setConfirmation("");
-      router.replace("/");
+      await supabase.auth.signOut({ scope: "local" });
+      router.replace("/login");
       router.refresh();
     } catch {
       setError("The password change could not be completed. Your account remains restricted until this step succeeds.");
