@@ -128,7 +128,7 @@ Audit logs are append-only to application roles. If a mutation and audit insert 
 - The institution must provide the verified roster source and approve its columns, normalization rules and data-retention policy. No sample student records will be imported to production.
 - The institution must define the out-of-band claim-code delivery process and identity-check standard for Admin-assisted recovery.
 - The project owner must confirm the Admin's MFA enrollment and first-Admin provisioning operator.
-- The actual trusted client-IP header and ingress behavior must be verified before IP-based throttling is enabled.
+- The actual trusted client-IP header and ingress behavior must be verified before IP-based throttling is enabled. Supabase's current public API guidance demonstrates reading X-Forwarded-For in database pre-request hooks, but the first X-Forwarded-For value is not safe to trust without a verified proxy contract. The Edge Functions currently require cf-connecting-ip and fail closed if it is missing; a controlled forged-header probe is still required before enabling them.
 - Local and CI tests must use clearly labelled synthetic fixtures only.
 - Any migration applying these schema changes to the live Supabase project is a Hard Stop requiring separate explicit approval.
 - Creating or changing production secrets is a Hard Stop. This document does not create or rotate any secret.
@@ -155,7 +155,7 @@ The first authentication foundation has been added to the feature branch after t
 
 1. The Student login and claim forms, same-origin session-cookie handoff, Admin roster-import UI/API, claim display/revocation UI, and Admin-assisted recovery UI/API are not yet implemented.
 2. The new Edge Functions require `AUTH_RATE_LIMIT_HMAC_SECRET`. This is a production secret and cannot be created or changed without the owner's separate approval. No fallback bypass is permitted.
-3. The code currently expects `cf-connecting-ip`. Before enabling the function, verify the actual hosted ingress contract using a controlled echo test with a forged header. Do not use client-supplied `x-forwarded-for` as a fallback. Supabase documents the client-IP header in its API security guidance, but project-specific proxy behavior must be verified.
+3. The code currently expects `cf-connecting-ip`. Before enabling the function, verify the actual hosted ingress contract using a controlled echo test with a forged header. Do not use client-supplied `x-forwarded-for` as a fallback. Supabase's API security guide documents request IP extraction examples, while the exact hosted Edge Function header trust contract still needs a project-specific forged-header probe.
 4. The functions `claim-student-account` and `student-matric-login` are unauthenticated at the Supabase gateway because the student has no session yet. Their eventual function configuration must explicitly disable gateway JWT verification for those two functions only; their internal code must retain the claim-code/rate-limit checks. `issue-student-claim` must keep JWT verification enabled.
 5. FUADSI must approve matric normalization rules and provide the real roster source and out-of-band delivery/recovery procedure. The implementation currently expects an already normalized matric identifier; it does not guess the institution's normalization rules.
 6. Verify Supabase Auth accepts the reserved internal alias domain `students.classclock.invalid` for Admin-created users in the isolated Auth stack before use. No email is sent or used for recovery.
