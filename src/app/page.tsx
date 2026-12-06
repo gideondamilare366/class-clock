@@ -1,5 +1,7 @@
 import { StudentWorkspace } from "@/features/workspace/components/student-workspace";
+import { requireStudentWorkspaceAccess } from "@/lib/auth/authorization";
 
-export default function HomePage() {
+export default async function HomePage() {
+  await requireStudentWorkspaceAccess();
   return <StudentWorkspace />;
 }
