@@ -11,7 +11,8 @@ export function isUuid(value: unknown): value is string {
 export function isSameOrigin(originHeader: string | null, requestOrigin: string): boolean {
   if (!originHeader) return false;
   try {
-    return new URL(originHeader).origin === new URL(requestOrigin).origin;
+    const parsedOrigin = new URL(originHeader);
+    return parsedOrigin.origin === originHeader && parsedOrigin.origin === new URL(requestOrigin).origin;
   } catch {
     return false;
   }
