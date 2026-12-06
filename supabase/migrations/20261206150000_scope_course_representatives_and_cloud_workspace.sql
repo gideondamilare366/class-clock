@@ -243,6 +243,10 @@ for each row execute function private.guard_course_rep_assignment_identity();
 
 
 
+-- Audit records are append-only. Authenticated clients may read scoped
+-- history, but only trusted SECURITY DEFINER workflows may append events.
+revoke insert, update, delete on public.audit_logs from anon, authenticated;
+
 create policy student_workspace_data_select_own
 on public.student_workspace_data for select to authenticated
 using (user_id = (select auth.uid()) and private.can_use_student_workspace());
