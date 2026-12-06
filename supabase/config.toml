@@ -1,1 +1,25 @@
 project_id = "class-clock"
+
+[api]
+enabled = true
+port = 55431
+
+[db]
+port = 55432
+shadow_port = 55430
+
+[studio]
+enabled = true
+port = 55433
+
+[inbucket]
+enabled = true
+port = 55434
+
+[analytics]
+enabled = true
+port = 55437
+
+[edge_runtime]
+enabled = true
+inspector_port = 8084
