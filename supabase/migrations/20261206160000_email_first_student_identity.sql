@@ -90,12 +90,24 @@ begin
     clean_matric, case when clean_matric is null then 'not_provided' else 'pending_verification' end
   )
   on conflict (institution_id, user_id) do update
-    set matric_number = excluded.matric_number,
-        matric_number_normalized = excluded.matric_number_normalized,
-        matric_verification_status = excluded.matric_verification_status,
-        matric_verified_at = null,
-        matric_verified_by = null,
-        matric_verification_method = null,
+    set matric_number = coalesce(excluded.matric_number, public.institution_memberships.matric_number),
+        matric_number_normalized = coalesce(excluded.matric_number_normalized, public.institution_memberships.matric_number_normalized),
+        matric_verification_status = case
+          when excluded.matric_number is null then public.institution_memberships.matric_verification_status
+          else 'pending_verification'
+        end,
+        matric_verified_at = case
+          when excluded.matric_number is null then public.institution_memberships.matric_verified_at
+          else null
+        end,
+        matric_verified_by = case
+          when excluded.matric_number is null then public.institution_memberships.matric_verified_by
+          else null
+        end,
+        matric_verification_method = case
+          when excluded.matric_number is null then public.institution_memberships.matric_verification_method
+          else null
+        end,
         updated_at = now()
     where public.institution_memberships.role = 'student'
       and public.institution_memberships.status = 'active'
@@ -109,12 +121,9 @@ begin
   insert into public.audit_logs (
     institution_id, actor_id, action, entity_type, entity_id, details
   ) values (
-    p_institution_id, actor, 'student_matric.submitted',
+    p_institution_id, actor, 'student_onboarding.saved',
     'institution_membership', membership_id::text,
-    jsonb_build_object(
-      'verification_status',
-      case when clean_matric is null then 'not_provided' else 'pending_verification' end
-    )
+    jsonb_build_object('matric_number_provided', clean_matric is not null)
   );
 
   return membership_id;
