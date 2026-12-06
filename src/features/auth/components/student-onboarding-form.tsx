@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/client";
 
 const institutionId = process.env.NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID ?? "";
 
-export function StudentOnboardingForm() {
-  const [matricNumber, setMatricNumber] = useState("");
+export function StudentOnboardingForm({ initialMatricNumber = "" }: { initialMatricNumber?: string }) {
+  const [matricNumber, setMatricNumber] = useState(initialMatricNumber);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
