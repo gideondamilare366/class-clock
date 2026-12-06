@@ -25,6 +25,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "supabase/**"
       - "public/**"
       - "package.json"
       - "package-lock.json"
