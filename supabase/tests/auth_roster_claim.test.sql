@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(31);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -107,6 +107,11 @@ select lives_ok(
     now() + interval '1 hour'
   )$$,
   'AAL2 Institution Admin can issue a claim code for a pending roster row'
+);
+select is(
+  (select claim_status from public.get_student_roster_claim_status(array['74000000-0000-4000-8000-000000000001'::uuid])),
+  'active',
+  'Admin can inspect claim state without reading the claim digest'
 );
 
 set local role service_role;
@@ -230,6 +235,11 @@ select lives_ok(
 select ok(
   public.revoke_student_claim('74000000-0000-4000-8000-000000000003'),
   'Admin can explicitly revoke a pending claim before re-issue'
+);
+select is(
+  (select claim_status from public.get_student_roster_claim_status(array['74000000-0000-4000-8000-000000000003'::uuid])),
+  'revoked',
+  'Admin sees the revoked claim state without access to its digest'
 );
 select is(
   (select count(*)::int from public.audit_logs
