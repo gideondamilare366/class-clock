@@ -23,6 +23,7 @@ type Assignment = {
   representativeName: string;
   assignedAt: string;
   revokedAt: string | null;
+  revokedByName: string;
 };
 type Payload = {
   institutions: Institution[];
@@ -211,7 +212,7 @@ export function CourseRepresentativeManagement() {
           <div className="rep-assignment-list">
             {revokedAssignments.map((item) => (
               <article className="rep-assignment-row revoked" key={item.id}>
-                <div><strong>{item.representativeName}</strong><p>{item.className}</p><small>Revoked {item.revokedAt ? new Date(item.revokedAt).toLocaleString() : ""}</small></div>
+                <div><strong>{item.representativeName}</strong><p>{item.className}</p><small>Revoked {item.revokedAt ? new Date(item.revokedAt).toLocaleString() : ""} by {item.revokedByName}</small></div>
                 <span className="rep-revoked-label">Revoked</span>
               </article>
             ))}
