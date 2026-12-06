@@ -60,7 +60,7 @@ Deno.test("successful login returns session material and reset requirement only"
     passwordResetRequired: true,
   });
 
-  assertEquals(result.status, 200);
+  if (result.status !== 200) throw new Error("Expected a successful login response.");
   assertEquals(result.body.password_reset_required, true);
   assertEquals("email" in result.body, false);
 });
