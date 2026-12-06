@@ -101,8 +101,31 @@ export function StudentRosterManagement() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    fetch("/api/student-roster", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json() as RosterResponse & { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Could not load roster.");
+        return result;
+      })
+      .then((result) => {
+        if (!active) return;
+        setData(result);
+        setInstitutionId((current) => current || result.institutions[0]?.id || "");
+        setDepartmentId((current) => current || result.departments[0]?.id || "");
+        setError("");
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load roster.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
