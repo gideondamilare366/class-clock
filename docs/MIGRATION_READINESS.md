@@ -49,7 +49,7 @@ A second read-only query against the live project confirmed:
 
 - 17/17 public tables have RLS and FORCE RLS enabled; all 17 are owned by postgres.
 - anon currently has at least one direct table privilege on all 17 public tables.
-- authenticated currently has TRUNCATE, REFERENCES, and TRIGGER on all 17 public tables.
+- authenticated currently has TRUNCATE, REFERENCES, TRIGGER, and PostgreSQL 17 MAINTAIN on all 17 public tables.
 - authenticated currently has direct INSERT, UPDATE, and DELETE privileges on audit_logs. The candidate privilege migration explicitly removes those three privileges; trusted trigger/RPC code remains able to append audit events.
 - The live public schema has only two public functions, and neither anon nor authenticated currently has EXECUTE on them. The candidate migration explicitly grants EXECUTE only to the two approved email-first RPCs.
 - anon cannot CREATE in public or use the private schema; authenticated cannot CREATE in public and retains private schema USAGE. The candidate migration preserves these boundaries and adds explicit schema tests.
@@ -138,8 +138,8 @@ Current declared pgTAP assertions:
 | rbac_scoping.test.sql | 37 | Class/institution scope, assignment revocation, suspension, duplicate assignment, immutable identity/history, deletion denial, Admin/Super Admin boundaries |
 | email_first_auth.test.sql | 27 | Email confirmation, optional matric, pending/verified/rejected gates, duplicate matric, cross-institution isolation, AAL2, self-verification denial, audit |
 | storage_class_scope.test.sql | 15 | Course Rep assignment scope, Student enrollment scope, Admin scope, cross-institution denial, malformed paths, anonymous denial |
-| runtime_privileges.test.sql | 24 | anon/authenticated grants, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
-| **Total** | **103** | |
+| runtime_privileges.test.sql | 25 | anon/authenticated grants, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
+| **Total** | **104** | |
 
 Vitest also covers OAuth redirect safety, Admin API same-origin/UUID/decision validation, bounded JSON parsing (including UTF-8 byte limits), and malformed matric-verification payloads.
 
