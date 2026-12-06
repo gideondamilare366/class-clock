@@ -10,6 +10,24 @@ export function StudentSignupForm() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
+  async function continueWithGoogle() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: oauthError } = await createClient().auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin + "/auth/callback?next=%2Fonboarding",
+        },
+      });
+      if (oauthError) throw new Error("Google registration is currently unavailable.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Google registration is currently unavailable.");
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -40,7 +58,15 @@ export function StudentSignupForm() {
   }
 
   return (
-    <form className="space-y-3" onSubmit={submit}>
+    <div className="space-y-4">
+      <button type="button" onClick={() => void continueWithGoogle()} disabled={busy}
+        className="w-full rounded-xl border border-neutral-300 px-4 py-3 font-medium text-neutral-800 disabled:opacity-60">
+        {busy ? "Connecting…" : "Continue with Google"}
+      </button>
+      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
+        <span className="h-px flex-1 bg-neutral-200" /><span>or register with email</span><span className="h-px flex-1 bg-neutral-200" />
+      </div>
+      <form className="space-y-3" onSubmit={submit}>
       <label className="block text-sm font-medium" htmlFor="student-full-name">Full name</label>
       <input id="student-full-name" autoComplete="name" required minLength={2} maxLength={120}
         value={fullName} onChange={(event) => setFullName(event.target.value)} disabled={busy}
@@ -61,6 +87,7 @@ export function StudentSignupForm() {
       </button>
       {notice && <p role="status" aria-live="polite" className="text-sm text-emerald-800">{notice}</p>}
       {error && <p role="alert" aria-live="polite" className="text-sm text-red-700">{error}</p>}
-    </form>
+      </form>
+    </div>
   );
 }
