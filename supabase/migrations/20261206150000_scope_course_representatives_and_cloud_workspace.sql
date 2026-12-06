@@ -13,10 +13,10 @@ create table public.course_rep_assignments (
   revoked_at timestamptz,
   constraint course_rep_assignments_class_scope_fk
     foreign key (class_id, institution_id)
-    references public.classes(id, institution_id) on delete cascade,
+    references public.classes(id, institution_id) on delete restrict,
   constraint course_rep_assignments_membership_fk
     foreign key (institution_id, course_rep_user_id)
-    references public.institution_memberships(institution_id, user_id) on delete cascade
+    references public.institution_memberships(institution_id, user_id) on delete restrict
 );
 
 create unique index course_rep_assignments_active_unique
@@ -147,7 +147,7 @@ alter table public.course_rep_assignments force row level security;
 alter table public.student_workspace_data enable row level security;
 alter table public.student_workspace_data force row level security;
 
-grant select, insert, update, delete on public.course_rep_assignments to authenticated;
+grant select, insert, update on public.course_rep_assignments to authenticated;
 grant select, insert, update, delete on public.student_workspace_data to authenticated;
 
 create policy course_rep_assignments_read_scoped
@@ -190,19 +190,11 @@ create policy course_rep_assignments_update_admin
 on public.course_rep_assignments for update to authenticated
 using (private.is_institution_admin(institution_id) or private.is_super_admin())
 with check (
-  (private.is_institution_admin(institution_id) or private.is_super_admin())
-  and exists (
-    select 1 from public.institution_memberships im
-    where im.institution_id = course_rep_assignments.institution_id
-      and im.user_id = course_rep_assignments.course_rep_user_id
-      and im.role = 'course_rep'
-      and im.status = 'active'
-  )
+  private.is_institution_admin(institution_id) or private.is_super_admin()
 );
 
-create policy course_rep_assignments_delete_admin
-on public.course_rep_assignments for delete to authenticated
-using (private.is_institution_admin(institution_id) or private.is_super_admin());
+-- Assignment history is retained. Authenticated clients can revoke, but never delete.
+revoke delete on public.course_rep_assignments from authenticated;
 
 create or replace function private.guard_course_rep_assignment_identity()
 returns trigger
@@ -211,30 +203,34 @@ security invoker
 set search_path = ''
 as $function$
 begin
-  if tg_op = 'UPDATE' then
-    if new.id <> old.id
-      or new.institution_id <> old.institution_id
-      or new.class_id <> old.class_id
-      or new.course_rep_user_id <> old.course_rep_user_id
-      or new.assigned_by <> old.assigned_by
-      or new.assigned_at <> old.assigned_at then
-      raise exception 'Course Representative assignment identity is immutable'
-        using errcode = '42501';
-    end if;
-    if old.revoked_at is not null and new.revoked_at is distinct from old.revoked_at then
-      raise exception 'A revoked assignment cannot be reactivated'
-        using errcode = '42501';
-    end if;
-    return new;
+  if tg_op = 'DELETE' then
+    raise exception 'Course Representative assignment history cannot be deleted'
+      using errcode = '42501';
   end if;
-  return old;
+
+  if new.id <> old.id
+    or new.institution_id <> old.institution_id
+    or new.class_id <> old.class_id
+    or new.course_rep_user_id <> old.course_rep_user_id
+    or new.assigned_by <> old.assigned_by
+    or new.assigned_at <> old.assigned_at then
+    raise exception 'Course Representative assignment identity is immutable'
+      using errcode = '42501';
+  end if;
+
+  if old.revoked_at is not null or new.revoked_at is null then
+    raise exception 'An assignment may only be revoked once'
+      using errcode = '42501';
+  end if;
+
+  return new;
 end;
 $function$;
 
 revoke all on function private.guard_course_rep_assignment_identity() from public, anon, authenticated;
 drop trigger if exists guard_course_rep_assignment_identity on public.course_rep_assignments;
 create trigger guard_course_rep_assignment_identity
-before update on public.course_rep_assignments
+before update or delete on public.course_rep_assignments
 for each row execute function private.guard_course_rep_assignment_identity();
 
 
