@@ -157,7 +157,7 @@ function isBaseWorkspaceData(
     candidate.sessions.every(isSession) &&
     Array.isArray(candidate.tasks) &&
     candidate.tasks.length <= 500 &&
-    candidate.tasks.every(isTask) &&
+    candidate.tasks.every(isTask)
   );
 }
 
