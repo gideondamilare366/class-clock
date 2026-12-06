@@ -30,7 +30,8 @@ export function parseMatricVerificationDecision(value: unknown): MatricVerificat
 export function isSameOrigin(origin: string | null, requestOrigin: string): boolean {
   if (!origin) return false;
   try {
-    return new URL(origin).origin === new URL(requestOrigin).origin;
+    const parsedOrigin = new URL(origin);
+    return parsedOrigin.origin === origin && parsedOrigin.origin === new URL(requestOrigin).origin;
   } catch {
     return false;
   }
