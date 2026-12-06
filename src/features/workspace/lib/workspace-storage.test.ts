@@ -15,6 +15,9 @@ function createMemoryStorage(initial: Record<string, string> = {}) {
     setItem: (key: string, nextValue: string) => {
       values.set(key, nextValue);
     },
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
   };
 }
 
@@ -62,6 +65,17 @@ describe("workspace storage", () => {
       ...legacyWorkspace,
       attendance: [],
     });
+  });
+
+  it("removes stale v1 data after a successful v2 write", () => {
+    const storage = createMemoryStorage({
+      [LEGACY_WORKSPACE_STORAGE_KEY]: JSON.stringify(legacyWorkspace),
+    });
+    const migrated = { ...legacyWorkspace, attendance: [] };
+
+    expect(writeWorkspace(storage, migrated)).toBe(true);
+    expect(storage.getItem(LEGACY_WORKSPACE_STORAGE_KEY)).toBeNull();
+    expect(readWorkspace(storage)).toEqual(migrated);
   });
 
   it("falls back safely when saved JSON is malformed", () => {
