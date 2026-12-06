@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isSameOrigin, isUuid, parseBoundedJson } from "@/lib/security/request-validation";
+import { isSameOrigin, isUuid, readBoundedJsonBody } from "@/lib/security/request-validation";
 
 
 type AdminContext = {
@@ -49,20 +49,19 @@ function sameOrigin(request: NextRequest) {
 }
 
 async function readSmallJson(request: NextRequest): Promise<{ body?: unknown; response?: NextResponse }> {
-  let raw: string;
-  try { raw = await request.text(); } catch {
-    return { response: NextResponse.json({ error: "Invalid request body." }, { status: 400 }) };
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && /^\\d+$/.test(contentLength) && Number(contentLength) > 4096) {
+    return { response: NextResponse.json({ error: "Request is too large." }, { status: 413 }) };
   }
-  const parsed = parseBoundedJson(raw, 4096);
+  const parsed = await readBoundedJsonBody(request.body, 4096);
   if (!parsed.ok) {
     return { response: NextResponse.json(
-      { error: parsed.reason === "too_large" ? "Request is too large." : "Invalid JSON body." },
+      { error: parsed.reason === "too_large" ? "Request is too large." : "Invalid request body." },
       { status: parsed.reason === "too_large" ? 413 : 400 },
     ) };
   }
   return { body: parsed.value };
-}
-function unauthorized() {
+}function unauthorized() {
   return NextResponse.json({ error: "Administrative access required." }, { status: 403 });
 }
 
