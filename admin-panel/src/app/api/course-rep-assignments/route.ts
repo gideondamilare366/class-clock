@@ -70,14 +70,17 @@ export async function GET() {
     context.supabase.from("institutions").select("id,name").in("id", institutionIds).order("name"),
     context.supabase.from("classes").select("id,name,institution_id,course_id,courses(code,title)").in("institution_id", institutionIds).eq("status", "active").order("name"),
     context.supabase.from("institution_memberships").select("user_id,institution_id").in("institution_id", institutionIds).eq("role", "course_rep").eq("status", "active"),
-    context.supabase.from("course_rep_assignments").select("id,institution_id,class_id,course_rep_user_id,assigned_at,revoked_at").in("institution_id", institutionIds).order("assigned_at", { ascending: false }),
+    context.supabase.from("course_rep_assignments").select("id,institution_id,class_id,course_rep_user_id,assigned_at,revoked_at,revoked_by").in("institution_id", institutionIds).order("assigned_at", { ascending: false }),
   ]);
 
   if (institutionsResult.error || classesResult.error || representativesResult.error || assignmentsResult.error) {
     return NextResponse.json({ error: "Could not load Course Representative records." }, { status: 503 });
   }
 
-  const userIds = [...new Set((representativesResult.data ?? []).map((row) => row.user_id))];
+  const userIds = [...new Set([
+    ...(representativesResult.data ?? []).map((row) => row.user_id),
+    ...(assignmentsResult.data ?? []).map((row) => row.revoked_by).filter((id): id is string => id !== null),
+  ])];
   const profilesResult = userIds.length
     ? await context.supabase.from("profiles").select("id,full_name").in("id", userIds)
     : { data: [], error: null };
@@ -109,6 +112,7 @@ export async function GET() {
     representativeName: representativeNames.get(row.course_rep_user_id) ?? "Representative unavailable",
     assignedAt: row.assigned_at,
     revokedAt: row.revoked_at,
+    revokedByName: row.revoked_by ? profileNames.get(row.revoked_by)?.trim() || "Administrator" : "",
   }));
 
   return NextResponse.json({
