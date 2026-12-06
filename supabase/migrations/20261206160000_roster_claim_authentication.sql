@@ -358,6 +358,52 @@ $function$;
 revoke all on function public.revoke_student_claim(uuid) from public, anon;
 grant execute on function public.revoke_student_claim(uuid) to authenticated;
 
+
+create or replace function public.get_student_roster_claim_status(p_roster_ids uuid[])
+returns table (roster_id uuid, claim_status text, expires_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  if (select auth.uid()) is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Verified administrator MFA is required'
+      using errcode = '42501';
+  end if;
+
+  if p_roster_ids is null or cardinality(p_roster_ids) > 500 then
+    raise exception 'Invalid roster selection'
+      using errcode = '22023';
+  end if;
+
+  return query
+  select
+    r.id,
+    case
+      when c.id is null then 'none'
+      when c.consumed_at is not null then 'consumed'
+      when c.revoked_at is not null then 'revoked'
+      when c.expires_at <= now() then 'expired'
+      else 'active'
+    end,
+    c.expires_at
+  from public.student_roster r
+  left join lateral (
+    select sc.id, sc.consumed_at, sc.revoked_at, sc.expires_at
+      from public.student_claim_codes sc
+     where sc.roster_id = r.id
+     order by sc.created_at desc
+     limit 1
+  ) c on true
+  where r.id = any(p_roster_ids)
+    and (private.is_institution_admin(r.institution_id) or private.is_super_admin());
+end;
+$function$;
+
+revoke all on function public.get_student_roster_claim_status(uuid[]) from public, anon;
+grant execute on function public.get_student_roster_claim_status(uuid[]) to authenticated;
+
 create or replace function public.reserve_student_claim(
   p_institution_id uuid,
   p_matric_number_normalized text,
