@@ -149,14 +149,22 @@ export function StudentWorkspace() {
     getServerClockSnapshot,
   );
   const currentDate = new Date(currentTime);
-  const todayLabel = new Intl.DateTimeFormat("en", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(currentDate);
+  const todayLabel = currentTime === 0
+    ? "Your academic day, organised."
+    : new Intl.DateTimeFormat("en", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      }).format(currentDate);
   const hour = currentDate.getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const today = toWeekday(currentDate);
+  const greeting = currentTime === 0
+    ? "Welcome"
+    : hour < 12
+      ? "Good morning"
+      : hour < 17
+        ? "Good afternoon"
+        : "Good evening";
+  const today = currentTime === 0 ? 1 : toWeekday(currentDate);
   const todaysSessions = useMemo(
     () =>
       sortSessions(workspace.sessions).filter((session) => session.weekday === today),
