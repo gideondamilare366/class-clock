@@ -71,6 +71,18 @@ describe("workspace storage", () => {
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
   });
 
+  it("recovers v1 data when the newer v2 value is malformed", () => {
+    const storage = createMemoryStorage({
+      [WORKSPACE_STORAGE_KEY]: "{not-json",
+      [LEGACY_WORKSPACE_STORAGE_KEY]: JSON.stringify(legacyWorkspace),
+    });
+
+    expect(readWorkspace(storage)).toEqual({
+      ...legacyWorkspace,
+      attendance: [],
+    });
+  });
+
   it("rejects data with an invalid course record", () => {
     const invalid = JSON.stringify({
       courses: [{ id: "c1" }],
