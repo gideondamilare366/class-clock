@@ -1,31 +1,46 @@
-import { EMPTY_WORKSPACE, type StudentWorkspaceData } from "../types";
+import {
+  EMPTY_WORKSPACE,
+  type AttendanceRecord,
+  type StudentWorkspaceData,
+} from "../types";
 
-export const WORKSPACE_STORAGE_KEY = "class-clock.student-workspace.v1";
+export const WORKSPACE_STORAGE_KEY = "class-clock.student-workspace.v2";
+export const LEGACY_WORKSPACE_STORAGE_KEY = "class-clock.student-workspace.v1";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
 export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
   try {
-    const rawValue = storage.getItem(WORKSPACE_STORAGE_KEY);
-
-    if (!rawValue) {
-      return cloneEmptyWorkspace();
+    const currentValue = storage.getItem(WORKSPACE_STORAGE_KEY);
+    if (currentValue) {
+      const parsed: unknown = JSON.parse(currentValue);
+      if (isWorkspaceData(parsed)) {
+        return {
+          courses: parsed.courses,
+          sessions: parsed.sessions,
+          tasks: parsed.tasks,
+          attendance: parsed.attendance,
+        };
+      }
     }
 
-    const parsed: unknown = JSON.parse(rawValue);
-
-    if (!isWorkspaceData(parsed)) {
-      return cloneEmptyWorkspace();
+    const legacyValue = storage.getItem(LEGACY_WORKSPACE_STORAGE_KEY);
+    if (legacyValue) {
+      const parsed: unknown = JSON.parse(legacyValue);
+      if (isLegacyWorkspaceData(parsed)) {
+        return {
+          courses: parsed.courses,
+          sessions: parsed.sessions,
+          tasks: parsed.tasks,
+          attendance: [],
+        };
+      }
     }
-
-    return {
-      courses: parsed.courses,
-      sessions: parsed.sessions,
-      tasks: parsed.tasks,
-    };
   } catch {
     return cloneEmptyWorkspace();
   }
+
+  return cloneEmptyWorkspace();
 }
 
 export function writeWorkspace(
@@ -45,16 +60,36 @@ function cloneEmptyWorkspace(): StudentWorkspaceData {
     courses: [...EMPTY_WORKSPACE.courses],
     sessions: [...EMPTY_WORKSPACE.sessions],
     tasks: [...EMPTY_WORKSPACE.tasks],
+    attendance: [...EMPTY_WORKSPACE.attendance],
   };
 }
 
+function isLegacyWorkspaceData(
+  value: unknown,
+): value is Omit<StudentWorkspaceData, "attendance"> {
+  return isBaseWorkspaceData(value);
+}
+
 function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
+  if (!isBaseWorkspaceData(value)) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  return (
+    Array.isArray(candidate.attendance) &&
+    candidate.attendance.every(isAttendanceRecord)
+  );
+}
+
+function isBaseWorkspaceData(
+  value: unknown,
+): value is Omit<StudentWorkspaceData, "attendance"> {
   if (typeof value !== "object" || value === null) {
     return false;
   }
 
   const candidate = value as Record<string, unknown>;
-
   return (
     Array.isArray(candidate.courses) &&
     candidate.courses.every(isCourse) &&
@@ -91,6 +126,7 @@ function isSession(value: unknown): boolean {
     typeof session.id === "string" &&
     typeof session.courseId === "string" &&
     typeof session.weekday === "number" &&
+    Number.isInteger(session.weekday) &&
     session.weekday >= 1 &&
     session.weekday <= 7 &&
     typeof session.startTime === "string" &&
@@ -110,5 +146,24 @@ function isTask(value: unknown): boolean {
     typeof task.title === "string" &&
     typeof task.dueDate === "string" &&
     typeof task.completed === "boolean"
+  );
+}
+
+function isAttendanceRecord(value: unknown): value is AttendanceRecord {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.id === "string" &&
+    typeof record.sessionId === "string" &&
+    typeof record.courseId === "string" &&
+    typeof record.date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(record.date) &&
+    !Number.isNaN(new Date(`${record.date}T00:00:00`).getTime()) &&
+    (record.status === "present" ||
+      record.status === "absent" ||
+      record.status === "cancelled")
   );
 }
