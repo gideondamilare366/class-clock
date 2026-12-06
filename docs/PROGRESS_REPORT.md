@@ -83,7 +83,7 @@ Required current-head checks:
 2. Admin ESLint, TypeScript, production build, dependency audit, frontend secret scan.
 3. Deno check for the remaining deployed reminder function.
 4. Fresh isolated Supabase migration run across the six baselines plus all five candidate migrations.
-5. All 86 pgTAP assertions.
+5. All 88 pgTAP assertions.
 6. Review of the resulting CI logs for SQL errors, RLS failures, missing types, and build warnings.
 
 ## Remaining blockers
