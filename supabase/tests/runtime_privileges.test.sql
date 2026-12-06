@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 select ok(not has_schema_privilege('anon', 'public', 'CREATE'),
   'anon cannot create objects in the public schema');
@@ -59,6 +59,15 @@ select ok(
       and has_table_privilege('authenticated', c.oid, 'TRIGGER')
   ),
   'authenticated cannot create triggers on public application tables'
+);
+select ok(
+  not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p')
+      and has_table_privilege('authenticated', c.oid, 'MAINTAIN')
+  ),
+  'authenticated cannot run maintenance operations on application tables'
 );
 
 select ok(
