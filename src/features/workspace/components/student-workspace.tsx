@@ -981,11 +981,13 @@ function AttendanceSection({
             <span>more {overall.safeAbsences === 1 ? "absence" : "absences"} within your {targetValue}% target</span>
           </div>
           <p className="calculator-note">
-            {overall.classesToAttend === null
-              ? "A 100% target cannot be recovered after a missed class. Every remaining class must be attended to avoid falling further."
-              : overall.classesToAttend > 0
-                ? `Attend the next ${overall.classesToAttend} classes in a row to reach your target again.`
-                : "Your current attendance is at or above your selected target."}
+            {overall.counted === 0
+              ? "No attendance has been recorded yet. Mark a class to get a useful recovery estimate."
+              : overall.classesToAttend === null
+                ? "A 100% target cannot be recovered after a missed class. Every remaining class must be attended to avoid falling further."
+                : overall.classesToAttend > 0
+                  ? `Attend the next ${overall.classesToAttend} classes in a row to reach your target again.`
+                  : "Your current attendance is at or above your selected target."}
           </p>
           <p className="form-hint">Cancelled classes are excluded. This is an attendance estimate, not an academic grade or GPA calculation.</p>
         </section>
