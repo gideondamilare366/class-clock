@@ -107,3 +107,29 @@ The matric-number sign-in mapping and first real-user provisioning remain deferr
 - Type checks, lint, unit/integration tests, production builds and dependency audits must pass.
 - Security tests must include forbidden-access cases, not only successful flows.
 - No merge to `main` until all release gates, review and the feature report pass.
+
+
+## Re-inspection update — 6 December 2026
+
+The repository-wide inspection report is now recorded in [REPOSITORY_INSPECTION_AND_BUILD_PLAN.md](./REPOSITORY_INSPECTION_AND_BUILD_PLAN.md).
+
+Additional evidence gathered:
+- The active Supabase project remains healthy on PostgreSQL 17.12.
+- A direct read-only inspection of PostgreSQL catalogs confirms all 17 public tables have both RLS enabled and FORCE RLS enabled.
+- The live `pg_policies` output confirms that `courses_read_member` and `classes_read_member` authorize all active institution members. Published timetable/keynote policies also use institution membership. There is no Course Representative assignment relation or course-specific representative policy in the active schema. This confirms the representative overbreadth is a real authorization gap, not merely a missing UI feature.
+- The live Supabase Security Issues check completed with no reported findings. That result does not validate whether the policies match Class Clock's intended course-level permissions.
+- The existing `backend/tests/rls.integration.sql` and `backend-ci.yml` target the inactive Cloudflare/Neon schema and role names. They do not test the active Supabase schema. No `supabase/tests/` policy test suite was found in the inspected repository tree.
+- The active architecture is Supabase. The old Cloudflare/Neon implementation is explicitly labelled legacy in `backend/README.md` and superseded by the current architecture decisions. Do not extend it.
+
+### Updated release gates
+
+RBAC remains blocked until all of the following are completed:
+1. Define and implement the exact Course Representative assignment scope.
+2. Split broad institution-member read policies where the representative must be limited to assigned courses/classes.
+3. Restrict and test membership mutation fields, including attempts to alter `user_id`, self-promote, grant Admin/Super Admin, or edit another institution.
+4. Add a Supabase-native RLS test suite against an isolated local database and wire it into CI. The legacy Neon tests do not satisfy this gate.
+5. Verify every sensitive Server Action, Route Handler, Edge Function and server query independently enforces authorization.
+6. Document and test the controlled Super Admin bootstrap and revocation process.
+7. Re-run all application and database checks, then update this audit with actual passing evidence before merging PR #14.
+
+No production database writes or migrations were performed during this re-inspection.
