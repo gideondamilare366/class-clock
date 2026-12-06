@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_WORKSPACE } from "../types";
 import {
+  LEGACY_V2_STORAGE_KEY,
   LEGACY_WORKSPACE_STORAGE_KEY,
   readWorkspace,
   WORKSPACE_STORAGE_KEY,
@@ -34,26 +35,57 @@ const legacyWorkspace = {
   tasks: [{ id: "t1", title: "Read chapter one", dueDate: "2026-12-10", completed: false }],
 };
 
+const v2Workspace = {
+  ...legacyWorkspace,
+  attendance: [{
+    id: "a1",
+    sessionId: "s1",
+    courseId: "c1",
+    date: "2026-12-01",
+    status: "present" as const,
+  }],
+};
+
+const v3Workspace = {
+  ...v2Workspace,
+  exams: [{
+    id: "e1",
+    courseId: "c1",
+    title: "Mid-semester test",
+    startsAt: "2026-12-10T09:00",
+    venue: "Hall A",
+    notes: "",
+  }],
+  habits: [{
+    id: "h1",
+    title: "Review lecture notes",
+    createdAt: "2026-12-01T09:00:00.000Z",
+    completedDates: ["2026-12-01"],
+  }],
+};
+
 describe("workspace storage", () => {
   it("returns an empty workspace when nothing has been saved", () => {
     expect(readWorkspace(createMemoryStorage())).toEqual(EMPTY_WORKSPACE);
   });
 
-  it("writes and reads a valid v2 workspace", () => {
+  it("writes and reads a valid v3 workspace", () => {
     const storage = createMemoryStorage();
-    const workspace = {
-      ...legacyWorkspace,
-      attendance: [{
-        id: "a1",
-        sessionId: "s1",
-        courseId: "c1",
-        date: "2026-12-01",
-        status: "present" as const,
-      }],
-    };
 
-    expect(writeWorkspace(storage, workspace)).toBe(true);
-    expect(readWorkspace(storage)).toEqual(workspace);
+    expect(writeWorkspace(storage, v3Workspace)).toBe(true);
+    expect(readWorkspace(storage)).toEqual(v3Workspace);
+  });
+
+  it("migrates valid v2 workspace data without losing attendance", () => {
+    const storage = createMemoryStorage({
+      [LEGACY_V2_STORAGE_KEY]: JSON.stringify(v2Workspace),
+    });
+
+    expect(readWorkspace(storage)).toEqual({
+      ...v2Workspace,
+      exams: [],
+      habits: [],
+    });
   });
 
   it("migrates valid v1 workspace data without losing courses, classes or tasks", () => {
@@ -64,45 +96,55 @@ describe("workspace storage", () => {
     expect(readWorkspace(storage)).toEqual({
       ...legacyWorkspace,
       attendance: [],
+      exams: [],
+      habits: [],
     });
   });
 
-  it("removes stale v1 data after a successful v2 write", () => {
+  it("removes stale v1 and v2 data after a successful v3 write", () => {
     const storage = createMemoryStorage({
+      [LEGACY_V2_STORAGE_KEY]: JSON.stringify(v2Workspace),
       [LEGACY_WORKSPACE_STORAGE_KEY]: JSON.stringify(legacyWorkspace),
     });
-    const migrated = { ...legacyWorkspace, attendance: [] };
 
-    expect(writeWorkspace(storage, migrated)).toBe(true);
+    expect(writeWorkspace(storage, v3Workspace)).toBe(true);
+    expect(storage.getItem(LEGACY_V2_STORAGE_KEY)).toBeNull();
     expect(storage.getItem(LEGACY_WORKSPACE_STORAGE_KEY)).toBeNull();
-    expect(readWorkspace(storage)).toEqual(migrated);
+    expect(readWorkspace(storage)).toEqual(v3Workspace);
   });
 
-  it("falls back safely when saved JSON is malformed", () => {
+  it("falls back to v2 when the newer v3 value is malformed", () => {
     const storage = createMemoryStorage({
       [WORKSPACE_STORAGE_KEY]: "{not-json",
+      [LEGACY_V2_STORAGE_KEY]: JSON.stringify(v2Workspace),
     });
-    expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+
+    expect(readWorkspace(storage)).toEqual({
+      ...v2Workspace,
+      exams: [],
+      habits: [],
+    });
   });
 
-  it("recovers v1 data when the newer v2 value is malformed", () => {
+  it("falls back to v1 when v3 and v2 values are unusable", () => {
     const storage = createMemoryStorage({
       [WORKSPACE_STORAGE_KEY]: "{not-json",
+      [LEGACY_V2_STORAGE_KEY]: JSON.stringify({ attendance: "invalid" }),
       [LEGACY_WORKSPACE_STORAGE_KEY]: JSON.stringify(legacyWorkspace),
     });
 
     expect(readWorkspace(storage)).toEqual({
       ...legacyWorkspace,
       attendance: [],
+      exams: [],
+      habits: [],
     });
   });
 
   it("rejects data with an invalid course record", () => {
     const invalid = JSON.stringify({
+      ...v3Workspace,
       courses: [{ id: "c1" }],
-      sessions: [],
-      tasks: [],
-      attendance: [],
     });
     const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
@@ -110,14 +152,8 @@ describe("workspace storage", () => {
 
   it("rejects attendance records with an unsupported status", () => {
     const invalid = JSON.stringify({
-      ...legacyWorkspace,
-      attendance: [{
-        id: "a1",
-        sessionId: "s1",
-        courseId: "c1",
-        date: "2026-12-01",
-        status: "unknown",
-      }],
+      ...v3Workspace,
+      attendance: [{ ...v2Workspace.attendance[0], status: "unknown" }],
     });
     const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
@@ -125,21 +161,34 @@ describe("workspace storage", () => {
 
   it("rejects impossible calendar dates in attendance records", () => {
     const invalid = JSON.stringify({
-      ...legacyWorkspace,
-      attendance: [{
-        id: "a1",
-        sessionId: "s1",
-        courseId: "c1",
-        date: "2026-02-31",
-        status: "present",
-      }],
+      ...v3Workspace,
+      attendance: [{ ...v2Workspace.attendance[0], date: "2026-02-31" }],
     });
     const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
   });
 
-  it("uses a versioned storage key and preserves the v1 migration key", () => {
-    expect(WORKSPACE_STORAGE_KEY).toBe("class-clock.student-workspace.v2");
+  it("rejects exams with invalid dates", () => {
+    const invalid = JSON.stringify({
+      ...v3Workspace,
+      exams: [{ ...v3Workspace.exams[0], startsAt: "not-a-date" }],
+    });
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
+    expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+  });
+
+  it("rejects habits with impossible completion dates", () => {
+    const invalid = JSON.stringify({
+      ...v3Workspace,
+      habits: [{ ...v3Workspace.habits[0], completedDates: ["2026-02-31"] }],
+    });
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
+    expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+  });
+
+  it("uses versioned storage keys", () => {
+    expect(WORKSPACE_STORAGE_KEY).toBe("class-clock.student-workspace.v3");
+    expect(LEGACY_V2_STORAGE_KEY).toBe("class-clock.student-workspace.v2");
     expect(LEGACY_WORKSPACE_STORAGE_KEY).toBe("class-clock.student-workspace.v1");
   });
 });
