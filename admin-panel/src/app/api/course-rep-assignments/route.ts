@@ -61,7 +61,9 @@ async function readSmallJson(request: NextRequest): Promise<{ body?: unknown; re
     ) };
   }
   return { body: parsed.value };
-}function unauthorized() {
+}
+
+function unauthorized() {
   return NextResponse.json({ error: "Administrative access required." }, { status: 403 });
 }
 
