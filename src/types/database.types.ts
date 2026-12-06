@@ -170,6 +170,38 @@ export type Database = {
           },
         ]
       }
+      course_rep_assignments: {
+        Row: {
+          assigned_at: string
+          assigned_by: string
+          class_id: string
+          course_rep_user_id: string
+          id: string
+          institution_id: string
+          revoked_at: string | null
+          revoked_by: string | null
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by: string
+          class_id: string
+          course_rep_user_id: string
+          id?: string
+          institution_id: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string
+          class_id?: string
+          course_rep_user_id?: string
+          id?: string
+          institution_id?: string
+          revoked_at?: string | null
+        }
+        Relationships: []
+      }
       courses: {
         Row: {
           code: string
@@ -598,6 +630,170 @@ export type Database = {
           },
         ]
       }
+      student_roster: {
+        Row: {
+          auth_login_email: string | null
+          auth_user_id: string | null
+          created_at: string
+          department_id: string
+          display_name: string | null
+          id: string
+          import_batch_id: string | null
+          imported_at: string
+          imported_by: string
+          institution_id: string
+          matric_number: string
+          matric_number_normalized: string
+          password_reset_required: boolean
+          status: "pending_claim" | "claimed" | "suspended" | "revoked"
+          updated_at: string
+        }
+        Insert: {
+          auth_login_email?: never
+          auth_user_id?: never
+          created_at?: string
+          department_id: string
+          display_name?: string | null
+          id?: string
+          import_batch_id?: string | null
+          imported_at?: string
+          imported_by: string
+          institution_id: string
+          matric_number: string
+          matric_number_normalized: string
+          password_reset_required?: never
+          status?: "pending_claim"
+          updated_at?: string
+        }
+        Update: {
+          auth_login_email?: never
+          auth_user_id?: never
+          created_at?: string
+          department_id?: never
+          display_name?: never
+          id?: never
+          import_batch_id?: never
+          imported_at?: never
+          imported_by?: never
+          institution_id?: never
+          matric_number?: never
+          matric_number_normalized?: never
+          password_reset_required?: never
+          status?: "pending_claim" | "claimed" | "suspended" | "revoked"
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_roster_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_roster_institution_department_fk"
+            columns: ["department_id", "institution_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id", "institution_id"]
+          },
+        ]
+      }
+      student_claim_codes: {
+        Row: {
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          issued_by: string
+          reservation_expires_at: string | null
+          reservation_id: string | null
+          revoked_at: string | null
+          roster_id: string
+        }
+        Insert: {
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          issued_by: string
+          reservation_expires_at?: string | null
+          reservation_id?: string | null
+          revoked_at?: string | null
+          roster_id: string
+        }
+        Update: {
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          issued_by?: string
+          reservation_expires_at?: string | null
+          reservation_id?: string | null
+          revoked_at?: string | null
+          roster_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_claim_codes_roster_id_fkey"
+            columns: ["roster_id"]
+            isOneToOne: false
+            referencedRelation: "student_roster"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      auth_rate_limits: {
+        Row: {
+          attempt_count: number
+          blocked_until: string | null
+          bucket_hash: string
+          bucket_type: "ip" | "matric"
+          updated_at: string
+          window_started_at: string
+        }
+        Insert: {
+          attempt_count?: number
+          blocked_until?: string | null
+          bucket_hash: string
+          bucket_type: "ip" | "matric"
+          updated_at?: string
+          window_started_at?: string
+        }
+        Update: {
+          attempt_count?: number
+          blocked_until?: string | null
+          bucket_hash?: string
+          bucket_type?: "ip" | "matric"
+          updated_at?: string
+          window_started_at?: string
+        }
+        Relationships: []
+      }
+      student_workspace_data: {
+        Row: {
+          created_at: string
+          updated_at: string
+          user_id: string
+          workspace_data: Json
+        }
+        Insert: {
+          created_at?: string
+          updated_at?: string
+          user_id: string
+          workspace_data?: Json
+        }
+        Update: {
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+          workspace_data?: Json
+        }
+        Relationships: []
+      }
       system_settings: {
         Row: {
           key: string
@@ -785,7 +981,58 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      issue_student_claim: {
+        Args: { p_roster_id: string; p_code_hash: string; p_expires_at: string }
+        Returns: string
+      }
+      revoke_student_claim: {
+        Args: { p_roster_id: string }
+        Returns: boolean
+      }
+      get_student_roster_claim_status: {
+        Args: { p_roster_ids: string[] }
+        Returns: { roster_id: string; claim_status: string; expires_at: string | null }[]
+      }
+      reserve_student_claim: {
+        Args: { p_institution_id: string; p_matric_number_normalized: string; p_code_hash: string; p_reservation_id: string }
+        Returns: { roster_id: string; institution_id: string; department_id: string; matric_number: string; display_name: string | null }[]
+      }
+      release_student_claim: {
+        Args: { p_reservation_id: string }
+        Returns: boolean
+      }
+      complete_student_claim: {
+        Args: { p_reservation_id: string; p_auth_user_id: string; p_auth_login_email: string }
+        Returns: string
+      }
+      resolve_student_login: {
+        Args: { p_institution_id: string; p_matric_number_normalized: string }
+        Returns: { roster_id: string; auth_user_id: string; auth_login_email: string; password_reset_required: boolean }[]
+      }
+      record_student_password_reset_proof: {
+        Args: { p_roster_id: string; p_temporary_password_hash: string }
+        Returns: boolean
+      }
+      validate_student_password_reset: {
+        Args: { p_roster_id: string; p_new_password_hash: string }
+        Returns: boolean
+      }
+      mark_student_password_reset: {
+        Args: { p_roster_id: string }
+        Returns: string
+      }
+      complete_student_password_reset: {
+        Args: { p_roster_id: string; p_auth_user_id: string }
+        Returns: boolean
+      }
+      get_my_password_reset_status: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      consume_auth_rate_limit: {
+        Args: { p_bucket_type: string; p_bucket_hash: string; p_limit: number; p_window_seconds: number; p_base_backoff_seconds?: number }
+        Returns: { allowed: boolean; retry_after_seconds: number }[]
+      }
     }
     Enums: {
       [_ in never]: never

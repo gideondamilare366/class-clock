@@ -116,6 +116,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .local-badge span { width: 7px; height: 7px; border-radius: 50%; background: #70a66b; }
 .local-badge-warning { color: var(--danger); }
 .local-badge-warning span { background: var(--danger); }
+
+.sync-retry-button { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--green-dark); font-size: 10px; font-weight: 700; cursor: pointer; }
+.sync-retry-button:hover { border-color: var(--green); background: var(--soft-green); }
+.sync-retry-button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.nav-item:disabled { cursor: wait; opacity: .65; }
+.workspace-loading { min-height: 260px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+
 .avatar-small { width: 31px; height: 31px; }
 .content-area { width: min(1440px, 100%); flex: 1; margin: 0 auto; padding: 37px 42px 54px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin-bottom: 25px; }
