@@ -13,6 +13,8 @@ export async function requireStudentWorkspaceAccess() {
 
   const userId = claims.claims.sub;
 
+  // This SECURITY DEFINER status check must run before the membership query:
+  // RLS intentionally hides Student membership while an Admin reset is pending.
   const { data: resetRequired, error: resetError } = await supabase.rpc("get_my_password_reset_status");
   if (resetError) redirect("/access-denied");
   if (resetRequired) redirect("/change-password");
