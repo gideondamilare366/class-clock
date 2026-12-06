@@ -415,7 +415,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-score-copy .eyebrow { color: #a7c0b2; }
 .attendance-score-copy strong { font-size: 34px; letter-spacing: -1.5px; }
 .attendance-score-copy > span { color: #c0d0c6; font-size: 10px; line-height: 1.5; }
-.attendance-ring { width: 78px; height: 78px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--lime) var(--attendance-value), rgb(255 255 255 / 18%) 0); position: relative; }
+.attendance-ring { width: 78px; height: 78px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--lime) 0 var(--attendance-value), rgb(255 255 255 / 18%) var(--attendance-value) 100%); position: relative; }
 .attendance-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--green-dark); }
 .attendance-ring span { position: relative; z-index: 1; color: white; font-size: 13px; font-weight: 800; }
 .attendance-stat-card { display: flex; flex-direction: column; justify-content: space-between; }
