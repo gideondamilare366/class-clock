@@ -1,6 +1,17 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(21);
+
+select ok(not has_schema_privilege('anon', 'public', 'CREATE'),
+  'anon cannot create objects in the public schema');
+select ok(not has_schema_privilege('authenticated', 'public', 'CREATE'),
+  'authenticated cannot create objects in the public schema');
+select ok(not has_schema_privilege('authenticated', 'private', 'CREATE'),
+  'authenticated cannot create objects in the private authorization schema');
+select ok(not has_schema_privilege('anon', 'private', 'USAGE'),
+  'anon cannot access the private authorization schema');
+select ok(has_schema_privilege('authenticated', 'private', 'USAGE'),
+  'authenticated retains private schema usage for policy helpers');
 
 select ok(
   not exists (
