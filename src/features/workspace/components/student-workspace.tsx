@@ -142,7 +142,7 @@ export function StudentWorkspace() {
   );
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
   const [notice, setNotice] = useState("");
-  const noticeTimeoutRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const noticeTimeoutRef = useRef<number | null>(null);
   const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(true);
 
   useEffect(() => {
