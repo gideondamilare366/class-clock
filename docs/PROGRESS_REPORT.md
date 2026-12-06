@@ -1,162 +1,248 @@
 # Class Clock — Delivery Progress Report
 
-**Date:** 6 December 2026
-**Repository:** gideondamilare366/class-clock
-**Branch:** feat/class-clock-rbac
-**Pull request:** https://github.com/gideondamilare366/class-clock/pull/14
-**Current branch head at report preparation:** 709ee2b92cea6f0f4de23d500fad4c86efbf12db
-**Supabase target:** Gideon's project mcpaofxjxtardiqiajvr (eu-west-2)
-**Production writes:** None
-**Vercel operations:** None
+**Date:** 6 December 2026  
+**Repository:** `gideondamilare366/class-clock`  
+**Branch:** `feat/class-clock-rbac`  
+**Pull request:** [#14](https://github.com/gideondamilare366/class-clock/pull/14)  
+**Current branch head at report preparation:** `06c2d52a17432f02930bc09f71b4ec57a3f7505e`  
+**PR size at report preparation:** 215 commits, 69 changed files  
+**Supabase target:** Gideon's existing project `mcpaofxjxtardiqiajvr`, region `eu-west-2`  
+**Production writes:** None  
+**Vercel operations:** None  
+**Merge to main:** None
 
 ## Executive status
 
-The existing two-app Next.js/Supabase architecture is preserved. Student and Admin/Super Admin remain separate applications. Super Admin schema, role, authorization helpers, policies, routes and existing UI are retained; no Super Admin removal is proposed. The pilot's active operating scope is FUADSI Computer Science with Student, Course Representative and Admin workflows, while institution-scoped multi-tenant foundations and Super Admin platform governance remain intact.
+The two-application Next.js architecture and shared Gideon Supabase project are preserved. Student and Admin/Super Admin remain separate applications. The Super Admin role, schema, permissions, platform authorization helpers, routes and existing UI are retained. The FUADSI pilot's active operating workflows are Student, Course Representative and Admin for Computer Science; no Super Admin functionality has been removed, demoted or weakened.
 
-PR #14 has been marked **Ready for review**, remains open and unmerged, and is reported mergeable by GitHub. The recommended merge method, if and when the owner authorizes a merge, is **squash** because the PR contains 104 commits for one cohesive RBAC foundation and 39 changed files. No merge has occurred.
+PR #14 remains open, ready for review and unmerged. Squash remains the recommended eventual merge strategy because the PR contains one cohesive delivery rather than 215 independently releasable changes. GitHub currently reports the PR as not mergeable while current-head verification is outstanding.
+
+The roster-first authentication, Admin MFA, Admin roster workflows and recovery code are now implemented on the feature branch. They are **not production-activated**. No real roster rows, student accounts or claim codes have been created. The four candidate migrations have not been applied to the live project. Production secrets have not been created or changed.
+
+**Current release status: not complete.** Earlier CI runs passed for the code state they tested, but later commits expanded authentication, recovery, database tests and UI. Current-head checks must pass again before any phase can be marked complete.
 
 ## Phase tracker
 
 | Phase | Status | Evidence / remaining gate |
 |---|---|---|
-| 1. PR hygiene | Partially complete | PR #14 reviewed at 104 commits/39 files; squash recommended; marked ready for review; CI green on head 709ee2b. Code review and owner merge approval remain open. |
-| 2. Migration readiness | Reviewed; production gate blocked | Six live migration versions match repository history; candidate migration 20261206150000 is next and absent from production history; isolated CI applied repository migrations and pgTAP passed. Rollback notes and exact approval request are in docs/MIGRATION_READINESS.md. Do not apply without explicit approval. |
-| 3. Authentication | Design written; implementation pending | docs/AUTH_DESIGN.md created before implementation. Real roster, claim issuance, matric login, MFA, recovery, suspension and attack tests remain unimplemented. Roster and recovery operating rules must be supplied by FUADSI. |
-| 4. Institution setup | Partially present; provisioning not done | Schema supports institution/department/session/course/class/enrollment scope and composite tenant-safe relationships. No FUADSI or Computer Science records have been inserted. Controlled provisioning and relationship tests remain. |
-| 5. Admin workflows | Partially implemented | Course Representative assignment/revocation UI/API exists and 26 pgTAP assertions pass in isolated CI. Roster import, claim-code issuance, reset/recovery, suspension/reactivation, audit logging for every privileged mutation and adversarial tests remain. |
-| 6. Student integration | Partial | Authenticated workspace GET/PUT and owner RLS are implemented with explicit sync states. Other student features remain prototype/local or incomplete; normalized attendance/exam/assignment integration, cross-device verification, offline/retry/error coverage remain. |
-| 7. Notifications | Partial / production secret gate | Existing dispatch-reminders Edge Function is deployed and handles in-app reminders. Cron scheduling and Web Push/VAPID delivery are not verified. VAPID secret creation/change is prohibited without separate approval. Android device test checklist remains to be completed. |
-| 8. Security verification | Partial; release blocker | Current isolated suite has 26 pgTAP assertions. All 17 existing public tables have RLS and FORCE RLS in the live baseline; three Storage buckets are private. Full per-table cross-user tests, Storage representative scoping, privileged grants, function grants, audit tests and authentication attack tests remain. |
-| 9. UI, accessibility, performance | Partial | Existing Student/Admin/Super Admin UI is preserved; auth holding/access-denied pages and sync states exist. Full keyboard/screen-reader/contrast/reduced-motion/responsive/low-end Android/bundle/memory review is outstanding. |
-| 10. Launch review | Not started | Written-only launch checklist remains; no deployment is authorized. |
+| 1. PR hygiene | Partially complete | PR #14 reviewed; 215 commits/69 files; squash recommended; PR is ready for review and unmerged. Student/Admin quality checks passed on an earlier head, not the current head. Current-head full CI is required. |
+| 2. Migration readiness | Reviewed; live apply blocked | Six live migration versions match baseline history. Four candidate migrations are ordered and rollback notes/approval request are prepared. Earlier isolated CI applied migrations through 180000 but pgTAP failed due test SQL quoting and a fixture count. Both defects were corrected; a fresh current-head migration/pgTAP run is pending. |
+| 3. Authentication | Implementation present; integration gates open | Auth design was written first. Roster-first claim, matric login, opaque Auth aliases, IP+matric throttling, Admin AAL2 MFA, suspension/reactivation and Admin-assisted temporary-password recovery are implemented. Real Auth session refresh/expiry, alias acceptance, trusted IP header and first-Admin bootstrap still need isolated integration verification. |
+| 4. Institution setup | Schema ready; provisioning blocked | Institution/department/session/course/class/enrollment relationships are institution-scoped. Pilot imports are server-restricted to configured FUADSI and Computer Science IDs. Those IDs and real institutional records have not been provisioned. |
+| 5. Admin workflows | Implemented on branch; tests/activation pending | Course Representative assignment/revocation, roster CSV preview/import, one-time claim issue/revoke, suspension/reactivation and temporary-password reset UI/API exist. Database audit events cover roster status and claim/reset mutations. Full adversarial verification and real Admin operation are still blocked. |
+| 6. Student integration | Partial | Authenticated owner-scoped workspace persistence remains. Student login, account claim and forced password-change screens are added. Other normalized academic features, cross-device verification, offline/retry/conflict and device behavior remain incomplete. |
+| 7. Notifications | Partial / secret gate | Existing reminder dispatcher is unchanged. Cron scheduling, Web Push, VAPID, delivery failure/retry and real Android device verification remain open. No background alarm reliability is advertised. |
+| 8. Security verification | Expanded tests authored; current run pending | `rbac_scoping.test.sql` declares 32 assertions and `auth_roster_claim.test.sql` declares 45, 77 total. Deno tests now compare login failure response shapes. Full current-head pgTAP/Deno results, exhaustive table-by-table adversarial tests and Storage object tests remain required. |
+| 9. UI, accessibility and performance | Partial | Admin MFA and roster operations UI, Student login/claim/password reset UI and responsive roster styles are present. Full keyboard/screen-reader/contrast/reduced-motion/low-end Android/bundle/memory review remains open. |
+| 10. Launch review | Not started | Written checklist only. No deployment. |
 
 ## Phase 1 — PR hygiene
 
-### Changed / reviewed
-- PR #14 contains 104 commits and 39 changed files.
-- Student and Admin/Super Admin app boundaries remain separate.
-- Existing Super Admin architecture and functionality are preserved.
-- PR marked Ready for review. It remains open, unmerged and mergeable.
-- Recommended eventual merge method: squash, for a coherent RBAC milestone and readable main history.
+### What changed / reviewed
 
-### Verification on current recorded head
-- Student ESLint: passed.
-- Student TypeScript: passed.
-- Student Vitest: passed.
-- Student production build: passed.
-- Student dependency audit: passed.
-- Student frontend secret scan: passed.
-- Isolated Supabase migration/RLS job: passed; supabase test db ran on disposable CI database.
-- Admin ESLint: passed.
-- Admin TypeScript: passed.
-- Admin production build: passed.
-- Admin dependency audit: passed.
-- Admin frontend secret scan: passed.
+- Reviewed PR #14 and its existing two-app architecture.
+- Confirmed the Student app remains at repository root and Admin/Super Admin remains in `admin-panel/`.
+- Preserved Super Admin role, schema, permissions, routes and existing UI.
+- Added a PR description with the current scope, migrations, tests, hard stops and release blockers.
+- Recommended **squash** for the eventual merge. Do not merge without explicit owner authorization.
 
-Runs: https://github.com/gideondamilare366/class-clock/actions/runs/47666468626 (Student app CI and isolated database tests), https://github.com/gideondamilare366/class-clock/actions/runs/47666468620 (Admin quality CI).
+### Verification evidence
 
-### Not verified
-- Human review/approval of the PR.
-- The expanded test requirements in this delivery prompt.
-- Any production migration or launch behavior.
+Earlier workflow runs on earlier branch heads reported:
+- Student ESLint, TypeScript, Vitest, production build, dependency audit and frontend secret scan passed.
+- Admin ESLint, TypeScript, production build, dependency audit and frontend secret scan passed.
+- Deno Edge Function type checks passed on the recorded Edge Function commit.
+
+Those results do not prove the current head. The current branch has since gained password reset functions, additional pgTAP assertions, non-enumerating response tests and UI changes. Current-head quality checks remain required.
+
+### Remaining
+
+- Fresh Student and Admin lint, typecheck, tests, build, dependency audit and frontend secret scan.
+- Human review of the expanded security implementation.
+- No merge performed.
 
 ## Phase 2 — Migration readiness
 
-The target project's recorded migration history contains exactly six versions:
-- 20261205204440
-- 20261205204549
-- 20261205204716
-- 20261205204759
-- 20261205204912
-- 20261205204921
+### Live baseline
 
-The candidate 20261206150000_scope_course_representatives_and_cloud_workspace.sql is the next version and is not recorded in the live migration history. The isolated CI database job applied the repository migrations and ran the 26-assertion pgTAP file successfully. This is not production approval.
+The connected project's recorded migration history contained these six versions, in order:
 
-Read-only baseline inspection found 17 public tables with RLS and FORCE RLS enabled; private Storage buckets avatars, keynote-attachments and timetable-files; and private SECURITY DEFINER helpers with fixed empty search paths. Review findings include broad default SQL grants (RLS currently supplies the effective boundary) and institution-wide Storage read policies that need review against assigned-class Course Representative access.
+1. `20261205204440_initial_class_clock_schema`
+2. `20261205204549_harden_rls_and_enable_realtime`
+3. `20261205204716_tighten_student_owned_writes`
+4. `20261205204759_index_foreign_keys_and_split_write_policies`
+5. `20261205204912_link_notifications_to_reminders`
+6. `20261205204921_enforce_unique_reminder_notification`
 
-Rollback notes and the exact approval request are recorded in docs/MIGRATION_READINESS.md. **The candidate migration has not been applied.**
+The following four candidate migrations are ordered after that baseline:
+
+1. `20261206150000_scope_course_representatives_and_cloud_workspace.sql`
+2. `20261206160000_roster_claim_authentication.sql`
+3. `20261206170000_require_mfa_for_privileged_rls.sql`
+4. `20261206180000_block_student_data_until_password_reset.sql`
+
+### What was tested / found
+
+- Read-only inspection confirmed the six-version live history and target project identity.
+- An earlier isolated CI run applied the repository migrations through the four candidate migrations successfully.
+- That run's pgTAP stage failed on malformed dollar quoting in newly added assertions and an expected roster row count that did not include the second synthetic fixture.
+- The SQL test delimiters and expected count have been corrected. Additional password-reset tests were added after that run.
+- A fresh current-head isolated migration + pgTAP run is still pending.
+
+### Rollback and approval
+
+- Migration-by-migration rollback notes are in `docs/MIGRATION_READINESS.md`.
+- The exact approval request names all four migration files and the only permitted target project.
+- The request is explicitly marked **not ready for approval** until current-head tests pass and the owner reviews the SQL.
+
+**Hard Stop 1 remains active:** no migration has been applied to the live project. No production migration command has been run.
 
 ## Phase 3 — Authentication
 
-docs/AUTH_DESIGN.md is written first. It defines:
-- A separate roster relation because current memberships require an Auth user and cannot represent an unclaimed roster row.
-- Institution-scoped matric identifiers that are never credentials.
-- Single-use high-entropy claim codes stored only as digests.
-- Out-of-band code delivery.
-- Server-side matric-to-Auth resolution and generic enumeration-resistant responses.
-- IP+matric rate limiting, progressive backoff and fail-closed handling.
-- Admin-assisted recovery only.
-- Server-enforced Admin MFA/AAL2 and controlled first-Admin provisioning.
-- Suspension/revocation semantics and mandatory attack tests.
+### Implemented on the feature branch
 
-Implementation is not complete. No real roster data, student account, claim code or production secret has been created.
+- `docs/AUTH_DESIGN.md) was written before implementation.
+- Matric number is an institution-scoped identifier, not a credential.
+- A student can only claim an Admin-imported roster row.
+- Claim codes are high entropy, single-use, hashed at rest, expiring, revocable and issued through an Admin-only AAL2 path.
+- Claim reservation is atomic; completion creates a Student membership and consumes the claim.
+- Internal Auth email aliases are random opaque values, not roster IDs or matric-derived values.
+- Student matric resolution occurs in the server-side Edge Function.
+- Unknown matric, wrong password, suspended account and Auth identity mismatch use a shared generic login failure shape.
+- Login and claim functions enforce configured Origin allowlists, IP+matric rate buckets and progressive backoff. They fail closed if required configuration is absent.
+- Student login, claim and forced password-change pages are implemented.
+- Admin TOTP enrollment/challenge UI and AAL2 route/API guards are implemented.
+- A new migration requires AAL2 in Admin and Super Admin RLS authorization helpers while preserving the Super Admin role.
+- Admin-assisted password reset uses a random temporary password, one-time Admin display and out-of-band delivery. Student data access is blocked by RLS until the Student changes the password and completes the reset RPC.
+- Suspension/reactivation changes roster and linked membership state. RLS denies data access immediately for a suspended Student; reactivation restores only the Student's own scoped access.
+
+### Tests authored
+
+- Roster isolation and claim-code issuance.
+- Cross-matric claim denial.
+- Claim reservation/reuse/revocation.
+- Claim digest not exposed through status RPC.
+- AAL2 required for claim issue/revoke and password reset.
+- Separate IP and matric rate-limit buckets.
+- Suspension removes existing Student session RLS access; reactivation restores scoped access.
+- Admin-assisted reset locks Student data until the Student completes the reset.
+- Deno tests compare unknown-matric, wrong-password and suspended-account failure response shapes.
+
+### Not verified
+
+- Real Supabase Auth acceptance of the `students.classclock.invalid` alias domain.
+- Actual Auth session refresh rotation and access-token expiry against the isolated Auth service.
+- MFA challenge/enrollment end-to-end against the isolated Auth service.
+- Managed Supabase ingress trust for `cf-connecting-ip`; a forged-header probe is required.
+- The first-Admin provisioning runbook still requires owner review and a controlled operator process.
+- FUADSI must approve matric normalization; current implementation is trim-only exact matching.
+- `APP_ALLOWED_ORIGINS` is not configured.
+- `AUTH_RATE_LIMIT_HMAC_SECRET` is a production secret and has not been created or changed.
 
 ## Phase 4 — Institution setup
 
-The schema is institution-scoped, with departments, academic sessions, courses, classes and enrollments tied through tenant-aware foreign keys. The current pilot has not been provisioned with real FUADSI records. Do not insert guessed institution, department, session, course, class or student records. A controlled FUADSI/Computer Science provisioning plan and isolated cross-institution tests are still required.
+### Implemented
+
+- Institution-scoped foreign keys and relationships across institutions, departments, sessions, courses, classes, enrollments, representative assignments and roster rows.
+- Server-side roster import requires configured FUADSI institution and Computer Science department IDs.
+- Import API verifies department belongs to the selected institution and uses a single atomic insert batch.
+- Cross-institution access is tested in the existing RLS suite.
+
+### Not done
+
+- No FUADSI institution, Computer Science department, semester/session, course or class has been created by this work.
+- No real student roster has been imported.
+- No matric number or academic result has been fabricated.
+- Owner must supply/confirm the real provisioning IDs and roster source.
 
 ## Phase 5 — Admin workflows
 
-Existing Course Representative assignment management:
-- Reads classes and active representative memberships within the Admin's allowed institutions.
-- Assigns only existing active Course Representative memberships to active classes.
-- Records assignment actor/time.
-- Revokes with a timestamped transition and retains history.
-- Denies assignment deletion.
-- Supports revocation after representative suspension.
+### Implemented on branch
 
-Still required:
-- Validated roster import with preview and duplicate/error reporting.
-- Claim-code generation, one-time display, revocation and re-issue.
-- Admin-assisted account reset/recovery.
-- Account suspension/reactivation and session invalidation.
-- Immutable audit coverage for every privileged mutation.
-- Adversarial route/API/RLS tests for each operation.
-- Admin MFA/AAL2 enforcement before privileged mutations.
+- Course Representative assignment and revocation with immutable assignment identity/history.
+- Roster CSV preview and validated import, limited to configured FUADSI/Computer Science IDs.
+- One-time claim-code issuance and revocation.
+- Account suspension and reactivation.
+- Admin-assisted temporary-password reset with audit entry and forced Student password change.
+- Admin TOTP MFA and AAL2 enforcement in route guards, API handlers and privileged RLS helpers.
+- Sensitive operations derive actor identity from verified claims; the UI does not supply role authority.
+
+### Remaining
+
+- Current-head tests must pass.
+- Full adversarial review of every sensitive mutation.
+- Recovery delivery and first-Admin provisioning runbook require owner approval.
+- No real roster import, real account creation or claim-code distribution is permitted in this work.
 
 ## Phase 6 — Student integration
 
-The existing student workspace has authenticated GET/PUT persistence through a server Route Handler, owner-derived identity, payload validation, same-origin write checks, owner-scoped RLS, no-store responses and visible sync states. It must not show “synced” unless the save request succeeds.
+- Existing Student workspace uses authenticated GET/PUT and owner-derived identity.
+- RLS enforces owner-only workspace access and membership status.
+- Cloud sync states are based on confirmed server responses.
+- Student login, roster claim and forced password reset are now implemented.
+- Password-reset-required and suspended Students are blocked from normal Student data queries by RLS helpers.
+- Next.js proxy files refresh SSR sessions in both applications.
 
-Remaining work includes normalized institution/course-linked attendance, exam and assignment tables; RLS ownership tests; retry and offline behavior; conflict handling; cross-device persistence verification; and accessible loading/error states. A JSON workspace snapshot is transitional and must not be treated as the canonical data model for institutional features.
+Still outstanding: normalized attendance/exam/assignment records, cross-device persistence test, offline/retry/conflict handling, complete error/loading states and real-device validation. The JSON workspace snapshot is not the canonical model for future institutional features.
 
 ## Phase 7 — Notifications
 
-A deployed Edge Function dispatch-reminders currently creates in-app notifications for due reminders and uses the existing service-role secret already configured in the project. This review did not change that secret or deploy code.
-
-Supabase Cron scheduling, Web Push delivery, subscription lifecycle, delivery failure/retry handling and real-device validation remain open. VAPID secret creation or modification is a Hard Stop. Do not advertise reliable background alarms until tested on real Android devices.
+- Existing deployed `dispatch-reminders` Edge Function remains unchanged.
+- No Cron schedule has been created or changed.
+- Web Push and VAPID delivery are not implemented/verified.
+- No VAPID secret has been created or changed.
+- No background alarm reliability is advertised.
+- Android device-test checklist and actual developer device run remain outstanding.
 
 ## Phase 8 — Security verification
 
-The current pgTAP file declares 26 assertions and passed in isolated CI. It covers scoped Course Representative access, student workspace ownership, membership privilege restrictions, assignment revocation, suspended-representative revocation, revocation actor and assignment deletion denial.
+### Test inventory
 
-The complete requested suite must be expanded beyond 26 assertions. For each application table, tests must explicitly attempt to read and modify another student's row. Include Student, Course Representative, Admin and preserved Super Admin boundaries; suspended/revoked accounts; function execute grants; Storage object paths; audit immutability; and auth abuse cases.
+- `supabase/tests/rbac_scoping.test.sql`: 32 declared pgTAP assertions.
+- `supabase/tests/auth_roster_claim.test.sql`: 45 declared pgTAP assertions.
+- Total declared pgTAP assertions: **77**.
+- `supabase/functions/_shared/auth-responses.test.ts`: Deno tests for generic failure equivalence and Auth identity mismatch.
+- Existing Student/Admin CI includes frontend secret scanning.
+- Edge Function CI type-checks the reminder dispatcher and new auth/reset functions.
+
+### Remaining security work
+
+- Current-head isolated migration and pgTAP run.
+- Current-head Deno test/type-check run.
+- Table-by-table adversarial test matrix for every public table: attempt to read and modify another student's row.
+- Storage bucket/object policy adversarial tests, including representative assignment scope.
+- Explicit privileged function grant review after all migrations.
+- Audit-log immutability and completeness tests for every privileged mutation.
+- Real Auth session refresh/expiry integration tests.
+- Confirm no frontend secret in source, build output or client chunks on the current head.
 
 ## Phase 9 — UI, accessibility and performance
 
-The existing visual architecture and dashboards must be preserved. The remaining review must cover keyboard operation, screen-reader names and announcements, focus order, contrast, reduced motion, empty/loading/success/error states, responsive layouts, low-end Android performance, bundle size and memory. No decorative work should conceal unfinished data or authorization behavior.
+New UI includes Student login/claim/password reset, Admin MFA enrollment, and responsive Admin roster operations. The existing two-app layout and visual architecture are preserved.
+
+Still required: keyboard-only navigation, screen-reader labels/announcements, focus order, contrast, reduced motion, empty/loading/success/error review, responsive checks, low-end Android testing, bundle-size and memory measurement. No decorative motion has been added to conceal unfinished functionality.
 
 ## Phase 10 — Launch review
 
-A written launch checklist is still required. It must cover data provenance, Auth and MFA, RLS, Storage, auditability, backup/restore, monitoring, notification delivery, accessibility, performance, privacy, support and rollback. No deployment or Vercel action is authorized.
+Not started. Produce a written checklist only after all prior phases are verified. No deployment or Vercel operation is authorized.
 
 ## Hard stops
 
-1. **Live migration:** Do not apply 20261206150000_scope_course_representatives_and_cloud_workspace.sql or any other migration to the live project without explicit approval naming the exact migration and target project. Approval request is prepared in docs/MIGRATION_READINESS.md.
-2. **Vercel:** No Vercel action.
-3. **Merge:** Do not merge PR #14 or any branch into main.
-4. **Real student operations:** Do not import real students, create real accounts or send real claim codes.
-5. **Production secrets:** Do not create/change service-role, VAPID or other production secrets.
+1. **Live migrations:** no migration of any kind may be applied to the live Supabase project without explicit owner approval naming the exact files and project.
+2. **Vercel:** no Vercel action.
+3. **Merge:** do not merge PR #14 or any branch into `main`.
+4. **Real student operations:** do not import real students, create real accounts or send real claim codes.
+5. **Production secrets:** do not create/change service-role, HMAC, VAPID or other production secrets.
 
 ## Engineering invariants
 
-- Preserve the two Next.js app boundary and shared Gideon Supabase project.
-- Preserve Super Admin role, schema, route boundary, policies and existing UI; do not remove or weaken it.
-- Pilot is FUADSI Computer Science; no institution-management UI is part of pilot delivery.
-- No fabricated students, matric numbers, enrollments or results.
-- Authorization is server-side and in RLS, never UI-only.
-- No privileged key in browser code.
-- Cloud sync status only after confirmed writes.
-- Do not claim background alarms work until real-device validation.
+- Use only Gideon's Supabase project `mcpaofxjxtardiqiajvr` in `eu-west-2`.
+- Preserve Student/Admin application separation and Super Admin architecture.
+- Pilot is FUADSI Computer Science; institution-management UI is not part of this pilot.
+- No fabricated students, matric numbers, enrollments, attendance or results.
+- Authorization is enforced server-side and in RLS, never by UI visibility.
+- No privileged key in frontend code.
+- Never show data as cloud-synced unless the write was confirmed.
+- Do not advertise background alarms until real-device validation.
 - Do not start the Personalized Behaviour Learning System.
-- Keep all unresolved checks marked unverified.
+- Keep all unverified work labelled as unverified.
