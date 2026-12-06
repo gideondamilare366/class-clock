@@ -9,6 +9,10 @@ async function getVerifiedUserId() {
     redirect("/login");
   }
 
+  if (data.claims.aal !== "aal2") {
+    redirect("/mfa-required");
+  }
+
   return { supabase, userId: data.claims.sub };
 }
 
