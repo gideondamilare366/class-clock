@@ -126,7 +126,7 @@ Current declared pgTAP assertions:
 | runtime_privileges.test.sql | 24 | anon/authenticated grants, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
 | **Total** | **103** | |
 
-The OAuth redirect helper also has Vitest tests for internal paths, absolute external URLs, protocol-relative redirects, backslash confusion, and missing destinations.
+Vitest also covers OAuth redirect safety, Admin API same-origin/UUID/decision validation, bounded JSON parsing (including UTF-8 byte limits), and malformed matric-verification payloads.
 
 These are authored assertions, not evidence of a passing current-head run. The exact current branch head must pass the complete isolated migration + pgTAP workflow and all Student/Admin/Edge CI jobs before the candidate can be considered ready.
 
