@@ -43,8 +43,14 @@ export function StudentSignupForm() {
         },
       });
       if (signUpError) throw new Error("Unable to start registration. Check the details or try signing in.");
-      if (data.session) {
+      if (data.session && data.user?.email_confirmed_at) {
         window.location.assign("/onboarding");
+        return;
+      }
+      if (data.session) {
+        await createClient().auth.signOut({ scope: "local" });
+        setNotice("Email confirmation is required before institution onboarding. Ask the project administrator to confirm that email verification is enabled.");
+        setPassword("");
         return;
       }
       setPassword("");
