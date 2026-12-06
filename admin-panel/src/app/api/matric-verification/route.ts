@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isSameOrigin, isUuid, parseBoundedJson } from "@/lib/security/request-validation";
 import { isSameOrigin, isUuid, parseMatricVerificationDecision } from "@/lib/matric-verification-validation";
 
 export const dynamic = "force-dynamic";
@@ -37,14 +38,15 @@ async function readBody(request: NextRequest): Promise<{ body?: unknown; respons
   try { raw = await request.text(); } catch {
     return { response: NextResponse.json({ error: "Invalid request body." }, { status: 400 }) };
   }
-  if (new TextEncoder().encode(raw).byteLength > 4096) {
-    return { response: NextResponse.json({ error: "Request is too large." }, { status: 413 }) };
+  const parsed = parseBoundedJson(raw, 4096);
+  if (!parsed.ok) {
+    return { response: NextResponse.json(
+      { error: parsed.reason === "too_large" ? "Request is too large." : "Invalid JSON body." },
+      { status: parsed.reason === "too_large" ? 413 : 400 },
+    ) };
   }
-  try { return { body: JSON.parse(raw) as unknown }; } catch {
-    return { response: NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }) };
-  }
+  return { body: parsed.value };
 }
-
 function denied() {
   return NextResponse.json({ error: "A verified AAL2 institution administrator is required." }, {
     status: 403, headers: { "Cache-Control": "private, no-store" },
