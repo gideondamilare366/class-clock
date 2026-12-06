@@ -1009,6 +1009,10 @@ export type Database = {
         Args: { p_institution_id: string; p_matric_number_normalized: string }
         Returns: { roster_id: string; auth_user_id: string; auth_login_email: string; password_reset_required: boolean }[]
       }
+      record_student_password_reset_proof: {
+        Args: { p_roster_id: string }
+        Returns: boolean
+      }
       mark_student_password_reset: {
         Args: { p_roster_id: string }
         Returns: string
