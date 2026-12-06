@@ -57,7 +57,7 @@ select ok(
     where d.defaclnamespace = 'public'::regnamespace
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'r'
-      and pg_get_userbyid(a.grantee) in ('PUBLIC', 'anon', 'authenticated')
+      and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ),
   'future public tables created by postgres have no implicit runtime grants'
 );
@@ -69,7 +69,7 @@ select ok(
     where d.defaclnamespace = 'public'::regnamespace
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'S'
-      and pg_get_userbyid(a.grantee) in ('PUBLIC', 'anon', 'authenticated')
+      and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ),
   'future public sequences created by postgres have no implicit runtime grants'
 );
@@ -81,7 +81,7 @@ select ok(
     where d.defaclnamespace = 'public'::regnamespace
       and d.defaclrole = 'postgres'::regrole
       and d.defaclobjtype = 'f'
-      and pg_get_userbyid(a.grantee) in ('PUBLIC', 'anon', 'authenticated')
+      and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ),
   'future public functions created by postgres have no implicit execute grants'
 );
@@ -92,7 +92,7 @@ select ok(
     cross join lateral aclexplode(d.defaclacl) a
     where d.defaclnamespace in ('public'::regnamespace, 'private'::regnamespace)
       and d.defaclrole = 'supabase_admin'::regrole
-      and pg_get_userbyid(a.grantee) in ('PUBLIC', 'anon', 'authenticated')
+      and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ),
   'supabase_admin has no broad default ACL grants in public or private schemas'
 );
