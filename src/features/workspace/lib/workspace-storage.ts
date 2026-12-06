@@ -7,7 +7,7 @@ import {
 export const WORKSPACE_STORAGE_KEY = "class-clock.student-workspace.v2";
 export const LEGACY_WORKSPACE_STORAGE_KEY = "class-clock.student-workspace.v1";
 
-type StorageLike = Pick<Storage, "getItem" | "setItem">;
+type StorageLike = Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem">>;
 
 export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
   try {
@@ -52,6 +52,11 @@ export function writeWorkspace(
 ): boolean {
   try {
     storage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace));
+    try {
+      storage.removeItem?.(LEGACY_WORKSPACE_STORAGE_KEY);
+    } catch {
+      // The v2 write succeeded; a stale legacy key must never invalidate it.
+    }
     return true;
   } catch {
     return false;
