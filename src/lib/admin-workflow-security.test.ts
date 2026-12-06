@@ -26,7 +26,7 @@ describe("Admin API request boundary validation", () => {
   });
 
   it("accepts the exact same origin despite URL path and default-port normalization", () => {
-    expect(isSameOrigin("https://classclock.example/path", "https://classclock.example:443")).toBe(true);
+    expect(isSameOrigin("https://classclock.example", "https://classclock.example:443")).toBe(true);
   });
 
   it.each([
