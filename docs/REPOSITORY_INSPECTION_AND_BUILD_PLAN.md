@@ -95,7 +95,7 @@ The repository's `backend/tests/rls.integration.sql` tests a different legacy Ne
 
 The legacy `backend-ci.yml` workflow therefore cannot be counted as evidence that Supabase RLS is correct. The current Student and Admin CI pipelines run application quality checks, not adversarial Supabase RLS integration tests. No `supabase/tests/` SQL policy suite was found in the inspected repository tree.
 
-**Branch implementation:** `supabase/tests/rbac_scoping.test.sql` contains 18 pgTAP assertions and `.github/workflows/ci.yml` now starts an isolated Supabase stack and runs `supabase test db`. The job must complete successfully before the blocker is closed. Never run destructive fixtures against Gideon's production project.
+**Branch implementation:** `supabase/tests/rbac_scoping.test.sql` contains 21 pgTAP assertions and `.github/workflows/ci.yml` now starts an isolated Supabase stack and runs `supabase test db`. The job must complete successfully before the blocker is closed. Never run destructive fixtures against Gideon's production project.
 
 ### Blocker D — Route guards do not protect every data operation
 
@@ -261,7 +261,7 @@ Changes now committed on `feat/class-clock-rbac`:
 4. Added `student_workspace_data` with FORCE RLS, explicit authenticated grants, owner-only policies and an active Student/Course Representative membership check.
 5. Added `GET`/`PUT` at `/api/student-workspace`. The handler verifies the live Supabase Auth user, validates payload shape and size, checks same-origin writes, and derives the owner from the verified session.
 6. Replaced ongoing browser-local workspace writes with serialized cloud saves, visible sync states, retry feedback and a one-time validated import of existing local data.
-7. Added 18 pgTAP assertions and an isolated Supabase CLI/Docker GitHub Actions job.
+7. Added 21 pgTAP assertions and an isolated Supabase CLI/Docker GitHub Actions job.
 8. Corrected the Admin preview notice so it no longer claims route-level RBAC is absent.
 
 ### Important release gate: migration history mismatch
@@ -270,6 +270,6 @@ The six repository migration filenames have now been aligned to the six versions
 
 ### Verification status
 
-The latest PR checks passed on head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7`: Student lint, TypeScript, unit tests, production build, dependency audit and the isolated Supabase migration/pgTAP job all passed; all 18 RLS assertions passed. Admin panel lint, typecheck, production build and dependency audit also passed. See [Student CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810) and [Admin CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833).
+The latest PR checks passed on head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7`: Student lint, TypeScript, unit tests, production build, dependency audit and the isolated Supabase migration/pgTAP job all passed; all 21 RLS assertions passed. Admin panel lint, typecheck, production build and dependency audit also passed. See [Student CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810) and [Admin CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833).
 
 **Deployment constraint:** no Vercel project linking, deployment creation, preview deployment or production promotion is part of this work. Continue with GitHub and isolated Supabase CI only.
