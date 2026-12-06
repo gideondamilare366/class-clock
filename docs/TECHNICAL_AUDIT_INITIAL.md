@@ -26,6 +26,22 @@ A full release of the requested feature set by 13 December is high risk unless d
 | AUD-09 | Student toast feedback | Repeated actions started independent 3.5-second toast timers. An earlier timer could clear a newer message prematurely. | Medium | Fixed on this branch by cancelling the previous timer and cleaning it up on unmount. |
 | AUD-10 | Product truthfulness | Current UI labels local browser storage as saved on this device, which is accurate; avoid changing this to imply account/cloud sync until that is implemented and verified. | Medium | Preserve clear persistence status during the migration. |
 
+## Live Supabase verification (6 December 2026)
+
+The connected Supabase project was inspected read-only. The live project is `ACTIVE_HEALTHY` and reports PostgreSQL 17.12.
+
+- All six repository migrations are recorded in the live migration history.
+- All expected current public tables were present and reported RLS enabled.
+- The live project currently has **0 Auth users, 0 institutions, 0 institution memberships, 0 active Super Admin roles, 0 reminders and 0 notifications**. No production student/admin dataset is present.
+- The deployed `dispatch-reminders` Edge Function is ACTIVE, version 1, with gateway JWT verification enabled.
+- The function only handles the `in_app` channel and creates database notifications. It does not currently send Web Push or native Android alarms.
+- `pg_cron` and `pg_net` are not installed; the `cron` schema does not exist. A PostgreSQL cron job therefore cannot currently invoke the reminder function.
+- Supabase security, performance and health advisor checks completed and returned no warning-or-higher findings. The all-severity response contained unused-index informational findings only; with an empty database, this is expected and not evidence of a production workload issue.
+
+**Operational blocker:** before a real student or Admin can use the application, the project needs institution bootstrap, a first Super Admin provisioning path, approved Auth configuration, and test identities. The first Super Admin cannot be self-assigned through the normal client-side application.
+
+**Reminder blocker:** scheduling requires enabling the supported scheduler/networking extensions and securely provisioning the Edge Function invocation credential (prefer Supabase Vault or another approved secret store). Do not put the service-role key in browser code or commit it to GitHub. Physical Android notification behaviour still needs device testing.
+
 ## Security and architecture gates
 
 1. Treat the Supabase schema and migrations as the active backend. The old Cloudflare/Neon backend is legacy and must not be connected to either frontend.
