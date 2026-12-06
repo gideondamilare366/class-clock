@@ -13,6 +13,7 @@ create table public.student_roster (
     check (status in ('pending_claim', 'claimed', 'suspended', 'revoked')),
   auth_user_id uuid unique references auth.users(id) on delete restrict,
   auth_login_email text unique,
+  password_reset_required boolean not null default false,
   import_batch_id uuid,
   imported_by uuid not null references auth.users(id) on delete restrict,
   imported_at timestamptz not null default now(),
@@ -134,7 +135,8 @@ begin
   end if;
 
   if (new.auth_user_id is distinct from old.auth_user_id
-      or new.auth_login_email is distinct from old.auth_login_email)
+      or new.auth_login_email is distinct from old.auth_login_email
+      or new.password_reset_required is distinct from old.password_reset_required)
     and current_user not in ('postgres', 'service_role') then
     raise exception 'Only the trusted claim workflow may link an Auth user'
       using errcode = '42501';
@@ -545,13 +547,13 @@ create or replace function public.resolve_student_login(
   p_institution_id uuid,
   p_matric_number_normalized text
 )
-returns table (roster_id uuid, auth_user_id uuid, auth_login_email text)
+returns table (roster_id uuid, auth_user_id uuid, auth_login_email text, password_reset_required boolean)
 language sql
 stable
 security definer
 set search_path = ''
 as $function$
-  select r.id, r.auth_user_id, r.auth_login_email
+  select r.id, r.auth_user_id, r.auth_login_email, r.password_reset_required
     from public.student_roster r
     join public.institution_memberships m
       on m.institution_id = r.institution_id
@@ -566,6 +568,112 @@ $function$;
 
 revoke all on function public.resolve_student_login(uuid, text) from public, anon, authenticated;
 grant execute on function public.resolve_student_login(uuid, text) to service_role;
+
+
+create or replace function public.mark_student_password_reset(p_roster_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := (select auth.uid());
+  target public.student_roster%rowtype;
+begin
+  if actor is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Verified administrator MFA is required'
+      using errcode = '42501';
+  end if;
+
+  select * into target
+    from public.student_roster
+   where id = p_roster_id and status = 'claimed' and auth_user_id is not null
+   for update;
+
+  if target.id is null
+    or not (private.is_institution_admin(target.institution_id) or private.is_super_admin()) then
+    raise exception 'Student account is unavailable'
+      using errcode = '42501';
+  end if;
+
+  update public.student_roster
+     set password_reset_required = true
+   where id = p_roster_id;
+
+  insert into public.audit_logs (
+    institution_id, actor_id, action, entity_type, entity_id, details
+  ) values (
+    target.institution_id, actor, 'student_password_reset.requested',
+    'student_roster', target.id::text, '{}'::jsonb
+  );
+
+  return target.auth_user_id;
+end;
+$function$;
+
+revoke all on function public.mark_student_password_reset(uuid) from public, anon;
+grant execute on function public.mark_student_password_reset(uuid) to authenticated;
+
+create or replace function public.complete_student_password_reset()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := (select auth.uid());
+  target public.student_roster%rowtype;
+begin
+  if actor is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+    from public.student_roster
+   where auth_user_id = actor
+     and status = 'claimed'
+     and password_reset_required = true
+   for update;
+
+  if target.id is null then
+    return false;
+  end if;
+
+  update public.student_roster
+     set password_reset_required = false
+   where id = target.id;
+
+  insert into public.audit_logs (
+    institution_id, actor_id, action, entity_type, entity_id, details
+  ) values (
+    target.institution_id, actor, 'student_password_reset.completed',
+    'student_roster', target.id::text, '{}'::jsonb
+  );
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.complete_student_password_reset() from public, anon;
+grant execute on function public.complete_student_password_reset() to authenticated;
+
+create or replace function public.get_my_password_reset_status()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select coalesce((
+    select r.password_reset_required
+      from public.student_roster r
+     where r.auth_user_id = (select auth.uid())
+       and r.status = 'claimed'
+  ), false);
+$function$;
+
+revoke all on function public.get_my_password_reset_status() from public, anon;
+grant execute on function public.get_my_password_reset_status() to authenticated;
 
 create or replace function public.consume_auth_rate_limit(
   p_bucket_type text,
