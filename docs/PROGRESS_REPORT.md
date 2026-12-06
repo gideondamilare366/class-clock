@@ -63,7 +63,7 @@ No candidate migration has been applied to the live Supabase project. No product
 - Admin reads and writes require AAL2 institution scope; writes must target an existing class or the keynote public path.
 - Institution-wide keynote attachments use the explicit public path segment and active institution membership.
 - Anonymous access to private buckets is denied by policy.
-- Added MIME allowlists: avatars accept JPEG/PNG/WebP; timetables accept PDF/raster images; keynote attachments accept PDF/raster images/Office Open XML/CSV/plain text.
+- Added MIME allowlists: avatars accept JPEG/PNG/WebP; timetables accept PDF/raster images/non-macro XLSX/CSV; keynote attachments accept PDF/raster images/Office Open XML/CSV/plain text.
 - Kept 5/10/20 MiB size limits and added migration tests for bucket privacy, MIME types, and size limits. Live buckets were empty at audit time.
 - Added Storage pgTAP tests for class scope, cross-institution denial, malformed paths, and anonymous denial.
 
