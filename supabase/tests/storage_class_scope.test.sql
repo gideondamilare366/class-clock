@@ -134,6 +134,7 @@ set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000004","r
 select is((select count(*)::int from storage.objects where bucket_id = 'timetable-files'), 1,
   'A Student in another institution cannot read first-institution objects');
 
+reset role;
 select ok(
   not exists (
     select 1 from storage.buckets
