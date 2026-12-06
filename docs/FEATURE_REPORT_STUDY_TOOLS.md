@@ -31,6 +31,11 @@
 - Keep yesterday's streak alive until the current day ends.
 - Prevent duplicate habit names.
 
+### Admin opportunity moderation foundation
+- Added an Opportunities destination to the Institution Admin navigation.
+- Defined the moderation/publishing responsibility and privacy boundary in the Admin section preview.
+- This is a design/architecture placeholder only: no live records, publish actions, Supabase writes or role checks are enabled because Admin authentication and data access are not yet implemented.
+
 ### Safe local-data migration
 - Workspace storage is now v3.
 - Existing v2 attendance data and v1 course/timetable/task data are preserved during migration.
@@ -56,6 +61,7 @@
 - Exam reminders and push notifications are not connected yet. The live Supabase scheduler is not configured.
 - The focus timer is not a guaranteed background alarm and does not survive closing the app.
 - Habit reminders, reports and calendar integrations are not implemented yet.
+- Admin opportunity moderation is currently a preview route only; no live publishing or data actions are enabled.
 - Admin cannot publish or manage student exams/habits.
 - Notes, flashcards, expenses and student opportunities remain in the approved roadmap.
 - No grade/GPA calculator or AI study assistant has been added.
