@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
@@ -142,7 +142,16 @@ export function StudentWorkspace() {
   );
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
   const [notice, setNotice] = useState("");
+  const noticeTimeoutRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(true);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimeoutRef.current !== null) {
+        window.clearTimeout(noticeTimeoutRef.current);
+      }
+    };
+  }, []);
   const todayLabel = useSyncExternalStore(
     subscribeToClock,
     getTodayLabel,
@@ -173,8 +182,15 @@ export function StudentWorkspace() {
   );
 
   function showNotice(message: string) {
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
+
     setNotice(message);
-    window.setTimeout(() => setNotice(""), 3500);
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setNotice("");
+      noticeTimeoutRef.current = null;
+    }, 3500);
   }
 
   function addCourse(course: Omit<Course, "id">) {
