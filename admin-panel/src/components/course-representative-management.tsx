@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 type Institution = { id: string; name: string };
 type ClassOption = {
@@ -76,7 +76,7 @@ export function CourseRepresentativeManagement() {
   );
   const institutionName = data.institutions.find((item) => item.id === institutionId)?.name ?? "institution";
 
-  async function assignRepresentative(event: React.FormEvent<HTMLFormElement>) {
+  async function assignRepresentative(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
