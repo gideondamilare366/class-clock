@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -121,7 +121,7 @@ select throws_ok(
       set matric_verification_status = 'verified',
           matric_verified_at = now(),
           matric_verified_by = '81000000-0000-4000-8000-000000000003',
-          matric_verification_method = 'institution_registry'
+          matric_verification_method = 'admin_roster_review'
     where institution_id = '82000000-0000-4000-8000-000000000001'
       and user_id = '81000000-0000-4000-8000-000000000003'$$,
   '42501', null,
@@ -132,7 +132,7 @@ select throws_ok(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000003'),
-      true, 'institution_registry')$$,
+      true, 'admin_roster_review')$$,
   '42501', null,
   'Student cannot call the privileged verification operation'
 );
@@ -146,19 +146,28 @@ select throws_ok(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000003'),
-      true, 'institution_registry')$$,
+      true, 'admin_roster_review')$$,
   '42501', null,
   'Institution Admin cannot verify matric without AAL2 MFA'
 );
 
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","email":"admin-a@class-clock.test","email_verified":true}';
 
+select throws_ok(
+  $select public.verify_student_matric_number(
+      (select id from public.institution_memberships
+        where institution_id = '82000000-0000-4000-8000-000000000001'
+          and user_id = '81000000-0000-4000-8000-000000000003'),
+      true, 'institution_registry')$,
+  '22023', null,
+  'Admin cannot claim external registry verification without a trusted integration'
+);
 select is(
   public.verify_student_matric_number(
     (select id from public.institution_memberships
       where institution_id = '82000000-0000-4000-8000-000000000001'
         and user_id = '81000000-0000-4000-8000-000000000003'),
-    true, 'institution_registry'
+    true, 'admin_roster_review'
   ),
   true,
   'AAL2 Institution Admin can verify a Student matric in their institution'
@@ -182,7 +191,7 @@ select throws_ok(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000003'),
-      true, 'institution_registry')$$,
+      true, 'admin_roster_review')$$,
   '42501', null,
   'A verified matric request cannot be reprocessed as a pending request'
 );
@@ -228,7 +237,7 @@ select throws_ok(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000002'
           and user_id = '81000000-0000-4000-8000-000000000004'),
-      true, 'institution_registry')$$,
+      true, 'admin_roster_review')$$,
   '42501', null,
   'Institution Admin cannot verify a matric in another institution'
 );
@@ -259,7 +268,7 @@ select throws_ok(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000007'),
-      true, 'institution_registry')$$,
+      true, 'admin_roster_review')$$,
   '42501', null,
   'Super Admin cannot verify their own Student membership'
 );
