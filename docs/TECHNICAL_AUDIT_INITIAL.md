@@ -42,6 +42,12 @@ The connected Supabase project was inspected read-only. The live project is `ACT
 
 **Reminder blocker:** scheduling requires enabling the supported scheduler/networking extensions and securely provisioning the Edge Function invocation credential (prefer Supabase Vault or another approved secret store). Do not put the service-role key in browser code or commit it to GitHub. Physical Android notification behaviour still needs device testing.
 
+## Dependency and reproducibility findings
+
+The latest Student App CI dependency-install log reported **3 npm vulnerabilities: 2 critical and 1 moderate**. The install output did not include the advisory/package details, so the affected packages have not yet been identified. Do not run `npm audit fix --force` blindly; first retrieve the full audit JSON, trace direct versus transitive dependencies, then apply targeted compatible upgrades and rerun the complete suite.
+
+The repository tree currently contains no npm lockfiles for either the student app or Admin Panel. CI therefore uses `npm install` and can resolve different transitive versions on later runs. Generate and commit lockfiles for both applications, then switch CI to `npm ci` for deterministic builds. CI also warns that ESLint 9.39.5 is deprecated; upgrade the lint toolchain after resolving the security advisories.
+
 ## Security and architecture gates
 
 1. Treat the Supabase schema and migrations as the active backend. The old Cloudflare/Neon backend is legacy and must not be connected to either frontend.
