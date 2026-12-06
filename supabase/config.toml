@@ -12,13 +12,16 @@ shadow_port = 55430
 enabled = true
 port = 55433
 
-[inbucket]
+[local_smtp]
 enabled = true
 port = 55434
+smtp_port = 55435
+pop3_port = 55436
 
 [analytics]
 enabled = true
 port = 55437
+vector_port = 55438
 
 [edge_runtime]
 enabled = true
