@@ -71,9 +71,12 @@ This is not proof that the policies are correct. An empty database cannot demons
 
 ### 6. CI verification
 
-A new GitHub Actions job now initializes an isolated Supabase stack, applies the repository migrations and runs `supabase test db` against `supabase/tests/rbac_scoping.test.sql`. It does not connect to or mutate Gideon's production project.
+The latest PR checks passed on head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7`:
+- Student CI: ESLint, TypeScript, unit tests, production build, dependency audit, isolated Supabase migrations and pgTAP suite. [Run 47661388810](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810)
+- Supabase database job: all 18 RLS assertions passed in the isolated CI database. This run did not connect to Gideon's production project.
+- Admin panel CI: lint, typecheck, production build and dependency audit. [Run 47661388833](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833)
 
-The latest application CI initially caught a React Compiler lint error in the cloud-load effect. That error has been corrected in a subsequent commit; the corrected head still needs a fresh completed CI run. Do not treat earlier green Student/Admin checks as evidence for the new cloud persistence or RLS migration.
+These checks verify the branch migration and tested policy behavior in an isolated environment. They do not mean the new migration has been applied to the live project.
 
 ## Target role model
 
