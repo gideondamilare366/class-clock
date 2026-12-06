@@ -11,7 +11,7 @@
 
 ## Executive status
 
-The work now covers the approved email-first Student identity design, Admin matric verification, class-scoped Storage access, runtime privilege hardening, Course Representative workflow tests, and a final security review in progress.
+The work now covers the approved email-first Student identity design, Admin matric verification, class-scoped Storage access, private-bucket MIME/size restrictions, runtime privilege hardening, Course Representative workflow tests, and a final security review in progress.
 
 Student and Admin/Super Admin remain separate Next.js applications. The existing Super Admin role and platform authorization model have been preserved. The Auth UUID remains the permanent identity; email/password and Google are the initial sign-in methods; matric is optional and institution-scoped.
 
@@ -62,15 +62,17 @@ No candidate migration has been applied to the live Supabase project. No product
 - Admin reads require AAL2 institution scope.
 - Institution-wide keynote attachments use the explicit public path segment and active institution membership.
 - Anonymous access to private buckets is denied by policy.
+- Added MIME allowlists: avatars accept JPEG/PNG/WebP; timetables accept PDF/raster images; keynote attachments accept PDF/raster images/Office Open XML/CSV/plain text.
+- Kept 5/10/20 MiB size limits and added migration tests for bucket privacy, MIME types, and size limits. Live buckets were empty at audit time.
 - Added Storage pgTAP tests for class scope, cross-institution denial, malformed paths, and anonymous denial.
 
 ### 5. Admin/RBAC testing
 
 - Expanded Course Representative/RBAC tests to 37 assertions covering class and institution scope, revocation, suspension, duplicate assignment, immutable assignment identity, deletion denial, audit-history immutability, and Super Admin visibility.
 - Added 27 email-first authentication assertions for confirmed email, optional matric, duplicate matric, pending/verified access, AAL2, self-verification, cross-institution verification, and audit events.
-- Added 10 Storage authorization assertions.
+- Added 15 Storage authorization and bucket-configuration assertions.
 - Expanded runtime privilege tests to 24 assertions.
-- Total candidate pgTAP assertions: 98.
+- Total candidate pgTAP assertions: 103.
 - Added OAuth redirect helper tests.
 
 ## Current CI status
@@ -82,8 +84,8 @@ Required current-head checks:
 1. Student ESLint, TypeScript, Vitest, production build, dependency audit, frontend secret scan.
 2. Admin ESLint, TypeScript, production build, dependency audit, frontend secret scan.
 3. Deno check for the remaining deployed reminder function.
-4. Fresh isolated Supabase migration run across the six baselines plus all five candidate migrations.
-5. All 98 pgTAP assertions.
+4. Fresh isolated Supabase migration run across the six baselines plus all six candidate migrations.
+5. All 103 pgTAP assertions.
 6. Review of the resulting CI logs for SQL errors, RLS failures, missing types, and build warnings.
 
 ## Remaining blockers
