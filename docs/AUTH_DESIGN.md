@@ -170,13 +170,14 @@ The roster migration now includes `password_reset_required` and three RPCs:
 
 - `mark_student_password_reset(roster_id)`: AAL2 institution Admin/Super Admin only; sets the reset flag and writes `student_password_reset.requested` to the audit log.
 - `get_my_password_reset_status()`: authenticated user can inspect only their own reset requirement.
-- `complete_student_password_reset()`: the authenticated roster-linked Student clears their own flag after Supabase Auth accepts a new password; completion is audit logged.
+- `record_student_password_reset_proof(roster_id, temporary_password_hash)` and `validate_student_password_reset(roster_id, new_password_hash)`: service-role-only RPCs. They store a one-way hash of the random temporary password and reject reuse of that same password.
+- `complete_student_password_reset(roster_id, auth_user_id)`: service-role-only RPC. It clears the flag and writes the completion audit event only after the trusted Edge Function has verified a different new password and updated Supabase Auth.
 
 The Admin Edge Function `admin-reset-student-password` verifies the Admin JWT and AAL2, verifies the target roster row through the caller's RLS context, marks the reset required, then uses the existing Supabase service-role environment variable to set a cryptographically random temporary password. It returns that temporary password once to the Admin UI. The Admin must deliver it through the institution-approved out-of-band channel. It is never emailed or logged.
 
-The Student login response includes a reset-required flag. The Student app establishes the Auth session and routes the user to `/change-password`. The Student data RLS helpers deny normal Student data access while the flag is set. Only after the Student changes the password and calls `complete_student_password_reset` does normal data access resume.
+The Student login response includes a reset-required flag. The Student app establishes the Auth session and routes the user to `/change-password`. The Student submits the new password to the authenticated `complete-student-password-reset` Edge Function. That function verifies the user's session, rejects the temporary password itself using the stored one-way hash, updates Auth through the service role, and invokes the service-role-only completion RPC. The Student data RLS helpers deny normal Student data access until that entire flow succeeds.
 
-If the Auth password update fails after the reset flag is set, the account remains restricted and the Admin can retry issuing a temporary password. This is intentionally fail-closed.
+If the Auth password update or trusted completion fails after the reset flag is set, the account remains restricted. The Admin can reissue a temporary password, and the Student can retry the completion flow. The temporary password itself is never stored in the database or logs.
 
 ## 14. Suspension and session behavior
 
