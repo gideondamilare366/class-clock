@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -119,6 +119,18 @@ select ok(
   'Timetable files cannot use the institution-wide keynote path'
 );
 
+select ok(
+  not private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000001/folder/file.pdf'
+  )
+  and not private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000001/../file.pdf'
+  ),
+  'AAL2 Admin upload paths reject nested and traversal filename segments'
+);
+
 set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 select ok(
@@ -178,6 +190,18 @@ select ok(
   ),
   'Malformed object paths fail closed'
 );
+select ok(
+  not private.can_access_class_storage_object(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000001/folder/file.pdf'
+  )
+  and not private.can_access_class_storage_object(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000001/..'
+  ),
+  'Storage reads reject nested and traversal filename segments'
+);
+
 reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000001';
