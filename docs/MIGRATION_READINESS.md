@@ -2,8 +2,8 @@
 
 **Target project:** `mcpaofxjxtardiqiajvr` (Gideon's Supabase project, eu-west-2).
 **Branch:** `feat/class-clock-rbac`.
-**Candidate migrations:** four ordered files listed in sections 8 and 9.
-**Status:** Reviewed; earlier isolated migration application succeeded but pgTAP failed on test SQL; corrections and expanded tests are pending a fresh current-head run. Production application NOT approved or performed.
+**Candidate migrations:** the four files currently on `feat/class-clock-rbac` are under redesign; the roster-first authentication migrations are not approved.
+**Status:** Current-head CI at `baef5ad689c96ff0cd72b13a839b94a1d1676d8e` reports all six GitHub checks successful, including isolated migrations/pgTAP and Deno checks. This validates the existing roster-first implementation only; it does not validate the newly approved email-first design. Production application is NOT approved or performed.
 
 ## 1. Live migration history and ordering
 
@@ -18,7 +18,7 @@ A read-only query of the target project's `supabase_migrations.schema_migrations
 
 The branch's six historical migration filenames use those same versions. The candidate migration is version `20261206150000`, which sorts after the six recorded versions. It is not present in the live migration history. No migration was applied during this review.
 
-An earlier isolated CI job initialized a disposable Supabase stack, applied the six baseline migrations and first candidate migration, and passed the original 26-assertion pgTAP suite on an earlier branch head. A later expanded run applied candidate migrations through `20261206180000` successfully but failed in pgTAP because new assertions had malformed dollar quoting and a stale expected roster-fixture count. Those test defects have been corrected and the suite expanded to 81 declared assertions. A fresh current-head isolated run is still pending. None of these runs is a production dry-run or proves production compatibility or zero-downtime behavior.
+An earlier isolated CI job initialized a disposable Supabase stack, applied the six baseline migrations and first candidate migration, and passed the original 26-assertion pgTAP suite on an earlier branch head. A later expanded run applied candidate migrations through `20261206180000` successfully but failed in pgTAP because new assertions had malformed dollar quoting and a stale expected roster-fixture count. Those test defects have been corrected and the suite expanded to 81 declared assertions. A fresh current-head isolated run has now completed successfully on commit `baef5ad689c96ff0cd72b13a839b94a1d1676d8e` according to the six GitHub check runs. The passing database check applies and tests the current candidate migrations in an isolated CI stack. It is not a production dry-run and does not prove production compatibility or zero-downtime behavior.
 
 ## 2. Read-only production baseline
 
@@ -134,5 +134,29 @@ Rollback is not a routine down-migration. It requires a database snapshot, a rev
 >
 > Explicit exclusions: no real roster import, no Auth user creation, no claim-code delivery, no production secret creation/change, no Vercel action, no deployment and no merge to `main`.
 >
-> **Current status: not ready for approval.** Current-head verification remains pending. No live database operation has been requested or performed.
+> **Current status: not ready for approval.** The current candidate authentication migrations do not match the approved email-first design. Passing CI does not authorize live application. No live database operation has been performed.
 
+
+
+## 10. Owner-approved authentication change — 6 December 2026
+
+The product owner has superseded the roster-first, claim-code-only authentication direction. The approved initial experience is email/password and Google sign-in. Matric number is collected as an optional institution-scoped identifier, never required to create or sign in to the initial Auth account. If supplied, it remains pending verification until an authorized institutional process confirms ownership. Pending/unprovided matric identity cannot access protected academic data.
+
+The permanent identity is `auth.users.id`. The existing `institution_memberships.matric_number` is nullable and already has an institution-scoped unique constraint. The migration design must add server-controlled verification metadata and safe verification/audit operations without weakening existing role, institution, RLS, or Super Admin boundaries.
+
+### Candidate migration disposition
+
+- `20261206150000_scope_course_representatives_and_cloud_workspace.sql`: separate RBAC/workspace candidate. Keep under review; its Storage/grant and full adversarial review gates remain.
+- `20261206160000_roster_claim_authentication.sql`: **not approved as written**. It creates roster-first claims, opaque internal email aliases, and matric-number login. Revise/replace before production.
+- `20261206170000_require_mfa_for_privileged_rls.sql`: MFA/RLS candidate; keep under separate review. Confirm compatibility with the revised membership verification schema and retain Super Admin scope.
+- `20261206180000_block_student_data_until_password_reset.sql`: **not approved as written** because it depends on `student_roster`. Rework its lockout checks against the approved account/membership model or remove it if no longer needed.
+
+No candidate migration has been applied to Gideon's live project. The existing branch's green CI is evidence only for the old candidate implementation. The email-first schema, UI, Google OAuth callback, identity linking, and revised pgTAP tests have not yet been implemented or tested.
+
+### Live migration account boundary
+
+The connected Supabase integration previously identified in this workspace belongs to the product owner's personal account, not Gideon's Class Clock project. Do not run `db push`, migration repair, SQL writes, or project configuration changes through that connection. The target project must be explicitly connected using Gideon's project-scoped access and re-verified by project reference before any live operation. Until then, work only in GitHub and isolated CI/local Supabase.
+
+### Approval gate
+
+Before live application, record the exact branch commit, confirm the target project's current migration history and backup/restore readiness, review the complete SQL diff and rollback/forward-repair plan, and pass current-head Student/Admin/Edge Function/database tests. Approval must name the exact project and migration files. No merge, production secret change, account creation, roster import, or deployment is included.
