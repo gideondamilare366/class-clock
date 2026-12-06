@@ -119,7 +119,7 @@ select is((select count(*)::int from public.student_workspace_data), 1, 'Student
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}';
 select lives_ok(
-  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+  $dup$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
     values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$$,
   'Institution Admin can assign an active Course Representative within their institution'
 );
