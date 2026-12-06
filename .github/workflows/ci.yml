@@ -63,3 +63,31 @@ jobs:
         run: npm run build
       - name: Audit production and development dependencies
         run: npm audit --audit-level=high
+
+  database-security:
+    name: Supabase migrations and RLS tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Initialize isolated Supabase configuration
+        run: |
+          if [ ! -f supabase/config.toml ]; then
+            supabase init
+          fi
+
+      - name: Start isolated Supabase database
+        run: supabase start
+
+      - name: Apply migrations and run pgTAP security tests
+        run: supabase test db
+
+      - name: Stop isolated Supabase stack
+        if: always()
+        run: supabase stop --no-backup
