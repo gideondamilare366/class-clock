@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,7 +17,7 @@ export function StudentLoginForm() {
 
   const ready = Boolean(institutionId && supabaseUrl && publishableKey);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ready) {
       setError("Student sign-in is not configured for this institution yet.");
