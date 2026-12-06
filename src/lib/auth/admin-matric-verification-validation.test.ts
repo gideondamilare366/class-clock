@@ -22,7 +22,7 @@ describe("Admin matric verification request validation", () => {
     expect(parseMatricVerificationDecision({
       membershipId: "81000000-0000-4000-8000-000000000001",
       verified: false,
-      method: "institution_registry",
+      method: "admin_roster_review",
     })?.verified).toBe(false);
   });
 
@@ -46,7 +46,7 @@ describe("Admin matric verification request validation", () => {
     expect(parseMatricVerificationDecision({
       membershipId: "81000000-0000-4000-8000-000000000001",
       verified: true,
-      method: "self_attestation",
+      method: "institution_registry",
     })).toBeNull();
   });
 
