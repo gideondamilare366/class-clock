@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(35);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -183,6 +183,9 @@ select ok((select allowed from public.consume_auth_rate_limit('ip', repeat('b', 
 select ok((select allowed from public.consume_auth_rate_limit('ip', repeat('b', 64), 2, 3600, 30)), 'Second IP rate-limit attempt is allowed');
 select ok(not (select allowed from public.consume_auth_rate_limit('ip', repeat('b', 64), 2, 3600, 30)), 'Excess IP rate-limit attempt is blocked');
 
+insert into public.student_workspace_data (user_id, workspace_data)
+values ('71000000-0000-4000-8000-000000000004', '{"fixture":true}'::jsonb);
+
 reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
@@ -200,6 +203,41 @@ select is(
       and role = 'student'),
   'suspended',
   'Roster suspension propagates to the linked membership'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
+select is(
+  (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
+  0,
+  'Existing Student session loses workspace read access immediately after suspension'
+);
+select throws_ok(
+  $insert into public.student_workspace_data (user_id, workspace_data)
+    values ('71000000-0000-4000-8000-000000000004', '{"attempt":"suspended"}'::jsonb)$,
+  '42501', null, 'Existing Student session cannot write workspace data after suspension'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select lives_ok(
+  $update public.student_roster set status = 'claimed'
+    where id = '74000000-0000-4000-8000-000000000001'$,
+  'Admin can reactivate a previously suspended claimed account'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
+select is(
+  (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
+  1,
+  'Reactivated Student session regains only its own workspace access'
 );
 
 reset role;
