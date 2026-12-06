@@ -1,7 +1,1 @@
 project_id = "class-clock"
-
-[functions.claim-student-account]
-verify_jwt = false
-
-[functions.student-matric-login]
-verify_jwt = false
