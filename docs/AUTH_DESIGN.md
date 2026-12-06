@@ -1,6 +1,6 @@
 # Class Clock Authentication Design
 
-**Decision status:** Owner-approved direction; implementation and migration revision required.
+**Decision status:** Owner-approved; candidate implementation is on feat/class-clock-rbac; full isolated CI and owner-level ACL operation remain pending. Not production-applied.
 **Decision date:** 6 December 2026.
 **Pilot:** FUADSI, Computer Science.
 **Supabase target:** Gideon's project `mcpaofxjxtardiqiajvr`, eu-west-2.
@@ -45,7 +45,7 @@ Keep matric data institution-scoped because one Auth user may have memberships a
 - `matric_verified_by`: nullable Auth user ID referencing the authorized verifier.
 - `matric_verification_method`: nullable controlled value identifying the approved verification process.
 
-The exact constraint and audit representation must be finalized in the migration. The client may submit or update an unverified matric value only through a narrowly scoped server operation. It must never be able to write `verified`, verification timestamps/verifier, institution role, membership status, or another user's identity.
+The candidate migration implements a normalized institution-scoped unique index, a four-state verification constraint, a verification consistency constraint, trusted registration/verification RPCs, and an immutable audit event. The client may submit or update an unverified matric value only through register_student_membership. It cannot set verified, verification timestamps/verifier, institution role, membership status, or another user's identity.
 
 The database must enforce uniqueness for non-null normalized matric numbers within an institution. Normalize only using a documented rule approved by FUADSI; do not silently strip or rewrite characters based on guesses. Preserve the originally entered display value separately if normalization changes it.
 
@@ -112,16 +112,16 @@ Do not implement a browser-side matric-to-email lookup. Do not store a fabricate
 
 ## 7. Migration and implementation requirements
 
-The existing candidate migration `20261206160000_roster_claim_authentication.sql` implements a different roster-first claim-code and matric-login model. It has not been approved for production. It must be revised or replaced before any live application.
+The candidate migration 20261206160000_email_first_student_identity.sql implements the approved Auth UUID-first design, optional matric onboarding, email-confirmation gating, and AAL2 Admin verification. It replaces the earlier roster/claim prototype in the candidate branch.
 
-The dependent candidate migration `20261206180000_block_student_data_until_password_reset.sql` references `student_roster` and must be reworked to use the approved membership verification model, or removed if its password-reset-specific behaviour is no longer required. Do not apply either file as currently written.
+The dependent candidate migration 20261206180000_require_verified_matric_and_class_storage_scope.sql requires verified matric status for Student academic access and introduces class-scoped private Storage reads. The legacy roster/claim/password-reset tables and Edge Functions are removed from the candidate sequence.
 
 Before a production migration is proposed:
 1. Preserve the six recorded baseline migrations and existing data model.
 2. Design a forward-only migration for membership verification metadata, constraints, indexes, trusted verification operations, RLS, and audit events.
-3. Decide whether the unused roster/claim schema can be removed from the candidate branch or must be retained temporarily for compatibility. Since it has not been applied to production and no real data has been created, do not add unnecessary compatibility layers.
+3. Keep the unused roster/claim schema and its Edge Functions removed from the candidate branch. They were never applied to production and no real data was created, so no compatibility layer is required.
 4. Add idempotent profile creation and safe email/Google identity-linking behaviour.
-5. Rewrite pgTAP and application tests for email registration, Google callback, optional matric onboarding, duplicate matric denial, pending verification denial, verified access, suspension, and account-link safety.
+5. Run pgTAP and application tests for email registration, OAuth callback redirect safety, optional matric onboarding, duplicate matric denial, pending verification denial, verified access, suspension, Admin MFA, cross-institution denial, assignment history, and Storage class isolation.
 6. Run all six baseline migrations plus the complete candidate sequence in a disposable Supabase environment.
 7. Review rollback/forward-repair notes, grants, RLS, Storage policies, Auth redirect configuration, and frontend secret scans.
 8. Obtain explicit approval for the exact migration files, commit, and Gideon-owned Supabase project before any production write.
@@ -154,3 +154,31 @@ Before a production migration is proposed:
 - Do not deploy or operate Vercel as part of this migration task.
 - Do not merge to `main` without explicit owner approval.
 - No candidate migration has been authorized for live application.
+
+
+## 10. Candidate implementation snapshot
+
+The feature branch now contains the following candidate work:
+
+- Student signup and login use email/password, with Google OAuth available from the signup and login screens.
+- OAuth callback exchanges the authorization code server-side and uses a tested same-origin redirect allowlist.
+- Auth UUID remains the permanent account key. Email confirmation is required before the registration RPC can create an institution membership.
+- Matric number is optional. A missing value is not_provided; a submitted value is pending_verification; only an AAL2 institution Admin/Super Admin can verify or reject it.
+- Verification is institution-scoped, cannot be performed by the subject, cannot be repeated once verified, and writes an audit event.
+- Student academic-data helpers require an active membership and verified matric. Course Representative access continues to require active assignment scope.
+- Private timetable and keynote Storage reads use institution/class object paths. Students need active enrollment; Course Representatives need an explicit active assignment; Admins need AAL2 institution scope. Institution-wide keynote objects use the public path segment and require active institution membership.
+- The Admin /admin/students route is now a matric-verification queue. Its API requires same-origin POSTs, AAL2, institution-scoped membership, and the trusted database RPC.
+- The old roster claim, matric-login, and temporary-password Edge Function sources and routes have been removed from the candidate branch.
+
+### Remaining integration gates
+
+1. Run the complete isolated Supabase migration and pgTAP suite against the exact current branch head. The current candidate suites declare 37 RBAC, 25 email-first authentication, 10 Storage, and 14 privilege assertions.
+2. Run Student and Admin lint, typecheck, tests, production builds, dependency audits, and frontend secret scans on the exact current head.
+3. Configure and verify Supabase email confirmation, Google provider credentials, and the exact OAuth redirect allowlist in the owner-controlled project. These settings have not been changed here.
+4. Verify Google identity linking/duplicate-account behavior using Supabase's supported linking flow. The UI supports Google sign-in; provider linking configuration and end-to-end verification remain open.
+5. The FUADSI-approved matric source has not been supplied. Admin verification must not be used as a rubber stamp; academic access remains blocked until a real institution-approved source and review procedure exist.
+6. Run supabase/operations/restrict_supabase_admin_default_privileges.sql as supabase_admin or a member of that role, then confirm its post-operation query returns no PUBLIC/anon/authenticated default grants. The normal migration role cannot perform this operation.
+7. Confirm actual timetable/keynote upload clients use the documented institution-uuid/class-uuid/file path contract. Existing bulk timetable source files remain Admin-only unless they are split into class-scoped objects.
+8. Review backups/restore and forward-repair steps before any live migration.
+
+No candidate migration, owner-level ACL operation, production Auth setting, secret, account, deployment, or merge has been applied.
