@@ -114,7 +114,6 @@ export async function GET() {
     institutionId: row.institution_id,
     name: profileNames.get(row.user_id)?.trim() || "Name unavailable",
   }));
-  const representativeNames = new Map(representatives.map((row) => [row.userId, row.name]));
   const assignments = (assignmentsResult.data ?? []).map((row) => ({
     id: row.id,
     institutionId: row.institution_id,
