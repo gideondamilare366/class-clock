@@ -12,6 +12,11 @@ export async function requireStudentWorkspaceAccess() {
   }
 
   const userId = claims.claims.sub;
+
+  const { data: resetRequired, error: resetError } = await supabase.rpc("get_my_password_reset_status");
+  if (resetError) redirect("/access-denied");
+  if (resetRequired) redirect("/change-password");
+
   const { data: memberships, error } = await supabase
     .from("institution_memberships")
     .select("role, status")
@@ -24,10 +29,6 @@ export async function requireStudentWorkspaceAccess() {
   )) {
     redirect("/access-denied");
   }
-
-  const { data: resetRequired, error: resetError } = await supabase.rpc("get_my_password_reset_status");
-  if (resetError) redirect("/access-denied");
-  if (resetRequired) redirect("/change-password");
 
   return { userId, memberships };
 }
