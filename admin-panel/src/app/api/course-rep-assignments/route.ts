@@ -13,7 +13,7 @@ async function getAdminContext(): Promise<AdminContext | null> {
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
-  if (claimsError || typeof userId !== "string" || !UUID.test(userId)) return null;
+  if (claimsError || typeof userId !== "string" || !UUID.test(userId) || claimsData?.claims?.aal !== "aal2") return null;
 
   const { data: platformRole, error: platformError } = await supabase
     .from("platform_roles")
