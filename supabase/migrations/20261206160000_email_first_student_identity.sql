@@ -14,7 +14,7 @@ alter table public.institution_memberships
     check (matric_verification_method is null or matric_verification_method in ('admin_roster_review', 'institution_registry'));
 
 update public.institution_memberships
-set matric_number_normalized = nullif(btrim(matric_number), ''),
+set matric_number_normalized = upper(nullif(btrim(matric_number), '')),
     matric_verification_status = case
       when nullif(btrim(matric_number), '') is null then 'not_provided'
       else 'pending_verification'
@@ -87,7 +87,7 @@ begin
     matric_number_normalized, matric_verification_status
   ) values (
     p_institution_id, actor, 'student', 'active', clean_matric,
-    clean_matric, case when clean_matric is null then 'not_provided' else 'pending_verification' end
+    upper(clean_matric), case when clean_matric is null then 'not_provided' else 'pending_verification' end
   )
   on conflict (institution_id, user_id) do update
     set matric_number = coalesce(excluded.matric_number, public.institution_memberships.matric_number),
