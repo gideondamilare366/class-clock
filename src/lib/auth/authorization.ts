@@ -12,25 +12,19 @@ export async function requireStudentWorkspaceAccess() {
   }
 
   const userId = claims.claims.sub;
-
-  // This SECURITY DEFINER status check must run before the membership query:
-  // RLS intentionally hides Student membership while an Admin reset is pending.
-  const { data: resetRequired, error: resetError } = await supabase.rpc("get_my_password_reset_status");
-  if (resetError) redirect("/access-denied");
-  if (resetRequired) redirect("/change-password");
-
   const { data: memberships, error } = await supabase
     .from("institution_memberships")
-    .select("role, status")
+    .select("role,status,matric_verification_status")
     .eq("user_id", userId)
     .eq("status", "active");
 
-  // Fail closed. A database or policy error must never become an allow decision.
-  if (error || !memberships?.some((membership) =>
-    membership.role === "student" || membership.role === "course_rep"
-  )) {
-    redirect("/access-denied");
-  }
+  if (error) redirect("/access-denied");
 
+  const allowed = memberships?.some((membership) =>
+    membership.role === "course_rep" ||
+    (membership.role === "student" && membership.matric_verification_status === "verified")
+  );
+
+  if (!allowed) redirect("/onboarding");
   return { userId, memberships };
 }
