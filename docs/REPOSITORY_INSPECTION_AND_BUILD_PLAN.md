@@ -266,7 +266,7 @@ Changes now committed on `feat/class-clock-rbac`:
 
 ### Important release gate: migration history mismatch
 
-The live project reports six migration versions from `20261205204440` to `20261205204921`. The repository's corresponding migration files use versions from `20261205213000` to `20261205234000`. Names align, but version identifiers do not. Reconcile this drift before applying any repository migration to the production project. No live migration has been applied.
+The six repository migration filenames have now been aligned to the six versions recorded by the live project (`20261205204440` through `20261205204921`). The stored SQL statements were compared with repository files: four matched exactly, and two differed only in comments. The new RBAC/workspace migration uses version `20261206150000`, later than the live history. This resolves the version drift; the new migration remains un-applied in production and must pass isolated CI/review first.
 
 ### Verification status
 
