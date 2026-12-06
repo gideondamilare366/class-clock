@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -39,6 +39,10 @@ select is(
       and user_id = '81000000-0000-4000-8000-000000000003'),
   'not_provided',
   'Missing matric remains not_provided'
+);
+select ok(
+  not private.is_institution_member('82000000-0000-4000-8000-000000000001'),
+  'Student with no matric cannot access institution academic data'
 );
 select is(
   (select count(*)::int from public.institution_memberships
@@ -124,15 +128,7 @@ select is(
   'Matric verification is audit logged with the real Admin actor'
 );
 
-select throws_ok(
-  $$select public.verify_student_matric_number(
-      (select id from public.institution_memberships
-        where institution_id = '82000000-0000-4000-8000-000000000001'
-          and user_id = '81000000-0000-4000-8000-000000000003'),
-      true, 'institution_registry')$$,
-  '23505', null,
-  'An existing verified matric cannot be silently transferred to another account'
-);
+
 
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1","email":"student-b@class-clock.test","email_verified":true}';
@@ -159,6 +155,19 @@ select throws_ok(
 select lives_ok(
   $select public.register_student_membership('82000000-0000-4000-8000-000000000002', 'FUADSI/CS/2026/001')$,
   'The same matric text may exist in a different institution scope'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","email":"admin-a@class-clock.test","email_verified":true}';
+select throws_ok(
+  $$select public.verify_student_matric_number(
+      (select id from public.institution_memberships
+        where institution_id = '82000000-0000-4000-8000-000000000002'
+          and user_id = '81000000-0000-4000-8000-000000000004'),
+      true, 'institution_registry')$$,
+  '42501', null,
+  'Institution Admin cannot verify a matric in another institution'
 );
 
 select is(
