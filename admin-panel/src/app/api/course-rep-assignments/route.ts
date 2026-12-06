@@ -184,11 +184,11 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const context = await getAdminContext();
+  if (!context) return unauthorized();
   const parsed = await readSmallJson(request);
   if (parsed.response) return parsed.response;
   const body = parsed.body;
-  const context = await getAdminContext();
-  if (!context) return unauthorized();
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const { assignmentId, action } = body as Record<string, unknown>;
   if (action !== "revoke" || typeof assignmentId !== "string" || !UUID.test(assignmentId)) {
