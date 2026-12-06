@@ -23,7 +23,11 @@ export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
         };
       }
     }
+  } catch {
+    // A damaged v2 value should not prevent recovery from the previous version.
+  }
 
+  try {
     const legacyValue = storage.getItem(LEGACY_WORKSPACE_STORAGE_KEY);
     if (legacyValue) {
       const parsed: unknown = JSON.parse(legacyValue);
@@ -37,12 +41,11 @@ export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
       }
     }
   } catch {
-    return cloneEmptyWorkspace();
+    // Fall through to an empty workspace when both stored versions are unusable.
   }
 
   return cloneEmptyWorkspace();
 }
-
 export function writeWorkspace(
   storage: StorageLike,
   workspace: StudentWorkspaceData,
