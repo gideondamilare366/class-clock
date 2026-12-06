@@ -47,7 +47,7 @@ Keep matric data institution-scoped because one Auth user may have memberships a
 
 The candidate migration implements a normalized institution-scoped unique index, a four-state verification constraint, a verification consistency constraint, trusted registration/verification RPCs, and an immutable audit event. The client may submit or update an unverified matric value only through register_student_membership. It cannot set verified, verification timestamps/verifier, institution role, membership status, or another user's identity.
 
-The database must enforce uniqueness for non-null normalized matric numbers within an institution. Normalize only using a documented rule approved by FUADSI; do not silently strip or rewrite characters based on guesses. Preserve the originally entered display value separately if normalization changes it.
+The database must enforce uniqueness for non-null normalized matric numbers within an institution. The candidate implementation preserves the trimmed matric value for display and uses uppercase(trimmed value) as the comparison key. This is provisional and must be confirmed or replaced by FUADSI's documented normalization rule before any live migration. Do not silently apply it to production without that approval.
 
 ## 3. Authentication flows
 
