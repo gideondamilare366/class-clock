@@ -15,7 +15,7 @@ The work now covers the approved email-first Student identity design, Admin matr
 
 Student and Admin/Super Admin remain separate Next.js applications. The existing Super Admin role and platform authorization model have been preserved. The Auth UUID remains the permanent identity; email/password and Google are the initial sign-in methods; matric is optional and institution-scoped.
 
-**Current release status: NOT READY.** The candidate code has been updated, but the exact latest head still needs a full CI run. The owner-level supabase_admin default ACL operation is prepared but not executed. Google provider/redirect configuration, real FUADSI matric evidence, Storage upload-path compatibility, and backup/restore readiness remain release gates.
+**Current release status: NOT READY.** The candidate code has been updated, but the exact latest head still needs a full CI run. The owner-level supabase_admin default ACL operation is prepared but not executed. Live role inspection confirms postgres is not a superuser or a member of supabase_admin; supabase_admin is a login superuser, so Gideon must use that authorized role or obtain the supported credential path from Supabase. Google provider/redirect configuration, real FUADSI matric evidence, Storage upload-path compatibility, and backup/restore readiness remain release gates.
 
 No candidate migration has been applied to the live Supabase project. No production secrets, Auth settings, accounts, or student data have been changed.
 
