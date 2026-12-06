@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(49);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -279,40 +279,61 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
 select ok((select public.get_my_password_reset_status()), 'Student can inspect only their own password-reset requirement');
-select ok(not public.complete_student_password_reset(), 'Student cannot clear a reset requirement without a trusted temporary-password proof');
+select throws_ok(
+  $stmt$select public.complete_student_password_reset(
+    '74000000-0000-4000-8000-000000000001',
+    '71000000-0000-4000-8000-000000000004'
+  )$stmt$,
+  '42501', null, 'Student cannot execute the trusted password reset completion RPC'
+);
+select is(
+  (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
+  0,
+  'Student data access is blocked while password reset is required'
+);
 
 reset role;
 set local role service_role;
 set local request.jwt.claims = '{"role":"service_role"}';
-select ok(public.record_student_password_reset_proof('74000000-0000-4000-8000-000000000001'), 'Trusted Auth service records the temporary password hash');
-
-reset role;
-set local role authenticated;
-set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
-set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
-select ok(not public.complete_student_password_reset(), 'Student cannot clear reset lock without changing the temporary password');
-select is(
-  (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
-  0,
-  'Student data access remains blocked until a different password hash is stored'
+select ok(
+  public.record_student_password_reset_proof(
+    '74000000-0000-4000-8000-000000000001',
+    encode(extensions.digest('synthetic-temporary-password-for-test-only', 'sha256'), 'hex')
+  ),
+  'Trusted Auth service records a one-way hash of the temporary password'
+);
+select ok(
+  not public.validate_student_password_reset(
+    '74000000-0000-4000-8000-000000000001',
+    encode(extensions.digest('synthetic-temporary-password-for-test-only', 'sha256'), 'hex')
+  ),
+  'The temporary password itself is rejected as the new password'
+);
+select ok(
+  public.validate_student_password_reset(
+    '74000000-0000-4000-8000-000000000001',
+    encode(extensions.digest('synthetic-new-password-for-test-only', 'sha256'), 'hex')
+  ),
+  'A different new password passes the server-side non-reuse check'
+);
+select ok(
+  public.complete_student_password_reset(
+    '74000000-0000-4000-8000-000000000001',
+    '71000000-0000-4000-8000-000000000004'
+  ),
+  'Trusted Auth service completes the reset after validating the different password'
 );
 
 reset role;
-update auth.users
-   set encrypted_password = 'synthetic-new-password-hash-for-test-only'
- where id = '71000000-0000-4000-8000-000000000004';
-
 set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
-select ok(public.complete_student_password_reset(), 'Student can complete reset only after Auth password hash changes');
-select ok(not (select public.get_my_password_reset_status()), 'Password-reset requirement clears after completion');
+select ok(not (select public.get_my_password_reset_status()), 'Password-reset requirement clears after trusted completion');
 select is(
   (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
   1,
-  'Student data access resumes only after password reset completion'
+  'Student data access resumes only after trusted password reset completion'
 );
-
 
 
 
