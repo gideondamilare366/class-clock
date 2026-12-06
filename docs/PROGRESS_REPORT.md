@@ -19,7 +19,7 @@ PR #14 remains open, ready for review and unmerged. Squash remains the recommend
 
 The roster-first authentication, Admin MFA, Admin roster workflows and recovery code are implemented on the feature branch but are **not the approved initial authentication design**. The owner has approved email/password and Google registration, with optional institution-scoped matric collection and separate verification. The current roster-first authentication code must be redesigned before release. No real roster rows, student accounts or claim codes have been created. The four candidate migrations have not been applied to the live project. Production secrets have not been created or changed.
 
-**Current release status: not complete.** All six GitHub checks on current head `baef5ad689c96ff0cd72b13a839b94a1d1676d8e` completed successfully: database migrations/pgTAP, Deno type checks, and three quality jobs. These checks validate the current roster-first implementation, not the newly approved email-first design. New checks are required after redesign.
+**Current release status: not complete.** All six GitHub checks on current head `01398e3afc7ae2c9808cb38e48517ee7c217d81c` completed successfully: database migrations/pgTAP, Deno type checks, and three quality jobs. These checks validate the current roster-first implementation, not the newly approved email-first design. New checks are required after redesign.
 
 ## Phase tracker
 
@@ -259,7 +259,7 @@ This changes the release assessment:
 - Google OAuth callback, verified identity linking, email signup, optional matric onboarding, verification state, and revised authorization tests remain to be implemented.
 - The existing RBAC and Admin/Super Admin separation must be preserved.
 
-The current feature branch head was verified as `baef5ad689c96ff0cd72b13a839b94a1d1676d8e`. All six GitHub checks at that exact commit passed. This is not a production migration approval. No live Supabase migration, Vercel operation, deployment, or merge was performed.
+The current feature branch head was verified as `01398e3afc7ae2c9808cb38e48517ee7c217d81c`. All six GitHub checks at that exact commit passed, including isolated migrations/pgTAP, Deno checks, and quality checks. The 49 authentication assertions still cover the superseded roster-first flow and must be replaced. This is not a production migration approval. No live Supabase migration, Vercel operation, deployment, or merge was performed.
 
 The follow-up repair work is tracked on `fix/auth-migration-reconciliation`. The live migration target remains Gideon's project `mcpaofxjxtardiqiajvr`; the currently connected Supabase account is not that project and must not be used for production operations.
 
@@ -275,6 +275,6 @@ Read-only schema inspection found:
 - Only `dispatch-reminders` is currently listed as an active Edge Function.
 - The Supabase security issue check returned no findings.
 
-A manual privilege audit found an important issue not surfaced by the advisor check: `anon` and `authenticated` both hold TRUNCATE, REFERENCES and TRIGGER privileges on all 17 public tables. The current default ACLs for both `postgres` and `supabase_admin` also grant broad privileges on future public tables, sequences and functions. This must be corrected before launch. A candidate least-privilege migration and a 10-assertion pgTAP test were added to `feat/class-clock-rbac`. The first CI attempt failed because the migration tried to alter `supabase_admin` defaults without role membership. Live inspection confirmed all 17 app tables are owned by `postgres`; the migration and tests were corrected to target the actual migration owner. The corrected CI run is pending. No production write occurred.
+A manual privilege audit found an important issue not surfaced by the advisor check: `anon` and `authenticated` both hold TRUNCATE, REFERENCES and TRIGGER privileges on all 17 public tables. The current default ACLs for both `postgres` and `supabase_admin` also grant broad privileges on future public tables, sequences and functions. This must be corrected before launch. A candidate least-privilege migration and a 10-assertion pgTAP test were added to `feat/class-clock-rbac`. The first CI attempt failed because the migration tried to alter `supabase_admin` defaults without role membership. Live inspection confirmed all 17 app tables are owned by `postgres`; the migration and tests were corrected to target the actual migration owner. The corrected CI run passed on commit `01398e3afc7ae2c9808cb38e48517ee7c217d81c`. The isolated database applied all six baseline and five candidate migrations, and all 91 pgTAP assertions passed. No production write occurred.
 
 The current Storage policies for timetable and keynote files are institution-member scoped rather than class-assignment scoped. A class-aware object-path contract and adversarial Storage tests remain required.
