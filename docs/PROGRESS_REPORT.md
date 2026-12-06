@@ -70,7 +70,7 @@ No candidate migration has been applied to the live Supabase project. No product
 - Added 27 email-first authentication assertions for confirmed email, optional matric, duplicate matric, pending/verified access, AAL2, self-verification, cross-institution verification, and audit events.
 - Added 10 Storage authorization assertions.
 - Expanded runtime privilege tests to 24 assertions.
-- Total candidate pgTAP assertions: 95.
+- Total candidate pgTAP assertions: 98.
 - Added OAuth redirect helper tests.
 
 ## Current CI status
