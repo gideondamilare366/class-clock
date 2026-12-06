@@ -436,7 +436,7 @@ export function StudentWorkspace() {
             <CoursesSection courses={workspace.courses} onAddCourse={addCourse} />
           ) : null}
 
-          {activeSection === "focus" ? <FocusTimerSection /> : null}
+          <FocusTimerSection hidden={activeSection !== "focus"} />
 
           {activeSection === "habits" ? (
             <HabitsSection
@@ -1267,7 +1267,7 @@ function ExamSection({
   );
 }
 
-function FocusTimerSection() {
+function FocusTimerSection({ hidden }: { hidden: boolean }) {
   const [mode, setMode] = useState<"focus" | "break">("focus");
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [breakMinutes, setBreakMinutes] = useState(5);
@@ -1336,7 +1336,7 @@ function FocusTimerSection() {
   }
 
   return (
-    <>
+    <div className="focus-timer-view" hidden={hidden}>
       <div className="page-heading">
         <div><p className="eyebrow">MAKE THE NEXT 25 MINUTES COUNT</p><h1>Focus timer<span>.</span></h1><p className="heading-subtitle">A simple study sprint with a proper break. No fake productivity graphs.</p></div>
         <div className="focus-session-count"><strong>{completedSessions}</strong><span>focus sessions completed</span></div>
@@ -1384,7 +1384,7 @@ function FocusTimerSection() {
           <p className="form-hint">The timer recalculates when you return to the app, but it does not run as a guaranteed background alarm when Class Clock is closed.</p>
         </aside>
       </section>
-    </>
+    </div>
   );
 }
 
