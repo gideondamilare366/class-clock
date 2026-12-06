@@ -31,6 +31,26 @@ insert into public.institution_memberships (id, institution_id, user_id, role, s
   ('30000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000005', 'student', 'active'),
   ('30000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000006', 'course_rep', 'suspended');
 
+-- Institutional Student fixtures are marked verified by the test owner.
+-- Unverified Student memberships are intentionally denied academic access.
+update public.institution_memberships
+set matric_number = case user_id
+      when '10000000-0000-4000-8000-000000000002'::uuid then 'TEST-STUDENT-A'
+      when '10000000-0000-4000-8000-000000000005'::uuid then 'TEST-STUDENT-B'
+    end,
+    matric_number_normalized = case user_id
+      when '10000000-0000-4000-8000-000000000002'::uuid then 'TEST-STUDENT-A'
+      when '10000000-0000-4000-8000-000000000005'::uuid then 'TEST-STUDENT-B'
+    end,
+    matric_verification_status = 'verified',
+    matric_verified_at = now(),
+    matric_verified_by = '10000000-0000-4000-8000-000000000003',
+    matric_verification_method = 'institution_registry'
+where user_id in (
+  '10000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000005'
+);
+
 insert into public.courses (id, institution_id, code, title, credit_units) values
   ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'CSC201', 'Data Structures', 3),
   ('40000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'MTH201', 'Discrete Mathematics', 2),
