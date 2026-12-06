@@ -226,3 +226,27 @@ This is a hard verification constraint, not a reason to test against production.
 - https://supabase.com/changelog/supabase-cli-v3
 
 Until the isolated test path is available and passing, RBAC must remain unmerged and later feature work must remain blocked. Do not use production SQL execution as a substitute.
+
+
+## 12. Delivery-cycle clarification — 6 December 2026
+
+The owner has confirmed that RBAC, Attendance, Exams/Tests, and Assignments/Deadlines are intended to be delivered in one continuous work cycle next week, rather than being deferred to separate future weeks. This is a sequencing instruction, not permission to skip quality gates or promise a fixed completion date before the work is estimated.
+
+Required sequence remains strict:
+1. Finish and merge RBAC.
+2. Research, implement, test, security-review, document and merge Attendance calendar/calculator.
+3. Research, implement, test, security-review, document and merge Exams/Tests.
+4. Research, implement, test, security-review, document and merge Assignments/Deadlines.
+
+The owner has chosen not to spend time fixing the local tooling limitation at this stage. Leave the local environment as-is. This does not waive database security verification. Supabase's official guidance documents running pgTAP database tests in GitHub Actions with `supabase/setup-cli`, `supabase db start`, and `supabase test db`. Prefer that isolated CI path, after adding the required Supabase project configuration and test suite, rather than testing against the production database. If the isolated CI path cannot be established, report the limitation plainly and do not claim the affected security gates passed.
+
+### Research references checked for this delivery decision
+
+- Supabase testing and linting: https://supabase.com/docs/guides/local-development/cli/testing-and-linting
+- Supabase automated testing with GitHub Actions: https://supabase.com/docs/guides/deployment/ci/testing
+- Supabase database testing: https://supabase.com/docs/guides/database/testing
+- Supabase pgTAP RLS testing: https://supabase.com/docs/guides/database/postgres/testing-row-level-security
+- Supabase RLS policy and grants guidance: https://supabase.com/docs/guides/database/postgres/row-level-security
+- OWASP Authorization Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+
+The Supabase documentation specifically recommends testing RLS allow/deny behavior against a local database and provides a GitHub Actions workflow for this. OWASP recommends deny-by-default and permission validation on every request. These are release requirements, not optional polish.
