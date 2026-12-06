@@ -9,7 +9,7 @@ The repository contains two separately maintained Next.js applications that shar
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The repository includes the student workspace, Supabase integration foundation, server-side role checks, and an Admin workflow for assigning and revoking Course Representatives. This is not a public production launch. Matric-number account provisioning, some authentication/recovery flows and further feature integration remain pending. The latest RBAC migration is tested in isolated CI but has not been applied to Gideon's live Supabase project.
+> **Project status:** Active development. The repository includes separate Student and Admin applications, server-side role checks, Course Representative assignment/revocation, roster-first matric authentication, Admin MFA, one-time claims, suspension/reactivation and Admin-assisted password recovery. These workflows are implemented on the feature branch but are not production-activated: no real roster has been imported, no student accounts or claim codes have been created, and the candidate migrations have not been applied to Gideon's live Supabase project.
 
 ## Contents
 
@@ -55,6 +55,8 @@ The separate application provides institution-level administration and platform 
 - Retention of revoked assignment history instead of destructive deletion.
 
 The assignment workflow does **not** create accounts, invent matric numbers or provision memberships. It operates on existing verified memberships only.
+
+The Admin app also contains a roster operations page at `/admin/students` for institution-approved CSV preview/import, one-time claim issuance/revocation, suspension/reactivation and audited temporary-password recovery. Privileged routes and mutations require AAL2 TOTP verification. Super Admin remains a distinct platform role with its existing architecture and permissions.
 
 ## Repository structure
 
@@ -113,11 +115,14 @@ Security is enforced at more than the UI layer:
 
 **Supabase project:** Gideon's Class Clock project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Use this project only. Do not substitute a personal Supabase project.
 
-The RBAC migration currently under review is:
+The candidate migration sequence is:
 
-`supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
+1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
+2. `supabase/migrations/20261206160000_roster_claim_authentication.sql`
+3. `supabase/migrations/20261206170000_require_mfa_for_privileged_rls.sql`
+4. `supabase/migrations/20261206180000_block_student_data_until_password_reset.sql`
 
-It has passed isolated database tests in CI, but it has **not** been applied to the live project. Production application requires explicit approval for that exact migration and target project.
+None has been applied to the live project. The complete current-head isolated migration/pgTAP run is still required. Production application requires explicit approval naming the target project and exact migration sequence.
 
 Read [Supabase Architecture](docs/SUPABASE_ARCHITECTURE.md) and [Architecture](docs/ARCHITECTURE.md) for the detailed design and rollout notes.
 
@@ -146,7 +151,7 @@ npm ci
 npm run dev
 ```
 
-The student app runs locally at [http://localhost:3000](http://localhost:3000).
+The student app runs locally at [http://localhost:3000](http://localhost:3000). Configure `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` only after the FUADSI institution record exists.
 
 ### 3. Configure the Admin application
 
@@ -159,7 +164,7 @@ npm ci
 npm run dev
 ```
 
-The Admin app uses its own Next.js development server. If port 3000 is already occupied by the student app, Next.js will select another available port and print it in the terminal.
+The Admin app uses its own Next.js development server. If port 3000 is already occupied by the student app, Next.js will select another available port and print it in the terminal. Set the two `CLASS_CLOCK_PILOT_*_ID` variables only after the owner-approved FUADSI and Computer Science records exist.
 
 Both applications use the same Supabase project URL and publishable key, but keep separate environment files. Do not commit either `.env.local` file.
 
@@ -171,6 +176,9 @@ Each app has its own `.env.example`. Set these values in the corresponding local
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon client key |
+| `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` | Student app institution identifier; set only after FUADSI provisioning |
+| `CLASS_CLOCK_PILOT_INSTITUTION_ID` | Admin server-side FUADSI scope; set only after owner-approved provisioning |
+| `CLASS_CLOCK_PILOT_DEPARTMENT_ID` | Admin server-side Computer Science scope; set only after owner-approved provisioning |
 
 The example files contain placeholders and the selected project URL. Obtain the publishable key through the authorised project dashboard or project owner.
 
@@ -217,7 +225,7 @@ supabase stop --no-backup
 
 If the local Supabase configuration has not yet been initialized, initialize the local CLI configuration before starting the stack. Review the migration sequence and test environment before running database commands.
 
-The CI database job starts an isolated Supabase environment, applies repository migrations and runs the pgTAP suite. The current RBAC suite contains 26 assertions, including checks for:
+The CI database job starts an isolated Supabase environment, applies repository migrations and runs the pgTAP suite. The current pgTAP suites declare 77 assertions across Course Representative/RBAC and roster/authentication flows, including checks for:
 
 - Assigned Course Representative access scope.
 - Cross-institution and cross-user denial.
@@ -227,7 +235,7 @@ The CI database job starts an isolated Supabase environment, applies repository 
 - Correct recording of the revoking administrator.
 - Denial of assignment deletion.
 
-**Never apply migrations to the live Supabase project without explicit approval naming the target project and exact migration.** A passing local test is not production approval.
+**Never apply migrations to the live Supabase project without explicit approval naming the target project and exact migration sequence.** A passing local test is not production approval. The Edge Functions also require `APP_ALLOWED_ORIGINS` and the production secret `AUTH_RATE_LIMIT_HMAC_SECRET`; neither is configured in this work.
 
 ## Current implementation status
 
@@ -239,11 +247,11 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Server-side role and route protection | Implemented in the current RBAC branch |
 | Course Representative assign/revoke workflow | Implemented in the current RBAC branch; awaits live migration |
 | Student workspace cloud persistence | Implemented in the current RBAC branch; awaits live migration |
-| RBAC database tests | 26 isolated pgTAP assertions passing in CI |
-| Student and Admin CI checks | Passing on the latest verified RBAC branch head |
+| RBAC and authentication database tests | 77 pgTAP assertions declared; current-head rerun pending |
+| Student and Admin CI checks | Prior head passed; current expanded head must pass all quality gates again |
 | Frontend secret scanning | Included in both application CI workflows |
-| Matric-number login/account provisioning | Deferred pending verified institutional identity records and recovery rules |
-| Production RBAC migration | Not applied; explicit approval required |
+| Matric-number login, claim and recovery code | Implemented on branch; activation blocked pending FUADSI roster, normalization approval, origins and HMAC secret |
+| Production RBAC/auth migrations | Not applied; four-migration approval gate required |
 | Production launch | Not declared ready |
 
 For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
