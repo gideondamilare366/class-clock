@@ -27,8 +27,9 @@ No candidate migration has been applied to the live Supabase project. No product
 - Added Google OAuth sign-in from both login and signup.
 - Added email signup with full name and a minimum 12-character password.
 - Added a server-side OAuth callback that exchanges the code and rejects external, protocol-relative, and backslash-based redirects.
-- Added Vitest coverage for safe callback destinations.
+- Added Vitest coverage for safe callback destinations, Admin API same-origin/UUID/decision validation, bounded JSON parsing, and malformed matric-verification payloads.
 - Added an institution onboarding page. Matric number is optional and can be added after email verification.
+- Added generic Supabase email password recovery and a session-gated password update page; the previous temporary-password recovery flow is removed.
 - Added a database registration RPC that requires confirmed email and binds the membership to auth.users.id.
 - Added pending/verified/rejected matric states and institution-scoped uniqueness with a provisional case-insensitive comparison key; FUADSI normalization approval remains required.
 - Added an AAL2 institution Admin verification/rejection RPC, audit event, cross-institution denial, self-verification denial, and one-time pending-state check.
@@ -70,7 +71,7 @@ No candidate migration has been applied to the live Supabase project. No product
 
 - Expanded Course Representative/RBAC tests to 37 assertions covering class and institution scope, revocation, suspension, duplicate assignment, immutable assignment identity, deletion denial, audit-history immutability, and Super Admin visibility.
 - Added 27 email-first authentication assertions for confirmed email, optional matric, duplicate matric, pending/verified access, AAL2, self-verification, cross-institution verification, and audit events.
-- Added 15 Storage authorization and bucket-configuration assertions.
+- Added 15 Storage authorization and bucket-configuration assertions, including MIME allowlists and upload-size limits.
 - Expanded runtime privilege tests to 24 assertions.
 - Total candidate pgTAP assertions: 103.
 - Added OAuth redirect helper tests.
