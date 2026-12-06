@@ -366,11 +366,6 @@ export type Database = {
           matric_verified_at?: string | null
           matric_verified_by?: string | null
           matric_verification_method?: string | null
-          matric_number_normalized?: string | null
-          matric_verification_status?: string
-          matric_verified_at?: string | null
-          matric_verified_by?: string | null
-          matric_verification_method?: string | null
           role: string
           staff_number?: string | null
           status?: string
@@ -383,6 +378,11 @@ export type Database = {
           id?: string
           institution_id?: string
           matric_number?: string | null
+          matric_number_normalized?: string | null
+          matric_verification_status?: string
+          matric_verified_at?: string | null
+          matric_verified_by?: string | null
+          matric_verification_method?: string | null
           role?: string
           staff_number?: string | null
           status?: string
