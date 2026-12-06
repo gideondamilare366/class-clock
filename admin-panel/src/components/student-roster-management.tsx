@@ -11,6 +11,7 @@ type RosterRow = {
   matric_number: string;
   display_name: string | null;
   status: "pending_claim" | "claimed" | "suspended" | "revoked";
+  password_reset_required: boolean;
   imported_at: string;
   claim: { status: string; expiresAt: string | null };
 };
@@ -69,6 +70,7 @@ export function StudentRosterManagement() {
   const [preview, setPreview] = useState<PreviewRow[]>([]);
   const [fileName, setFileName] = useState("");
   const [issuedCode, setIssuedCode] = useState<{ matric: string; code: string; expiresAt: string } | null>(null);
+  const [temporaryPassword, setTemporaryPassword] = useState<{ matric: string; password: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -184,10 +186,11 @@ export function StudentRosterManagement() {
     }
   }
 
-  async function rosterAction(action: "issue-claim" | "revoke-claim" | "suspend" | "reactivate", row: RosterRow) {
+  async function rosterAction(action: "issue-claim" | "revoke-claim" | "suspend" | "reactivate" | "reset-password", row: RosterRow) {
     if (action === "revoke-claim" && !window.confirm(`Revoke the pending claim for ${row.matric_number}? The existing code will stop working.`)) return;
     if (action === "suspend" && !window.confirm(`Suspend the account for ${row.matric_number}? Their active membership access will be blocked.`)) return;
     if (action === "reactivate" && !window.confirm(`Reactivate the account for ${row.matric_number}?`)) return;
+    if (action === "reset-password" && !window.confirm(`Issue a temporary password for ${row.matric_number}? The student must set a new password before accessing Class Clock data.`)) return;
 
     setBusy(true);
     setError("");
@@ -206,6 +209,9 @@ export function StudentRosterManagement() {
       if (action === "issue-claim" && result.claimCode && result.expiresAt) {
         setIssuedCode({ matric: row.matric_number, code: result.claimCode, expiresAt: result.expiresAt });
         setNotice("The claim code is shown once. Deliver it out-of-band and do not paste it into chat or logs.");
+      } else if (action === "reset-password" && result.temporaryPassword) {
+        setTemporaryPassword({ matric: row.matric_number, password: result.temporaryPassword });
+        setNotice("The temporary password is shown once. Deliver it out-of-band; the student must change it before using the workspace.");
       } else {
         setNotice("The roster action completed.");
       }
@@ -253,6 +259,17 @@ export function StudentRosterManagement() {
           <div className="roster-actions">
             <button type="button" onClick={() => void copyCode()}>Copy code</button>
             <button type="button" className="secondary-button" onClick={() => setIssuedCode(null)}>Close and clear</button>
+          </div>
+        </section>
+      )}
+
+      {temporaryPassword && (
+        <section className="claim-code-panel" aria-labelledby="temporary-password-title">
+          <div><p className="eyebrow">ONE-TIME CREDENTIAL</p><h2 id="temporary-password-title">Temporary password for {temporaryPassword.matric}</h2><p>The student is blocked from Student data until they set a new password.</p></div>
+          <code>{temporaryPassword.password}</code>
+          <div className="roster-actions">
+            <button type="button" onClick={() => void navigator.clipboard.writeText(temporaryPassword.password)}>Copy temporary password</button>
+            <button type="button" className="secondary-button" onClick={() => setTemporaryPassword(null)}>Close and clear</button>
           </div>
         </section>
       )}
@@ -311,7 +328,7 @@ export function StudentRosterManagement() {
                       <td>{row.matric_number}</td>
                       <td>{row.display_name || "Not supplied"}</td>
                       <td><span className={`roster-status roster-status-${row.status}`}>{row.status.replace("_", " ")}</span></td>
-                      <td>{row.claim.status}{row.claim.expiresAt ? <small>Expires {new Date(row.claim.expiresAt).toLocaleDateString()}</small> : null}</td>
+                      <td>{row.claim.status}{row.claim.expiresAt ? <small>Expires {new Date(row.claim.expiresAt).toLocaleDateString()}</small> : null}{row.password_reset_required ? <small>Password reset required</small> : null}</td>
                       <td>
                         <div className="roster-row-actions">
                           {row.status === "pending_claim" && row.claim.status !== "active" && (
@@ -321,7 +338,10 @@ export function StudentRosterManagement() {
                             <button type="button" className="secondary-button" onClick={() => void rosterAction("revoke-claim", row)} disabled={busy}>Revoke claim</button>
                           )}
                           {row.status === "claimed" && (
-                            <button type="button" className="danger-button" onClick={() => void rosterAction("suspend", row)} disabled={busy}>Suspend</button>
+                            <>
+                              <button type="button" className="secondary-button" onClick={() => void rosterAction("reset-password", row)} disabled={busy}>Reset password</button>
+                              <button type="button" className="danger-button" onClick={() => void rosterAction("suspend", row)} disabled={busy}>Suspend</button>
+                            </>
                           )}
                           {row.status === "suspended" && (
                             <button type="button" onClick={() => void rosterAction("reactivate", row)} disabled={busy}>Reactivate</button>
