@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 export function StudentSignupForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [matricNumber, setMatricNumber] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -39,7 +40,7 @@ export function StudentSignupForm() {
         password,
         options: {
           emailRedirectTo: window.location.origin + "/auth/callback?next=%2Fonboarding",
-          data: { full_name: fullName.trim() },
+          data: { full_name: fullName.trim(), matric_number: matricNumber.trim() || null },
         },
       });
       if (signUpError) throw new Error("Unable to start registration. Check the details or try signing in.");
@@ -81,12 +82,16 @@ export function StudentSignupForm() {
       <input id="student-signup-email" type="email" autoComplete="email" required maxLength={254}
         value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}
         className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
+      <label className="block text-sm font-medium" htmlFor="student-signup-matric">Matric number <span className="font-normal text-neutral-500">(optional)</span></label>
+      <input id="student-signup-matric" autoComplete="off" maxLength={64}
+        value={matricNumber} onChange={(event) => setMatricNumber(event.target.value)} disabled={busy}
+        className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
       <label className="block text-sm font-medium" htmlFor="student-signup-password">Password</label>
       <input id="student-signup-password" type="password" autoComplete="new-password" required
         minLength={12} maxLength={256} value={password}
         onChange={(event) => setPassword(event.target.value)} disabled={busy}
         className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
-      <p className="text-xs leading-5 text-neutral-500">Use at least 12 characters. Matric number is optional and can be added after email verification.</p>
+      <p className="text-xs leading-5 text-neutral-500">Use at least 12 characters. You may provide your matric number now or leave it blank and add it after email verification. It is never used to sign in.</p>
       <button type="submit" disabled={busy || !fullName.trim() || !email.trim() || password.length < 12}
         className="w-full rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white disabled:opacity-60">
         {busy ? "Creating account…" : "Create account"}
