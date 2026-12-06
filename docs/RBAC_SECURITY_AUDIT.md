@@ -41,7 +41,7 @@ The RBAC branch now adds:
 - Scoped course, class, published timetable, timetable-entry and class-keynote read policies. Student reads are based on active class enrolments; representative reads are based on active class assignments.
 - SECURITY DEFINER lookup helpers in the private schema with a fixed empty search path and explicit authenticated-only execute grants. The timetable helper avoids recursive policy evaluation.
 
-The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The 25-test suite must pass on the updated branch before this finding can be closed.
+The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The 26-test suite must pass on the updated branch before this finding can be closed.
 
 ### 3. Membership mutation governance — guard added; broader review remains
 
@@ -161,3 +161,12 @@ The following changes are committed on `feat/class-clock-rbac` and remain unmerg
 The six repository migration filenames have now been aligned to the six versions recorded by the live project (`20261205204440` through `20261205204921`). Before renaming, the stored SQL statements were compared with the repository files: four matched exactly, and the other two matched after removing comment-only differences. The new RBAC/workspace migration uses a later version (`20261206150000`). This resolves the filename/version drift, but the new migration still must pass isolated CI and receive review before any production application. No production migration has been applied.
 
 No production migration, data write, Vercel project action, or Vercel deployment has been performed.
+
+
+## Course Representative assignment workflow review
+
+The Admin Panel now includes an institution-scoped Course Representative assignment screen and same-origin Route Handler. Server code derives the acting user from verified Supabase claims; RLS remains the final authorization boundary. Active representative memberships and active classes are selectable only within institutions administered by the actor. Revocation is a one-way timestamped update. A database trigger records the verified actor and database timestamp, assignment identity is immutable, and authenticated clients have no DELETE privilege. Restrictive foreign keys prevent class or membership deletion from silently cascading away assignment history.
+
+The pgTAP suite contains 26 assertions, including active assignment revocation, loss of class access after revocation, revocation after membership suspension, revocation actor attribution and deletion denial. Latest isolated database test run: `47664439270`, 26 tests passed. Admin lint, typecheck, production build, dependency audit and frontend secret scan passed in run `47664489086`. Student quality and frontend secret scan passed in run `47664439270`.
+
+The migration remains unapplied to Gideon's live Supabase project. Explicit product-owner approval is still required before production application.
