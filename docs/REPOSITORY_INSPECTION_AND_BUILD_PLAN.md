@@ -270,6 +270,6 @@ The six repository migration filenames have now been aligned to the six versions
 
 ### Verification status
 
-The latest PR checks passed on head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7`: Student lint, TypeScript, unit tests, production build, dependency audit and the isolated Supabase migration/pgTAP job all passed; all 21 RLS assertions passed. Admin panel lint, typecheck, production build and dependency audit also passed. See [Student CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810) and [Admin CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833).
+The completed checks on code head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7` passed Student lint, TypeScript, unit tests, production build, dependency audit, Admin panel quality checks and the then-current 18 pgTAP assertions. Three further denial assertions have since been added; the expanded 21-test suite is awaiting a fresh completed run. See [Student CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810) and [Admin CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833).
 
 **Deployment constraint:** no Vercel project linking, deployment creation, preview deployment or production promotion is part of this work. Continue with GitHub and isolated Supabase CI only.
