@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -62,6 +62,10 @@ select is(
       and user_id = '81000000-0000-4000-8000-000000000003'),
   'pending_verification',
   'A supplied matric number is pending and never self-verified'
+);
+select ok(
+  not private.is_institution_member('82000000-0000-4000-8000-000000000001'),
+  'Pending matric verification does not unlock institution academic data'
 );
 select is(
   (select matric_number_normalized from public.institution_memberships
@@ -189,9 +193,9 @@ select ok(
 reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000001';
-set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1","email":"admin-a@class-clock.test","email_verified":true}';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","email":"admin-a@class-clock.test","email_verified":true}';
 select throws_ok(
-  $$select public.verify_student_matric_number(
+  $select public.verify_student_matric_number(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000001'),
