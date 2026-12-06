@@ -34,4 +34,5 @@ jobs:
             supabase/functions/dispatch-reminders/index.ts \
             supabase/functions/issue-student-claim/index.ts \
             supabase/functions/claim-student-account/index.ts \
-            supabase/functions/student-matric-login/index.ts
+            supabase/functions/student-matric-login/index.ts \
+            supabase/functions/admin-reset-student-password/index.ts
