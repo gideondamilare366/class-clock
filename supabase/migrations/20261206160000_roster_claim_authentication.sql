@@ -102,7 +102,10 @@ with check (
 
 create policy student_roster_admin_status_update
 on public.student_roster for update to authenticated
-using (private.is_institution_admin(institution_id) or private.is_super_admin())
+using (
+  (private.is_institution_admin(institution_id) or private.is_super_admin())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+)
 with check (
   (private.is_institution_admin(institution_id) or private.is_super_admin())
   and (select auth.jwt() ->> 'aal') = 'aal2'
