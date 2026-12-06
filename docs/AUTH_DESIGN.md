@@ -160,7 +160,7 @@ Before a production migration is proposed:
 
 The feature branch now contains the following candidate work:
 
-- Student signup and login use email/password, with Google OAuth available from the signup and login screens.
+- Student signup and login use email/password, with Google OAuth available from the signup and login screens. Standard email recovery uses a generic response and a session-gated password update route.
 - OAuth callback exchanges the authorization code server-side and uses a tested same-origin redirect allowlist.
 - Auth UUID remains the permanent account key. Email confirmation is required before the registration RPC can create an institution membership.
 - Matric number is optional. A missing value is not_provided; a submitted value is pending_verification; only an AAL2 institution Admin/Super Admin can verify or reject it.
