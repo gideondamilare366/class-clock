@@ -95,7 +95,7 @@ export async function GET() {
       .select("id,institution_id,department_id,matric_number,display_name,status,imported_at")
       .in("institution_id", context.institutionIds)
       .order("imported_at", { ascending: false })
-      .limit(1000),
+      .limit(500),
   ]);
 
   if (institutions.error || departments.error || roster.error) {
@@ -146,6 +146,7 @@ export async function POST(request: NextRequest) {
     }
 
     const seen = new Set<string>();
+    const importBatchId = crypto.randomUUID();
     const rows: Array<{
       institution_id: string;
       department_id: string;
@@ -187,7 +188,7 @@ export async function POST(request: NextRequest) {
         matric_number: matricNumber,
         matric_number_normalized: normalized,
         display_name: displayName || null,
-        import_batch_id: crypto.randomUUID(),
+        import_batch_id: importBatchId,
         imported_by: context.userId,
       });
     }
