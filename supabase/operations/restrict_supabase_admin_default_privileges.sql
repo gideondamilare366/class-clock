@@ -40,5 +40,5 @@ join pg_namespace n on n.oid = d.defaclnamespace
 cross join lateral aclexplode(d.defaclacl) a
 where n.nspname in ('public', 'private')
   and d.defaclrole = 'supabase_admin'::regrole
-  and pg_get_userbyid(a.grantee) in ('PUBLIC', 'anon', 'authenticated')
+  and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
 order by d.defaclobjtype, n.nspname, grantee, a.privilege_type;
