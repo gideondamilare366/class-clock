@@ -25,9 +25,7 @@ The App Router is selected because its file-system routing and Server/Client Com
 Create these directories when the first feature needs them; avoid empty abstractions.
 
 ## Data and authentication decision
-The repository does not currently contain a student application, database schema, Supabase project configuration, or authentication implementation. Do not fabricate any of these.
-
-The product owner has selected a shared Cloudflare-hosted API backed by PostgreSQL. The API runs on Cloudflare Workers using Hono; Cloudflare Hyperdrive connects it to Neon PostgreSQL. Both the student application and the separate Admin/Super Admin application consume the same versioned API. PostgreSQL Row-Level Security (RLS) is required as a second authorization boundary. See [the shared backend design](./superpowers/specs/2026-12-05-cloudflare-postgres-backend-design.md).
+Supabase is the selected shared backend. The student frontend and separate Admin/Super Admin frontend use Supabase Auth, PostgreSQL with Row Level Security (RLS), Realtime, Storage and Edge Functions. The active schema and rollout status are documented in [SUPABASE_ARCHITECTURE.md](./SUPABASE_ARCHITECTURE.md). The older Cloudflare Workers/Hono/Neon design is legacy and must not be extended or deployed for this product.
 
 ## Security principles
 - Enforce ownership and authorization on the server/database, never only by hiding UI.

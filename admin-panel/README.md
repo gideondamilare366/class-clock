@@ -34,10 +34,10 @@ The application runs at the local Next.js development URL. Routes:
 
 ## Required before backend integration
 
-1. Provision the shared Cloudflare Workers API and Neon PostgreSQL environments.
-2. Review database migrations, authentication tables and RLS policies.
-3. Agree the identity mapping and role/permission matrix with the student application.
-4. Implement server-side authorization and RLS before exposing real records.
+1. Verify the existing shared Supabase project, applied migrations and Auth configuration.
+2. Review the current database schema and Row Level Security policies against the approved role matrix.
+3. Confirm the identity mapping and institution scope shared with the student application.
+4. Implement server-side authorization and RLS before exposing real records or enabling mutations.
 5. Add audit event persistence, tests and staging verification.
 
 Never place database credentials or authentication signing secrets in browser code.
