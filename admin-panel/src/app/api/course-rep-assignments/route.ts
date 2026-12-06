@@ -186,7 +186,7 @@ export async function PATCH(request: NextRequest) {
   const body = parsed.body;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const { assignmentId, action } = body as Record<string, unknown>;
-  if (action !== "revoke" || typeof assignmentId !== "string" || !UUID.test(assignmentId)) {
+  if (action !== "revoke" || typeof assignmentId !== "string" || !isUuid(assignmentId)) {
     return NextResponse.json({ error: "Only a valid assignment revocation is supported." }, { status: 400 });
   }
 
