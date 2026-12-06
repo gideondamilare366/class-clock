@@ -155,6 +155,6 @@ The following changes are committed on `feat/class-clock-rbac` and remain unmerg
 
 ### Production migration-history reconciliation
 
-The connected Supabase project reports migration versions `20261205204440` through `20261205204921`, while the repository's six existing migration files use versions `20261205213000` through `20261205234000`. Their migration names align, but the version identifiers differ. This must be reconciled before applying any new migration to the live database. Do not run the new migration against production as a shortcut.
+The six repository migration filenames have now been aligned to the six versions recorded by the live project (`20261205204440` through `20261205204921`). Before renaming, the stored SQL statements were compared with the repository files: four matched exactly, and the other two matched after removing comment-only differences. The new RBAC/workspace migration uses a later version (`20261206150000`). This resolves the filename/version drift, but the new migration still must pass isolated CI and receive review before any production application. No production migration has been applied.
 
 No production migration, data write, Vercel project action, or Vercel deployment has been performed.
