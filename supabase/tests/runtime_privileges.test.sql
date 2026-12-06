@@ -147,13 +147,13 @@ select ok(
 
 select ok(
   has_function_privilege('authenticated', 'public.register_student_membership(uuid,text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.verify_student_matric_number(uuid,boolean,text)', 'EXECUTE'),
+  and has_function_privilege('authenticated', 'public.verify_student_matric_number(uuid,boolean,text,text)', 'EXECUTE'),
   'authenticated can execute only the explicit Student onboarding and Admin verification RPCs'
 );
 
 select ok(
   not has_function_privilege('anon', 'public.register_student_membership(uuid,text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.verify_student_matric_number(uuid,boolean,text)', 'EXECUTE'),
+  and not has_function_privilege('anon', 'public.verify_student_matric_number(uuid,boolean,text,text)', 'EXECUTE'),
   'anon cannot execute Student onboarding or Admin verification RPCs'
 );
 
