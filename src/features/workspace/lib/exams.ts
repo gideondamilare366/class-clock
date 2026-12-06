@@ -3,6 +3,9 @@ export function getDaysUntilExam(startsAt: string, now = new Date()): number | n
   if (Number.isNaN(examDate.getTime())) {
     return null;
   }
+  if (examDate.getTime() < now.getTime()) {
+    return -1;
+  }
 
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const examDayStart = new Date(
