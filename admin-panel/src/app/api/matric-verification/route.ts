@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
   const method = body.method;
   if (
     typeof membershipId !== "string" || !UUID.test(membershipId) ||
-    typeof verified !== "boolean' ||
+    typeof verified !== "boolean" ||
     (method !== "admin_roster_review" && method !== "institution_registry")
   ) {
     return NextResponse.json({ error: "Choose a valid membership and verification decision." }, { status: 400 });
