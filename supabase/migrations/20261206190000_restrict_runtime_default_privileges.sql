@@ -16,6 +16,10 @@ revoke all on schema private from public, anon;
 revoke create on schema private from authenticated, service_role;
 grant usage on schema private to authenticated, service_role;
 
+-- Audit events are append-only from trusted server/trigger code. Runtime
+-- clients may read them under RLS but cannot forge, rewrite, or delete them.
+revoke insert, update, delete on public.audit_logs from authenticated;
+
 -- Keep only the two authenticated RPC entry points needed by the approved
 -- Student onboarding and institution verification flows.
 grant execute on function public.register_student_membership(uuid, text) to authenticated;
