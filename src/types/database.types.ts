@@ -598,6 +598,27 @@ export type Database = {
           },
         ]
       }
+      student_workspace_data: {
+        Row: {
+          created_at: string
+          updated_at: string
+          user_id: string
+          workspace_data: Json
+        }
+        Insert: {
+          created_at?: string
+          updated_at?: string
+          user_id: string
+          workspace_data?: Json
+        }
+        Update: {
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+          workspace_data?: Json
+        }
+        Relationships: []
+      }
       system_settings: {
         Row: {
           key: string
