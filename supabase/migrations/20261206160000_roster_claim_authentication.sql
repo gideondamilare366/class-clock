@@ -457,7 +457,8 @@ begin
 
   if target.id is null
     or not exists (select 1 from auth.users where id = p_auth_user_id)
-    or p_auth_login_email !~ '^student-[[:alnum:]-]+@students[.]classclock[.]invalid
+    or p_auth_login_email !~ '^student-[[:alnum:]-]+@students[.]classclock[.]invalid$' then
+    raise exception 'Roster entry or Auth user is unavailable'
       using errcode = '42501';
   end if;
 
