@@ -14,6 +14,13 @@ begin
 end;
 $block$;
 
+alter default privileges for role supabase_admin
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role supabase_admin
+  revoke all on sequences from public, anon, authenticated;
+alter default privileges for role supabase_admin
+  revoke all on functions from public, anon, authenticated;
+
 alter default privileges for role supabase_admin in schema public
   revoke all on tables from public, anon, authenticated;
 alter default privileges for role supabase_admin in schema public
