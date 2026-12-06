@@ -61,3 +61,5 @@ jobs:
         run: npm test
       - name: Build for production
         run: npm run build
+      - name: Audit production and development dependencies
+        run: npm audit --audit-level=high
