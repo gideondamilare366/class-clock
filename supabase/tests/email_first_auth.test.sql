@@ -233,6 +233,7 @@ select throws_ok(
   'Institution Admin cannot verify a matric in another institution'
 );
 
+reset role;
 select is(
   (select count(*)::int from public.institution_memberships
     where matric_number_normalized = 'FUADSI/CS/2026/001'),
