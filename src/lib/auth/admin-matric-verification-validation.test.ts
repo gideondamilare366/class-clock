@@ -74,5 +74,6 @@ describe("Admin same-origin request guard", () => {
 
   it("rejects malformed origin headers", () => {
     expect(isSameOrigin("not a URL", "https://admin.classclock.example")).toBe(false);
+    expect(isSameOrigin("https://admin.classclock.example/path", "https://admin.classclock.example")).toBe(false);
   });
 });
