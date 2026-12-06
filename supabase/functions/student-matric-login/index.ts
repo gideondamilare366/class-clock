@@ -6,8 +6,11 @@ const headers = {
   "Cache-Control": "no-store, private",
 };
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers });
+function json(body: unknown, status = 200, origin?: string) {
+  const responseHeaders = origin
+    ? { ...headers, "Access-Control-Allow-Origin": origin, Vary: "Origin" }
+    : headers;
+  return new Response(JSON.stringify(body), { status, headers: responseHeaders });
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -38,21 +41,36 @@ async function normalizeFailureTiming(startedAt: number) {
 
 Deno.serve(async (request: Request) => {
   const startedAt = performance.now();
-  const genericFailure = async (status = 401) => {
-    await normalizeFailureTiming(startedAt);
-    return json({ error: "Unable to sign in with those details." }, status);
-  };
-
   const origin = request.headers.get("origin");
   const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-  if (request.method !== "POST" || !origin || !allowedOrigins.includes(origin)) return genericFailure();
+  const originAllowed = Boolean(origin && allowedOrigins.includes(origin));
+  const genericFailure = async (status = 401) => {
+    await normalizeFailureTiming(startedAt);
+    return json({ error: "Unable to sign in with those details." }, status, originAllowed ? origin ?? undefined : undefined);
+  };
+
+  if (request.method === "OPTIONS") {
+    if (!originAllowed || !origin) return json({ error: "Request not accepted." }, 403);
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+        "Access-Control-Max-Age": "600",
+        Vary: "Origin",
+      },
+    });
+  }
+
+  if (request.method !== "POST" || !originAllowed || !origin) return genericFailure(403);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const rateLimitSecret = Deno.env.get("AUTH_RATE_LIMIT_HMAC_SECRET");
   if (!supabaseUrl || !serviceRoleKey || !anonKey || !rateLimitSecret || rateLimitSecret.length < 32) {
-    return json({ error: "Sign-in is temporarily unavailable." }, 503);
+    return json({ error: "Sign-in is temporarily unavailable." }, 503, origin);
   }
 
   let raw = "";
@@ -88,7 +106,7 @@ Deno.serve(async (request: Request) => {
   // Supabase ingress overwrites it. Never trust arbitrary X-Forwarded-For.
   const clientIp = request.headers.get("cf-connecting-ip");
   if (!clientIp || clientIp.length > 128) {
-    return json({ error: "Sign-in is temporarily unavailable." }, 503);
+    return json({ error: "Sign-in is temporarily unavailable." }, 503, origin);
   }
 
   const service = createClient(supabaseUrl, serviceRoleKey, {
@@ -107,7 +125,7 @@ Deno.serve(async (request: Request) => {
     service.rpc("consume_auth_rate_limit", { p_bucket_type: "matric", p_bucket_hash: matricHash, ...settings }),
   ]);
   if (ipLimit.error || matricLimit.error) {
-    return json({ error: "Sign-in is temporarily unavailable." }, 503);
+    return json({ error: "Sign-in is temporarily unavailable." }, 503, origin);
   }
   if (ipLimit.data?.[0]?.allowed !== true || matricLimit.data?.[0]?.allowed !== true) {
     return genericFailure(429);
@@ -117,7 +135,7 @@ Deno.serve(async (request: Request) => {
     p_institution_id: institutionId,
     p_matric_number_normalized: matric,
   });
-  if (resolveError) return json({ error: "Sign-in is temporarily unavailable." }, 503);
+  if (resolveError) return json({ error: "Sign-in is temporarily unavailable." }, 503, origin);
 
   const account = Array.isArray(resolved) ? resolved[0] : null;
   const loginEmail = account?.auth_login_email
@@ -133,7 +151,7 @@ Deno.serve(async (request: Request) => {
     return genericFailure();
   }
 
-  // Return only the session material needed by the same-origin Next.js handler.
+  // Return only the session material needed by the Supabase browser session adapter.
   // Do not return the internal email alias or matric-to-user mapping.
   return json({
     access_token: authData.session.access_token,
