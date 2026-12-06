@@ -180,9 +180,9 @@ The inspected default ACLs for both `postgres` and `supabase_admin` also grant b
 
 A new candidate migration has been added:
 - `supabase/migrations/20261206190000_restrict_runtime_default_privileges.sql`
-- `supabase/tests/runtime_privileges.test.sql` (8 pgTAP assertions)
+- `supabase/tests/runtime_privileges.test.sql` (10 pgTAP assertions)
 
-The migration removes direct anonymous privileges from existing public tables, removes non-row privileges from authenticated users, removes current runtime sequence privileges, and removes broad default grants for future public tables/sequences/functions from both migration owner roles. It preserves existing authenticated row-operation grants needed by RLS-protected application flows. This candidate has **not** yet been run in CI or applied to production; review its interaction with every later migration before use.
+The migration removes direct anonymous privileges from existing public tables, removes non-row privileges from authenticated users, removes current runtime sequence privileges, and removes broad default grants for future public tables/sequences/functions created by the actual application migration owner, `postgres`. It preserves existing authenticated row-operation grants needed by RLS-protected application flows. All current application tables are owned by `postgres`. The separate `supabase_admin` default ACL remains unchanged because the migration role is not a member of `supabase_admin`; application migrations must continue to run as `postgres`, and app tables must not be created under `supabase_admin`. This candidate has **not** yet passed CI or been applied to production.
 
 ### Finding: Storage scope does not yet match class scope
 
