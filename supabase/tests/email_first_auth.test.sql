@@ -86,10 +86,14 @@ select is(
   'Matric normalization is trim-only and preserves institution formatting'
 );
 
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000005';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1","email":"student-c@class-clock.test","email_verified":true}';
 select throws_ok(
-  $$select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$$,
+  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
   '23505', null,
-  'A duplicate matric number in the same institution is rejected'
+  'A different Auth UUID cannot claim an already-submitted matric in the same institution'
 );
 
 select throws_ok(
