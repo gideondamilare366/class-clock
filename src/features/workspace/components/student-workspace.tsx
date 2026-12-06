@@ -872,6 +872,17 @@ function AttendanceSection({
       return;
     }
 
+    const classDate = new Date(`${date}T00:00:00`);
+    if (date > getLocalDateValue()) {
+      setError("Attendance can only be marked for today or a previous class date.");
+      return;
+    }
+
+    if (toWeekday(classDate) !== selectedSession.weekday) {
+      setError("Choose a date that matches this class's scheduled weekday.");
+      return;
+    }
+
     onSaveAttendance({
       sessionId: selectedSession.id,
       courseId: selectedSession.courseId,
