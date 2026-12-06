@@ -92,7 +92,7 @@ export async function GET() {
     context.supabase.from("institutions").select("id,name").in("id", context.institutionIds).order("name"),
     context.supabase.from("departments").select("id,institution_id,name,code").in("institution_id", context.institutionIds).order("name"),
     context.supabase.from("student_roster")
-      .select("id,institution_id,department_id,matric_number,display_name,status,imported_at")
+      .select("id,institution_id,department_id,matric_number,display_name,status,password_reset_required,imported_at")
       .in("institution_id", context.institutionIds)
       .order("imported_at", { ascending: false })
       .limit(500),
@@ -258,6 +258,50 @@ export async function POST(request: NextRequest) {
     if (!response.ok || !result.claimCode || !result.expiresAt) {
       return NextResponse.json({ error: "A claim code could not be issued. Check the roster entry and existing claim status." }, {
         status: response.status === 409 ? 409 : 503,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+
+    return NextResponse.json(result, {
+      status: 201,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
+
+
+  if (body.action === "reset-password") {
+    const rosterId = body.rosterId;
+    if (typeof rosterId !== "string" || !UUID.test(rosterId)) {
+      return NextResponse.json({ error: "Choose a valid roster entry." }, { status: 400 });
+    }
+
+    const { data: rosterRow, error: rosterError } = await context.supabase
+      .from("student_roster").select("id,status").eq("id", rosterId).maybeSingle();
+    if (rosterError || !rosterRow || rosterRow.status !== "claimed") {
+      return NextResponse.json({ error: "The student account is unavailable for recovery." }, { status: 404 });
+    }
+
+    const { data: sessionData, error: sessionError } = await context.supabase.auth.getSession();
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    if (sessionError || !sessionData.session?.access_token || !supabaseUrl || !publishableKey) {
+      return NextResponse.json({ error: "Password recovery is temporarily unavailable." }, { status: 503 });
+    }
+
+    const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/functions/v1/admin-reset-student-password`, {
+      method: "POST",
+      headers: {
+        apikey: publishableKey,
+        Authorization: `Bearer ${sessionData.session.access_token}`,
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+      body: JSON.stringify({ rosterId }),
+    });
+    const result = await response.json() as { temporaryPassword?: string; error?: string };
+    if (!response.ok || !result.temporaryPassword) {
+      return NextResponse.json({ error: result.error ?? "Password recovery could not be completed." }, {
+        status: response.status === 404 ? 404 : 503,
         headers: { "Cache-Control": "private, no-store" },
       });
     }
