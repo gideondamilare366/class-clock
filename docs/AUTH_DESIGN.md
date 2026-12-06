@@ -137,3 +137,28 @@ Audit logs are append-only to application roles. If a mutation and audit insert 
 ## 11. Acceptance rule
 
 Authentication is not complete until every mandatory attack test passes in isolated CI, both applications pass lint/typecheck/build/tests/dependency audit/frontend secret scan, Admin AAL2 enforcement is verified server-side, and the institution's roster and recovery operating procedures are approved. A passing happy-path login test is insufficient.
+
+
+## 12. Implementation progress — 6 December 2026
+
+The first authentication foundation has been added to the feature branch after this design was written:
+
+- Migration `20261206160000_roster_claim_authentication.sql` adds institution-scoped roster rows, claim-code digests, claim reservations, hashed rate-limit buckets, RLS, Admin AAL2 requirements, status propagation, and audit events.
+- `supabase/functions/issue-student-claim/index.ts` issues a 256-bit random claim code and returns plaintext once after verified Admin AAL2. The database stores only its SHA-256 digest.
+- `supabase/functions/claim-student-account/index.ts` reserves a matching institution+matric+code tuple, creates an internal non-user-facing Auth alias, completes the claim and creates the Student membership. Failed completion attempts best-effort delete the orphan Auth user and release the reservation.
+- `supabase/functions/student-matric-login/index.ts` resolves matric server-side, applies IP+matric HMAC buckets, calls Supabase Auth and returns generic failed-login responses without returning the internal alias.
+- The database pgTAP file `supabase/tests/auth_roster_claim.test.sql` contains 22 synthetic-fixture assertions covering roster isolation, AAL2 claim issuance, cross-matric claim denial, concurrent reservation denial, claim consumption/reuse, rate limiting, and suspension propagation.
+
+**Verification status:** pending isolated CI result for the new migration and pgTAP file. No Edge Function has been deployed and no production secret has been created or changed. The existing deployed reminder function is untouched.
+
+### Activation blockers before any real use
+
+1. The Student login and claim forms, same-origin session-cookie handoff, Admin roster-import UI/API, claim display/revocation UI, and Admin-assisted recovery UI/API are not yet implemented.
+2. The new Edge Functions require `AUTH_RATE_LIMIT_HMAC_SECRET`. This is a production secret and cannot be created or changed without the owner's separate approval. No fallback bypass is permitted.
+3. The code currently expects `cf-connecting-ip`. Before enabling the function, verify the actual hosted ingress contract using a controlled echo test with a forged header. Do not use client-supplied `x-forwarded-for` as a fallback. Supabase documents the client-IP header in its API security guidance, but project-specific proxy behavior must be verified.
+4. The functions `claim-student-account` and `student-matric-login` are unauthenticated at the Supabase gateway because the student has no session yet. Their eventual function configuration must explicitly disable gateway JWT verification for those two functions only; their internal code must retain the claim-code/rate-limit checks. `issue-student-claim` must keep JWT verification enabled.
+5. FUADSI must approve matric normalization rules and provide the real roster source and out-of-band delivery/recovery procedure. The implementation currently expects an already normalized matric identifier; it does not guess the institution's normalization rules.
+6. Verify Supabase Auth accepts the reserved internal alias domain `students.classclock.invalid` for Admin-created users in the isolated Auth stack before use. No email is sent or used for recovery.
+7. Verify session refresh, access-token expiry, logout, password change and suspended-account behavior in both Next.js applications. Existing sessions must lose RLS access immediately after membership suspension, even if a JWT remains unexpired.
+
+The implementation is a foundation, not a completed authentication release. Do not enable registration, import real roster rows, create real accounts or distribute claim codes.
