@@ -30,7 +30,7 @@ export default async function OnboardingPage() {
       <p className="mt-4 text-base leading-7 text-neutral-600">
         Your account is authenticated. Add your matric number if you have it. It will remain pending until an authorized institution administrator verifies it.
       </p>
-      <div className="mt-8"><StudentOnboardingForm /></div>
+      <div className="mt-8"><StudentOnboardingForm initialMatricNumber={typeof userData.user.user_metadata?.matric_number === "string" ? userData.user.user_metadata.matric_number : ""} /></div>
       <p className="mt-5 text-sm leading-6 text-neutral-500">Until verification is complete, academic classes, courses, attendance, timetables and other institution data remain unavailable. Your account itself stays active.</p>
     </main>
   );
