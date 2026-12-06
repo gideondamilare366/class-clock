@@ -8,6 +8,11 @@ function json(body: unknown, status = 200) {
   });
 }
 
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function temporaryPassword(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   let binary = "";
@@ -86,6 +91,7 @@ Deno.serve(async (request: Request) => {
 
   const { error: proofError } = await service.rpc("record_student_password_reset_proof", {
     p_roster_id: roster.id,
+    p_temporary_password_hash: await sha256Hex(password),
   });
   if (proofError) {
     // Without this server-recorded hash proof, the Student cannot clear the reset lock.
