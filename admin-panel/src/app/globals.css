@@ -142,3 +142,40 @@ a:focus-visible,button:focus-visible{outline:3px solid #8eae3e;outline-offset:3p
 .mfa-notice{color:var(--green)}
 .mfa-error{color:#a22d2d}
 .mfa-footnote{margin:24px 0 0;padding-top:15px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.6}
+
+.roster-workspace{display:grid;gap:22px}
+.roster-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.roster-header h1{margin:4px 0 8px;font-size:clamp(28px,4vw,38px);letter-spacing:-1.2px;color:var(--forest)}
+.roster-header>div>p:last-child{max-width:620px;color:var(--muted);font-size:13px;line-height:1.7}
+.roster-panel,.claim-code-panel{padding:22px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.roster-panel-heading,.roster-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.roster-panel-heading h2,.claim-code-panel h2{margin:4px 0;font-size:20px;letter-spacing:-.4px;color:var(--forest)}
+.roster-help{color:var(--muted);font-size:12px;line-height:1.7}
+.roster-select-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.roster-select-grid label,.roster-file-label{display:grid;gap:7px;color:var(--forest);font-size:12px;font-weight:700}
+.roster-select-grid select,.roster-file-label+input,.roster-panel input[type=file]{min-height:42px;padding:9px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--forest);font-size:13px}
+.roster-panel input[type=file]{display:block;width:100%;margin-top:8px}
+.roster-preview{display:grid;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.roster-preview-heading span,.panel-code{color:var(--muted);font-size:10px;letter-spacing:1px}
+.roster-table-scroll{width:100%;overflow-x:auto;margin-top:14px}
+.roster-table-scroll table{width:100%;border-collapse:collapse;text-align:left;font-size:12px}
+.roster-table-scroll th{padding:11px 10px;border-bottom:1px solid var(--line);color:var(--muted);font-size:10px;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap}
+.roster-table-scroll td{padding:13px 10px;border-bottom:1px solid var(--line);color:var(--forest);vertical-align:middle}
+.roster-table-scroll td small{display:block;margin-top:4px;color:var(--muted)}
+.roster-row-actions,.roster-actions{display:flex;flex-wrap:wrap;gap:7px}
+.roster-row-actions button,.roster-actions button,.roster-preview>button,.roster-workspace .secondary-button,.roster-workspace .danger-button{min-height:34px;padding:0 11px;border:1px solid var(--forest);border-radius:5px;background:var(--forest);color:white;font-size:11px;font-weight:700;cursor:pointer}
+.roster-workspace .secondary-button{background:transparent;color:var(--forest)}
+.roster-workspace .danger-button{border-color:#a43c3c;background:#a43c3c}
+.roster-row-actions button:disabled,.roster-workspace button:disabled{opacity:.5;cursor:not-allowed}
+.roster-status{display:inline-block;padding:4px 7px;border-radius:4px;background:#edf1ed;color:var(--forest);font-size:10px;text-transform:capitalize;white-space:nowrap}
+.roster-status-suspended,.roster-status-revoked{background:#f7e9e9;color:#963333}
+.roster-status-claimed{background:#e7f2ea;color:#27633e}
+.roster-empty{padding:28px 10px;color:var(--muted);font-size:13px;line-height:1.7}
+.roster-notice,.roster-error{padding:12px 14px;border:1px solid var(--line);border-radius:6px;font-size:12px;line-height:1.6}
+.roster-notice{background:#edf5ef;color:#285b3c}
+.roster-error{background:#fff0f0;border-color:#f0caca;color:#922f2f}
+.claim-code-panel{display:grid;gap:10px;border-color:#d8c58e;background:#fffdf5}
+.claim-code-panel>code{display:block;overflow-wrap:anywhere;padding:15px;border:1px dashed #c9b77f;border-radius:5px;background:#fff;color:#3e341e;font-size:14px}
+.claim-code-panel>p{color:var(--muted);font-size:11px}
+.roster-workspace button:focus-visible,.roster-workspace select:focus-visible,.roster-workspace input:focus-visible{outline:3px solid #4b8f68;outline-offset:2px}
+@media(max-width:700px){.roster-header{display:grid}.roster-select-grid{grid-template-columns:1fr}.roster-panel,.claim-code-panel{padding:16px}.roster-table-scroll td{min-width:110px}.roster-row-actions{min-width:135px}}
