@@ -9,7 +9,7 @@
 
 The repository has useful Supabase foundations, but application-wide role-based access is not yet complete. The student and admin Next.js applications had session-refresh proxies but no server-side role guards on their main application routes.
 
-The matric-number login flow is deferred until the institution supplies verified student identity data. RBAC implementation can proceed using Supabase Auth user UUIDs and synthetic identities in isolated tests. Production provisioning and full login acceptance remain blocked until the institution's identity process is agreed.
+The roster-first matric-number authentication implementation now exists on the feature branch, including one-time claim codes, server-side matric resolution, opaque Auth aliases, generic login failures, rate limits, Admin AAL2 and Admin-assisted recovery. Activation remains blocked until FUADSI supplies verified roster data, confirms matric normalization, approves origins and the owner approves the required production secret.
 
 ## Findings
 
@@ -41,7 +41,7 @@ The RBAC branch now adds:
 - Scoped course, class, published timetable, timetable-entry and class-keynote read policies. Student reads are based on active class enrolments; representative reads are based on active class assignments.
 - SECURITY DEFINER lookup helpers in the private schema with a fixed empty search path and explicit authenticated-only execute grants. The timetable helper avoids recursive policy evaluation.
 
-The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The 26-test suite must pass on the updated branch before this finding can be closed.
+The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The updated RBAC test file declares 32 assertions and the authentication test file declares 45 assertions. The expanded suite's current-head pgTAP run remains pending after earlier test quoting/fixture-count failures were corrected.
 
 ### 3. Membership mutation governance — guard added; broader review remains
 
@@ -170,3 +170,28 @@ The Admin Panel now includes an institution-scoped Course Representative assignm
 The pgTAP suite contains 26 assertions, including active assignment revocation, loss of class access after revocation, revocation after membership suspension, revocation actor attribution and deletion denial. Latest isolated database test run: `47664439270`, 26 tests passed. Admin lint, typecheck, production build, dependency audit and frontend secret scan passed in run `47664489086`. Student quality and frontend secret scan passed in run `47664439270`.
 
 The migration remains unapplied to Gideon's live Supabase project. Explicit product-owner approval is still required before production application.
+
+
+## 6. Authentication implementation update — 6 December 2026
+
+The authentication design is no longer only deferred/planned. The feature branch now contains:
+- Roster-first student claim and matric login Edge Functions.
+- Single-use hashed claim codes with reservation, expiry, revocation and re-issue controls.
+- Opaque random internal Auth aliases; no matric or roster identifier is embedded in the alias.
+- Generic login failure shaping tested with Deno for unknown matric, wrong password, suspended account and Auth identity mismatch.
+- IP and matric HMAC rate buckets with backoff. The required HMAC secret is not configured.
+- Admin TOTP enrollment/verification, AAL2 route/API guards and database helper enforcement for Admin and Super Admin.
+- Admin CSV roster preview/import, claim issuance/revocation, suspension/reactivation and temporary-password reset UI/API.
+- Password-reset-required state that blocks Student data access through RLS until the Student completes a password change.
+
+The expanded pgTAP files declare 77 assertions (32 RBAC + 45 roster/authentication). A previous isolated migration run applied the candidate SQL through the password-reset RLS migration, but the pgTAP stage failed on test quoting and a stale fixture count. Those test defects have been corrected. Current-head pgTAP and full application quality checks remain pending.
+
+### Current security limitations
+
+- Supabase Auth session refresh/expiry and MFA enrollment have not yet been exercised end-to-end in the isolated Auth service.
+- Suspension immediately removes Student data access through RLS, but it does not cryptographically revoke an already-issued JWT. The existing token may remain valid until expiry; refresh/expiry integration tests are still required.
+- The managed ingress trust boundary for `cf-connecting-ip` has not been verified with a forged-header probe.
+- `APP_ALLOWED_ORIGINS` is not configured, and `AUTH_RATE_LIMIT_HMAC_SECRET` has not been created.
+- No real FUADSI roster rows, student accounts, claim codes or reset credentials have been created or delivered.
+- Storage object policy tests and the complete per-table read/write adversarial matrix remain open.
+
