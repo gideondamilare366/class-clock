@@ -1,0 +1,128 @@
+begin;
+
+create extension if not exists pgtap with schema extensions;
+
+select plan(18);
+
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+  ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'rep-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'student-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'admin-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rep-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'student-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'rep-suspended@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+
+insert into public.institutions (id, name, slug) values
+  ('20000000-0000-4000-8000-000000000001', 'Test Institution A', 'test-institution-a'),
+  ('20000000-0000-4000-8000-000000000002', 'Test Institution B', 'test-institution-b');
+
+insert into public.institution_memberships (id, institution_id, user_id, role, status) values
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'course_rep', 'active'),
+  ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'student', 'active'),
+  ('30000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 'admin', 'active'),
+  ('30000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000004', 'course_rep', 'active'),
+  ('30000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000005', 'student', 'active'),
+  ('30000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000006', 'course_rep', 'suspended');
+
+insert into public.courses (id, institution_id, code, title, credit_units) values
+  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'CSC201', 'Data Structures', 3),
+  ('40000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'MTH201', 'Discrete Mathematics', 2),
+  ('40000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', 'CSC202', 'Algorithms', 3);
+
+insert into public.classes (id, institution_id, course_id, name) values
+  ('50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'CSC201 A'),
+  ('50000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002', 'MTH201 A'),
+  ('50000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000003', 'CSC202 B');
+
+insert into public.enrollments (class_id, institution_id, student_id) values
+  ('50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'),
+  ('50000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005');
+
+insert into public.course_rep_assignments (
+  institution_id, class_id, course_rep_user_id, assigned_by
+) values
+  ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003'),
+  ('20000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000004'),
+  ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003');
+
+insert into public.timetables (id, institution_id, title, status) values
+  ('60000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'Published A', 'published');
+insert into public.timetable_entries (
+  timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at
+) values
+  ('60000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 1, '08:00', '10:00'),
+  ('60000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 2, '10:00', '12:00');
+
+insert into public.student_workspace_data (user_id, workspace_data)
+values (
+  '10000000-0000-4000-8000-000000000002',
+  '{"courses":[],"sessions":[],"tasks":[],"attendance":[],"exams":[],"habits":[]}'::jsonb
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+
+select is((select count(*)::int from public.courses), 1, 'Course Representative sees only the assigned course');
+select is((select count(*)::int from public.classes), 1, 'Course Representative sees only the assigned class');
+select is((select count(*)::int from public.timetable_entries), 1, 'Course Representative sees only timetable entries for assigned classes');
+select is((select count(*)::int from public.courses where institution_id = '20000000-0000-4000-8000-000000000002'), 0, 'Course Representative cannot read another institution');
+select is((select count(*)::int from public.student_workspace_data), 0, 'Course Representative cannot read another user workspace');
+select lives_ok(
+  $$insert into public.student_workspace_data (user_id, workspace_data)
+    values ('10000000-0000-4000-8000-000000000001', '{"courses":[],"sessions":[],"tasks":[],"attendance":[],"exams":[],"habits":[]}'::jsonb)$$,
+  'Course Representative can create their own private workspace'
+);
+select throws_ok(
+  $$insert into public.student_workspace_data (user_id, workspace_data)
+    values ('10000000-0000-4000-8000-000000000005', '{"courses":[],"sessions":[],"tasks":[],"attendance":[],"exams":[],"habits":[]}'::jsonb)$$,
+  '42501', null, 'Course Representative cannot create another user workspace'
+);
+
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+select is((select count(*)::int from public.courses), 1, 'Student sees only the course for their active enrollment');
+select is((select count(*)::int from public.classes), 1, 'Student sees only their enrolled class');
+select is((select count(*)::int from public.course_rep_assignments), 0, 'Student cannot inspect Course Representative assignments');
+select is((select count(*)::int from public.student_workspace_data), 1, 'Student sees only their own workspace row');
+
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$$,
+  'Institution Admin can assign an active Course Representative within their institution'
+);
+select throws_ok(
+  $$insert into public.institution_memberships (institution_id, user_id, role)
+    values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', 'admin')$$,
+  '42501', null, 'Institution Admin cannot grant another Admin role'
+);
+select throws_ok(
+  $$update public.institution_memberships set status = 'suspended'
+    where institution_id = '20000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000003'$$,
+  '42501', null, 'Institution Admin cannot modify their own membership'
+);
+select throws_ok(
+  $$update public.institution_memberships set user_id = '10000000-0000-4000-8000-000000000005'
+    where institution_id = '20000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000002'$$,
+  '42501', null, 'Institution Admin cannot reassign another user membership identity'
+);
+select throws_ok(
+  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000003')$$,
+  '42501', null, 'Institution Admin cannot assign a Student as Course Representative'
+);
+select throws_ok(
+  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+    values ('20000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003')$$,
+  '42501', null, 'Institution Admin cannot assign a Course Representative across institutions'
+);
+
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
+select is((select count(*)::int from public.classes), 0, 'Suspended Course Representative has no assigned class access');
+
+select * from finish();
+rollback;
