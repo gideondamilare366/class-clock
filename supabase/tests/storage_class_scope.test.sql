@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(21);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -83,6 +83,51 @@ select is((select count(*)::int from storage.objects where bucket_id = 'timetabl
   'AAL2 Institution Admin reads all timetable objects inside their institution only');
 select is((select count(*)::int from storage.objects where bucket_id = 'keynote-attachments'), 2,
   'AAL2 Institution Admin reads all keynote objects inside their institution only');
+select ok(
+  private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000001/new-timetable.pdf'
+  ),
+  'AAL2 Admin may write to an existing class inside their institution'
+);
+select ok(
+  not private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000003/foreign-class.pdf'
+  ),
+  'AAL2 Admin cannot write a class object under the wrong institution path'
+);
+select ok(
+  not private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000099/missing-class.pdf'
+  ),
+  'AAL2 Admin cannot write to a nonexistent class path'
+);
+select ok(
+  private.is_valid_admin_storage_write_path(
+    'keynote-attachments',
+    '92000000-0000-4000-8000-000000000001/public/institution-note.pdf'
+  ),
+  'AAL2 Admin may write institution-wide keynote attachments'
+);
+select ok(
+  not private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/public/invalid-timetable.pdf'
+  ),
+  'Timetable files cannot use the institution-wide keynote path'
+);
+
+set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
+select ok(
+  not private.is_valid_admin_storage_write_path(
+    'timetable-files',
+    '92000000-0000-4000-8000-000000000001/94000000-0000-4000-8000-000000000001/rep-upload.pdf'
+  ),
+  'Course Representative cannot write timetable objects even for an assigned class'
+);
 
 set local request.jwt.claim.sub = '91000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"91000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
