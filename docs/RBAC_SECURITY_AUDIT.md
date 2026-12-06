@@ -71,9 +71,9 @@ This is not proof that the policies are correct. An empty database cannot demons
 
 ### 6. CI verification
 
-The latest PR checks passed on head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7`:
+The latest completed PR checks on code head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7` passed before the test suite was expanded:
 - Student CI: ESLint, TypeScript, unit tests, production build, dependency audit, isolated Supabase migrations and pgTAP suite. [Run 47661388810](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810)
-- Supabase database job: all 21 RLS assertions passed in the isolated CI database. This run did not connect to Gideon's production project.
+- Supabase database job: the then-current 18 RLS assertions passed in the isolated CI database. Three additional denial assertions have since been added; the expanded 21-test suite is awaiting a fresh completed run.
 - Admin panel CI: lint, typecheck, production build and dependency audit. [Run 47661388833](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833)
 
 These checks verify the branch migration and tested policy behavior in an isolated environment. They do not mean the new migration has been applied to the live project.
@@ -151,7 +151,7 @@ No production database writes or migrations were performed during this re-inspec
 The following changes are committed on `feat/class-clock-rbac` and remain unmerged:
 - Explicit class-level Course Representative assignments and scoped read policies.
 - Membership identity/self-change trigger guard.
-- Eighteen pgTAP assertions for representative scope, student enrolment scope, workspace ownership and membership escalation.
+- Twenty-one pgTAP assertions are now defined for representative scope, student enrolment scope, workspace ownership, cross-institution membership changes and role-escalation denial. The 18-test predecessor passed; the expanded suite still requires a green run.
 - Isolated Supabase database CI job using the Supabase CLI and Docker-backed GitHub runner.
 - Private cloud workspace table, owner-only RLS, authenticated Route Handler, schema validation, and one-time localStorage import.
 - Student UI sync states and retry action. Admin preview notice now accurately describes the route-level RBAC foundation and the remaining data-workflow limitations.
