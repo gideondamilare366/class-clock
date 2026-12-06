@@ -80,9 +80,11 @@ export function StudentRosterManagement() {
     () => data.departments.filter((item) => item.institution_id === institutionId),
     [data.departments, institutionId],
   );
+  const selectedDepartmentId = departments.some((item) => item.id === departmentId)
+    ? departmentId
+    : departments[0]?.id ?? "";
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const response = await fetch("/api/student-roster", { cache: "no-store" });
       const result = await response.json() as RosterResponse & { error?: string };
@@ -101,12 +103,6 @@ export function StudentRosterManagement() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    if (!departments.some((item) => item.id === departmentId)) {
-      setDepartmentId(departments[0]?.id ?? "");
-    }
-  }, [departments, departmentId]);
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -154,7 +150,7 @@ export function StudentRosterManagement() {
   }
 
   async function importRoster() {
-    if (!institutionId || !departmentId || !preview.length) return;
+    if (!institutionId || !selectedDepartmentId || !preview.length) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -167,7 +163,7 @@ export function StudentRosterManagement() {
           action: "import",
           rows: preview.map((row) => ({
             institutionId,
-            departmentId,
+            departmentId: selectedDepartmentId,
             matricNumber: row.matricNumber,
             displayName: row.displayName,
           })),
@@ -241,7 +237,7 @@ export function StudentRosterManagement() {
           <h1>Student roster</h1>
           <p>Import approved student records, issue single-use claims and manage account status.</p>
         </div>
-        <button type="button" className="secondary-button" onClick={() => void load()} disabled={loading || busy}>Refresh</button>
+        <button type="button" className="secondary-button" onClick={() => void load()} disabled={loading || busy} onClick={() => { setLoading(true); void load(); }}>Refresh</button>
       </header>
 
       {notice && <p className="roster-notice" role="status" aria-live="polite">{notice}</p>}
@@ -287,13 +283,13 @@ export function StudentRosterManagement() {
             </select>
           </label>
           <label>Department
-            <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} disabled={busy || !departments.length}>
+            <select value={selectedDepartmentId} onChange={(event) => setDepartmentId(event.target.value)} disabled={busy || !departments.length}>
               {departments.map((item) => <option key={item.id} value={item.id}>{item.name}{item.code ? ` · ${item.code}` : ""}</option>)}
             </select>
           </label>
         </div>
         <label className="roster-file-label" htmlFor="roster-csv">Choose CSV file</label>
-        <input id="roster-csv" type="file" accept=".csv,text/csv" onChange={readFile} disabled={busy || !institutionId || !departmentId} />
+        <input id="roster-csv" type="file" accept=".csv,text/csv" onChange={readFile} disabled={busy || !institutionId || !selectedDepartmentId} />
         {fileName && <p className="roster-help">Selected: {fileName}</p>}
         {preview.length > 0 && (
           <div className="roster-preview">
@@ -305,7 +301,7 @@ export function StudentRosterManagement() {
               </table>
             </div>
             {preview.length > 5 && <p className="roster-help">Showing the first five rows only.</p>}
-            <button type="button" onClick={() => void importRoster()} disabled={busy || !institutionId || !departmentId}>
+            <button type="button" onClick={() => void importRoster()} disabled={busy || !institutionId || !selectedDepartmentId}>
               {busy ? "Importing…" : `Import ${preview.length} roster rows`}
             </button>
           </div>
