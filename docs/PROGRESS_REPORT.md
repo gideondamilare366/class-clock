@@ -69,7 +69,7 @@ No candidate migration has been applied to the live Supabase project. No product
 - Expanded Course Representative/RBAC tests to 37 assertions covering class and institution scope, revocation, suspension, duplicate assignment, immutable assignment identity, deletion denial, audit-history immutability, and Super Admin visibility.
 - Added 27 email-first authentication assertions for confirmed email, optional matric, duplicate matric, pending/verified access, AAL2, self-verification, cross-institution verification, and audit events.
 - Added 10 Storage authorization assertions.
-- Expanded runtime privilege tests to 21 assertions.
+- Expanded runtime privilege tests to 24 assertions.
 - Total candidate pgTAP assertions: 95.
 - Added OAuth redirect helper tests.
 
@@ -83,7 +83,7 @@ Required current-head checks:
 2. Admin ESLint, TypeScript, production build, dependency audit, frontend secret scan.
 3. Deno check for the remaining deployed reminder function.
 4. Fresh isolated Supabase migration run across the six baselines plus all five candidate migrations.
-5. All 95 pgTAP assertions.
+5. All 98 pgTAP assertions.
 6. Review of the resulting CI logs for SQL errors, RLS failures, missing types, and build warnings.
 
 ## Remaining blockers
