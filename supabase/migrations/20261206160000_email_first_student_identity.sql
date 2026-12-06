@@ -153,8 +153,9 @@ begin
     raise exception 'Administrator MFA is required' using errcode = '42501';
   end if;
 
-  if p_method not in ('admin_roster_review', 'institution_registry') then
-    raise exception 'Unsupported verification method' using errcode = '22023';
+  if p_verified is null or p_method is null
+    or p_method not in ('admin_roster_review', 'institution_registry') then
+    raise exception 'A valid verification decision and method are required' using errcode = '22023';
   end if;
 
   select * into target
