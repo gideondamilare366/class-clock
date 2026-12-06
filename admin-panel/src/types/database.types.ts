@@ -915,7 +915,11 @@ export type Database = {
         Returns: { roster_id: string; auth_user_id: string; auth_login_email: string; password_reset_required: boolean }[]
       }
       record_student_password_reset_proof: {
-        Args: { p_roster_id: string }
+        Args: { p_roster_id: string; p_temporary_password_hash: string }
+        Returns: boolean
+      }
+      validate_student_password_reset: {
+        Args: { p_roster_id: string; p_new_password_hash: string }
         Returns: boolean
       }
       mark_student_password_reset: {
@@ -923,7 +927,7 @@ export type Database = {
         Returns: string
       }
       complete_student_password_reset: {
-        Args: Record<PropertyKey, never>
+        Args: { p_roster_id: string; p_auth_user_id: string }
         Returns: boolean
       }
       get_my_password_reset_status: {
