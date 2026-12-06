@@ -163,11 +163,11 @@ select throws_ok(
   'Admin cannot claim external registry verification without a trusted integration'
 );
 select throws_ok(
-  $select public.verify_student_matric_number(
+  $evidence$select public.verify_student_matric_number(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000003'),
-      true, 'admin_roster_review', '   ')$,
+      true, 'admin_roster_review', '   ')$evidence$,
   '22023', null,
   'Admin cannot record a verification decision without a meaningful evidence reference'
 );
