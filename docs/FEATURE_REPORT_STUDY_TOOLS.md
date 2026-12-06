@@ -66,7 +66,7 @@
 - New exam and habit records are stored in browser localStorage only. Do not store sensitive student records there; data is not yet account-bound or synchronized.
 - No service-role key or privileged Supabase credential was added to browser code.
 - Dependency vulnerabilities remain unresolved; do not merge while critical/high advisories remain.
-- The reminder Edge Function must continue to rely on Supabase's JWT verification at the Edge gateway. Its decoded role check is not a substitute for JWT signature verification; verify `verify_jwt` remains enabled in deployed function configuration before enabling scheduled invocation.
+- Live Supabase review: the `dispatch-reminders` Edge Function is ACTIVE and reports `verify_jwt: true`; the project security advisor completed with no findings at review time. Keep this gateway JWT verification enabled. The function's decoded role check is only an additional role gate, not a substitute for signature verification.
 
 ## Verification status
 
