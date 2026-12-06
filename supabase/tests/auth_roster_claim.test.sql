@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(42);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -221,6 +221,18 @@ select throws_ok(
 );
 
 reset role;
+set local role service_role;
+select is(
+  (select count(*)::int from public.resolve_student_login(
+    '72000000-0000-4000-8000-000000000001', 'TEST-MATRIC-A'
+  )),
+  0,
+  'Suspended roster account is excluded from matric login resolution'
+);
+
+reset role;
+
+reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
@@ -240,15 +252,43 @@ select is(
   'Reactivated Student session regains only its own workspace access'
 );
 
+
 reset role;
-set local role service_role;
-select is(
-  (select count(*)::int from public.resolve_student_login(
-    '72000000-0000-4000-8000-000000000001', 'TEST-MATRIC-A'
-  )),
-  0,
-  'Suspended roster account is excluded from matric login resolution'
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000003';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}';
+select throws_ok(
+  $stmt$select public.mark_student_password_reset('74000000-0000-4000-8000-000000000001')$stmt$,
+  '42501', null, 'Student cannot invoke Admin-assisted password recovery'
 );
+
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select is(
+  public.mark_student_password_reset('74000000-0000-4000-8000-000000000001')::text,
+  '71000000-0000-4000-8000-000000000004',
+  'AAL2 Admin can initiate recovery for an institution-scoped Student'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
+select ok((select public.get_my_password_reset_status()), 'Student can inspect only their own password-reset requirement');
+select is(
+  (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
+  0,
+  'Student data access is blocked while password reset is required'
+);
+select ok(public.complete_student_password_reset(), 'Student can complete their own password reset');
+select ok(not (select public.get_my_password_reset_status()), 'Password-reset requirement clears after completion');
+select is(
+  (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
+  1,
+  'Student data access resumes only after password reset completion'
+);
+
+
 
 
 reset role;
