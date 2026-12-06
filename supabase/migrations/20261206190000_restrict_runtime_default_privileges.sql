@@ -30,7 +30,7 @@ revoke execute on function private.guard_matric_verification_fields() from publi
 -- Keep only the two authenticated RPC entry points needed by the approved
 -- Student onboarding and institution verification flows.
 grant execute on function public.register_student_membership(uuid, text) to authenticated;
-grant execute on function public.verify_student_matric_number(uuid, boolean, text) to authenticated;
+grant execute on function public.verify_student_matric_number(uuid, boolean, text, text) to authenticated;
 
 -- Existing private helpers have explicit grants in their owning migrations.
 revoke all privileges on all functions in schema private from public, anon;
