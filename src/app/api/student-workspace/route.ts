@@ -11,8 +11,10 @@ const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
 async function getAuthenticatedUserId() {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  // getUser verifies the session with Supabase Auth rather than relying only on
+  // locally verified JWT claims for this read/write endpoint.
+  const { data, error } = await supabase.auth.getUser();
+  const userId = data.user?.id;
 
   if (error || typeof userId !== "string" || userId.length === 0) {
     return { supabase, userId: null };
