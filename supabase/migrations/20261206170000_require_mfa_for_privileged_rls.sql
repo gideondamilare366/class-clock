@@ -96,3 +96,12 @@ comment on function private.is_super_admin() is
   'Returns true only for an active Super Admin session at AAL2. The role and platform scope are preserved.';
 comment on function private.is_institution_admin(uuid) is
   'Returns true only for an active institution Admin or Super Admin session at AAL2.';
+
+-- Users may inspect only their own platform-role row before MFA so the
+-- dedicated MFA setup page can determine whether they are an Admin/Super Admin.
+-- This grants no platform privileges and exposes no other user's role.
+drop policy if exists platform_roles_read_self_for_mfa on public.platform_roles;
+create policy platform_roles_read_self_for_mfa
+on public.platform_roles for select to authenticated
+using (user_id = (select auth.uid()));
+
