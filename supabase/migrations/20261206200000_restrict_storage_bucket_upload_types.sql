@@ -1,40 +1,29 @@
--- Restrict private bucket uploads to the file types required by Class Clock.
--- Storage MIME allowlists are defense in depth; future upload endpoints must
--- still validate file content and must not trust a client-supplied Content-Type.
-do $guard$
-begin
-  if (select count(*) from storage.buckets
-      where id in ('avatars', 'timetable-files', 'keynote-attachments')) <> 3 then
-    raise exception 'Expected Class Clock Storage buckets are missing';
-  end if;
-end;
-$guard$;
-
-update storage.buckets
-set public = false,
-    file_size_limit = 5242880,
-    allowed_mime_types = array[
-      'image/jpeg',
-      'image/png',
-      'image/webp'
-    ]::text[]
-where id = 'avatars';
-
-update storage.buckets
-set public = false,
-    file_size_limit = 10485760,
-    allowed_mime_types = array[
-      'application/pdf',
-      'image/jpeg',
-      'image/png',
-      'image/webp'
-    ]::text[]
-where id = 'timetable-files';
-
-update storage.buckets
-set public = false,
-    file_size_limit = 20971520,
-    allowed_mime_types = array[
+-- Ensure the private Class Clock buckets exist in local and hosted projects,
+-- then enforce narrow MIME allowlists and explicit size caps.
+-- MIME allowlists are defense in depth; upload handlers must validate content.
+insert into storage.buckets (
+  id, name, public, file_size_limit, allowed_mime_types
+) values
+  (
+    'avatars',
+    'avatars',
+    false,
+    5242880,
+    array['image/jpeg', 'image/png', 'image/webp']::text[]
+  ),
+  (
+    'timetable-files',
+    'timetable-files',
+    false,
+    10485760,
+    array['application/pdf', 'image/jpeg', 'image/png', 'image/webp']::text[]
+  ),
+  (
+    'keynote-attachments',
+    'keynote-attachments',
+    false,
+    20971520,
+    array[
       'application/pdf',
       'image/jpeg',
       'image/png',
@@ -45,4 +34,10 @@ set public = false,
       'text/csv',
       'text/plain'
     ]::text[]
-where id = 'keynote-attachments';
+  )
+on conflict (id) do update
+set name = excluded.name,
+    public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types,
+    updated_at = now();
