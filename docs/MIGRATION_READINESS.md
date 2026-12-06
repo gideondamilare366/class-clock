@@ -119,7 +119,7 @@ Migration 200000: Storage upload restrictions
 
 - Creates or updates avatars, timetable-files, and keynote-attachments as private buckets, so clean local Supabase stacks and the hosted project use the same configuration.
 - Restricts avatars to JPEG, PNG, and WebP.
-- Restricts timetable uploads to PDF and supported raster images.
+- Restricts timetable uploads to PDF, supported raster images, non-macro XLSX, and CSV.
 - Restricts keynote attachments to PDF, supported raster images, Office Open XML, CSV, and plain text.
 - Preserves 5/10/20 MiB per-bucket size limits.
 - The live buckets contained zero objects at the read-only audit.
