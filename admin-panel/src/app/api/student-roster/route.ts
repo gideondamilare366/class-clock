@@ -145,6 +145,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Import between 1 and ${MAX_IMPORT_ROWS} rows at a time.` }, { status: 400 });
     }
 
+    const pilotInstitutionId = process.env.CLASS_CLOCK_PILOT_INSTITUTION_ID;
+    const pilotDepartmentId = process.env.CLASS_CLOCK_PILOT_DEPARTMENT_ID;
+    if (!pilotInstitutionId || !pilotDepartmentId || !UUID.test(pilotInstitutionId) || !UUID.test(pilotDepartmentId)) {
+      return NextResponse.json({ error: "FUADSI Computer Science provisioning is not configured. No roster import is allowed yet." }, { status: 503 });
+    }
+
     const seen = new Set<string>();
     const importBatchId = crypto.randomUUID();
     const rows: Array<{
@@ -169,6 +175,7 @@ export async function POST(request: NextRequest) {
         typeof institutionId !== "string" || !UUID.test(institutionId) ||
         typeof departmentId !== "string" || !UUID.test(departmentId) ||
         !context.institutionIds.includes(institutionId) ||
+        institutionId !== pilotInstitutionId || departmentId !== pilotDepartmentId ||
         matricNumber.length < 2 || matricNumber.length > 64 ||
         displayName.length > 120
       ) {
