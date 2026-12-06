@@ -16,7 +16,14 @@ insert into storage.buckets (
     'timetable-files',
     false,
     10485760,
-    array['application/pdf', 'image/jpeg', 'image/png', 'image/webp']::text[]
+    array[
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'text/csv'
+    ]::text[]
   ),
   (
     'keynote-attachments',
