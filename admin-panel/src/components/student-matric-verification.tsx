@@ -13,6 +13,7 @@ export function StudentMatricVerification() {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [evidenceById, setEvidenceById] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,7 +50,12 @@ export function StudentMatricVerification() {
 
   async function decide(item: PendingRequest, verified: boolean) {
     const action = verified ? "Verify" : "Reject";
-    if (!window.confirm(action + " " + item.matricNumber + " for " + item.fullName + "? This decision will be audit logged.")) return;
+    const evidenceReference = (evidenceById[item.id] ?? "").trim();
+    if (evidenceReference.length < 8 || evidenceReference.length > 500) {
+      setError("Enter an evidence reference between 8 and 500 characters before deciding.");
+      return;
+    }
+    if (!window.confirm(action + " " + item.matricNumber + " for " + item.fullName + "? The evidence reference will be audit logged.")) return;
     setBusyId(item.id);
     setError("");
     setNotice("");
@@ -57,11 +63,12 @@ export function StudentMatricVerification() {
       const response = await fetch("/api/matric-verification", {
         method: "POST", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ membershipId: item.id, verified, method: "admin_roster_review" }),
+        body: JSON.stringify({ membershipId: item.id, verified, method: "admin_roster_review", evidenceReference }),
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Verification decision failed.");
       setPending((current) => current.filter((row) => row.id !== item.id));
+      setEvidenceById((current) => { const next = { ...current }; delete next[item.id]; return next; });
       setNotice(verified
         ? "Matric number verified for " + item.fullName + ". Academic access is now eligible under normal enrollment and RLS rules."
         : "Matric number rejected for " + item.fullName + ". Academic access remains locked.");
@@ -79,7 +86,7 @@ export function StudentMatricVerification() {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">IDENTITY CONTROL</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">Matric verification</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600">
-            Compare student-submitted matric numbers against an institution-approved source before deciding. Email or Google verification does not prove institutional identity. Every decision is checked by the database and audit logged.
+            Compare student-submitted matric numbers against an institution-approved source before deciding. Record the source and reference ID, not sensitive personal details. Email or Google verification does not prove institutional identity. Every decision is checked by the database and audit logged.
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading || Boolean(busyId)}
@@ -106,6 +113,15 @@ export function StudentMatricVerification() {
                     <p className="mt-1 break-all font-mono text-sm text-neutral-800">{item.matricNumber}</p>
                     <p className="mt-1 text-xs text-neutral-500">{item.institutionName} · {item.departmentName}</p>
                     <p className="mt-1 text-xs text-neutral-400">Submitted {new Date(item.submittedAt).toLocaleString()}</p>
+                    <label htmlFor={"evidence-" + item.id} className="mt-3 block text-xs font-semibold text-neutral-700">Evidence reference (required)</label>
+                    <input
+                      id={"evidence-" + item.id}
+                      value={evidenceById[item.id] ?? ""}
+                      onChange={(event) => setEvidenceById((current) => ({ ...current, [item.id]: event.target.value }))}
+                      maxLength={500}
+                      placeholder="Approved source name and record/reference ID"
+                      className="mt-1 w-full max-w-xl rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15"
+                    />
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={Boolean(busyId)} onClick={() => void decide(item, true)}
