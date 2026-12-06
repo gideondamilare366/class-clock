@@ -31,6 +31,11 @@
 - Keep yesterday's streak alive until the current day ends.
 - Prevent duplicate habit names.
 
+### Admin build and dependency repair
+- Fixed the Admin production build failure by declaring `@tailwindcss/postcss` in the Admin app and adding its own PostCSS config.
+- Generated and committed an Admin-specific package lockfile.
+- Updated Admin CI to use `npm ci` and run a high-severity dependency audit.
+
 ### Admin opportunity moderation foundation
 - Added an Opportunities destination to the Institution Admin navigation.
 - Defined the moderation/publishing responsibility and privacy boundary in the Admin section preview.
