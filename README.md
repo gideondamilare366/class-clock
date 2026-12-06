@@ -9,7 +9,7 @@ The repository contains two separately maintained Next.js applications that shar
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The repository includes separate Student and Admin applications, server-side role checks, Course Representative assignment/revocation, roster-first matric authentication, Admin MFA, one-time claims, suspension/reactivation and Admin-assisted password recovery. These workflows are implemented on the feature branch but are not production-activated: no real roster has been imported, no student accounts or claim codes have been created, and the candidate migrations have not been applied to Gideon's live Supabase project.
+> **Project status:** Active development. The repository includes separate Student and Admin applications, server-side role checks, Course Representative assignment/revocation, an authentication prototype currently using roster-first matric claims (superseded; redesign required), Admin MFA, suspension/reactivation and Admin-assisted password recovery. These workflows are implemented on the feature branch but are not production-activated: no real roster has been imported, no student accounts or claim codes have been created, and the candidate migrations have not been applied to Gideon's live Supabase project.
 
 ## Contents
 
@@ -115,7 +115,7 @@ Security is enforced at more than the UI layer:
 
 **Supabase project:** Gideon's Class Clock project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Use this project only. Do not substitute a personal Supabase project.
 
-The candidate migration sequence is:
+The historical candidate migration sequence is not approved for production as written. In particular, the roster-first authentication migration conflicts with the approved email/password + Google design. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The current candidate migration sequence is:
 
 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
 2. `supabase/migrations/20261206160000_roster_claim_authentication.sql`
