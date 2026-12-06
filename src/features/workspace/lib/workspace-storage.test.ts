@@ -123,6 +123,21 @@ describe("workspace storage", () => {
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
   });
 
+  it("rejects impossible calendar dates in attendance records", () => {
+    const invalid = JSON.stringify({
+      ...legacyWorkspace,
+      attendance: [{
+        id: "a1",
+        sessionId: "s1",
+        courseId: "c1",
+        date: "2026-02-31",
+        status: "present",
+      }],
+    });
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
+    expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+  });
+
   it("uses a versioned storage key and preserves the v1 migration key", () => {
     expect(WORKSPACE_STORAGE_KEY).toBe("class-clock.student-workspace.v2");
     expect(LEGACY_WORKSPACE_STORAGE_KEY).toBe("class-clock.student-workspace.v1");
