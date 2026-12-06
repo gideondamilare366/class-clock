@@ -570,6 +570,63 @@ revoke all on function public.resolve_student_login(uuid, text) from public, ano
 grant execute on function public.resolve_student_login(uuid, text) to service_role;
 
 
+create table if not exists private.student_password_reset_proofs (
+  roster_id uuid primary key references public.student_roster(id) on delete cascade,
+  temp_password_hash text not null,
+  recorded_at timestamptz not null default now()
+);
+
+revoke all on private.student_password_reset_proofs from public, anon, authenticated;
+
+create or replace function public.record_student_password_reset_proof(p_roster_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  target_user uuid;
+  current_hash text;
+begin
+  if (select auth.role()) <> 'service_role' then
+    raise exception 'Trusted Auth service is required'
+      using errcode = '42501';
+  end if;
+
+  select r.auth_user_id into target_user
+    from public.student_roster r
+   where r.id = p_roster_id
+     and r.status = 'claimed'
+     and r.password_reset_required = true;
+
+  if target_user is null then
+    raise exception 'Password reset is not pending'
+      using errcode = '42501';
+  end if;
+
+  select encode(extensions.digest(u.encrypted_password, 'sha256'), 'hex')
+    into current_hash
+    from auth.users u
+   where u.id = target_user;
+
+  if current_hash is null then
+    raise exception 'Auth password hash is unavailable'
+      using errcode = '42501';
+  end if;
+
+  insert into private.student_password_reset_proofs (roster_id, temp_password_hash)
+  values (p_roster_id, current_hash)
+  on conflict (roster_id) do update
+    set temp_password_hash = excluded.temp_password_hash,
+        recorded_at = now();
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.record_student_password_reset_proof(uuid) from public, anon, authenticated;
+grant execute on function public.record_student_password_reset_proof(uuid) to service_role;
+
 create or replace function public.mark_student_password_reset(p_roster_id uuid)
 returns uuid
 language plpgsql
@@ -600,6 +657,8 @@ begin
      set password_reset_required = true
    where id = p_roster_id;
 
+  delete from private.student_password_reset_proofs where roster_id = p_roster_id;
+
   insert into public.audit_logs (
     institution_id, actor_id, action, entity_type, entity_id, details
   ) values (
@@ -623,6 +682,8 @@ as $function$
 declare
   actor uuid := (select auth.uid());
   target public.student_roster%rowtype;
+  temporary_hash text;
+  current_hash text;
 begin
   if actor is null then
     raise exception 'Authentication is required' using errcode = '42501';
@@ -639,9 +700,27 @@ begin
     return false;
   end if;
 
+  select proof.temp_password_hash into temporary_hash
+    from private.student_password_reset_proofs proof
+   where proof.roster_id = target.id;
+
+  select encode(extensions.digest(u.encrypted_password, 'sha256'), 'hex')
+    into current_hash
+    from auth.users u
+   where u.id = actor;
+
+  -- A client cannot clear the reset flag merely by calling this RPC.
+  -- Auth's stored password hash must differ from the temporary-password hash
+  -- recorded by the trusted Admin Edge Function after it set the temp password.
+  if temporary_hash is null or current_hash is null or current_hash = temporary_hash then
+    return false;
+  end if;
+
   update public.student_roster
      set password_reset_required = false
    where id = target.id;
+
+  delete from private.student_password_reset_proofs where roster_id = target.id;
 
   insert into public.audit_logs (
     institution_id, actor_id, action, entity_type, entity_id, details
