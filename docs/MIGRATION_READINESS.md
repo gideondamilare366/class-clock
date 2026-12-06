@@ -196,3 +196,16 @@ The three buckets are private, but current timetable/keynote read policies autho
 4. Review and test class-aware Storage object access.
 5. Rerun the complete current-head Student/Admin/Edge Function/database CI.
 6. Only after those gates pass, prepare the exact live migration approval request. No production SQL writes have been performed.
+
+
+## Runtime privilege migration CI result — 6 December 2026
+
+The initial isolated CI attempt failed at the attempt to change default privileges for `supabase_admin`. The CI migration role does not have permission to change that role's defaults. The unsupported statements were removed; the candidate now changes defaults only for the migration owner (`postgres`).
+
+At feature branch commit `32126b41a37ef2b6ca100e430ce3bf5a761a573a`, all four GitHub check runs completed successfully:
+- Supabase migrations and RLS tests: passed.
+- Deno type checks: passed.
+- Student/Admin quality: passed.
+- Additional quality job: passed.
+
+This validates the candidate migration and test sequence in the isolated GitHub Actions Supabase stack. It does **not** prove the production project's object-owner/default-ACL setup is identical. Before production use, re-check the live grants and default ACLs after applying only with explicit approval. The migration remains unapplied to the live database.
