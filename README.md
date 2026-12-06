@@ -9,7 +9,7 @@ The repository contains two separately maintained Next.js applications that shar
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The repository includes separate Student and Admin applications, server-side role checks, Course Representative assignment/revocation, an authentication prototype currently using roster-first matric claims (superseded; redesign required), Admin MFA, suspension/reactivation and Admin-assisted password recovery. These workflows are implemented on the feature branch but are not production-activated: no real roster has been imported, no student accounts or claim codes have been created, and the candidate migrations have not been applied to Gideon's live Supabase project.
+> **Project status:** Active development. The candidate branch now contains email/password and Google Student authentication, optional institution-scoped matric onboarding, AAL2 Admin verification, Course Representative assignment/revocation, class-scoped Storage policies, and expanded security tests. These changes are not production-activated: no real student data has been imported, no Auth settings or secrets have been changed, and no candidate migration has been applied to Gideon's live Supabase project. The exact latest CI run and owner-level supabase_admin ACL operation remain pending.
 
 ## Contents
 
@@ -56,7 +56,7 @@ The separate application provides institution-level administration and platform 
 
 The assignment workflow does **not** create accounts, invent matric numbers or provision memberships. It operates on existing verified memberships only.
 
-The Admin app also contains a roster operations page at `/admin/students` for institution-approved CSV preview/import, one-time claim issuance/revocation, suspension/reactivation and audited temporary-password recovery. Privileged routes and mutations require AAL2 TOTP verification. Super Admin remains a distinct platform role with its existing architecture and permissions.
+The Admin app contains a matric-verification queue at `/admin/students`. Authorized AAL2 administrators can review pending matric submissions and verify or reject them through a database-enforced, institution-scoped RPC with audit logging. Privileged routes and mutations require AAL2 verification. Super Admin remains a distinct platform role with its existing architecture and permissions.
 
 ## Repository structure
 
@@ -115,14 +115,15 @@ Security is enforced at more than the UI layer:
 
 **Supabase project:** Gideon's Class Clock project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Use this project only. Do not substitute a personal Supabase project.
 
-The historical candidate migration sequence is not approved for production as written. In particular, the roster-first authentication migration conflicts with the approved email/password + Google design. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The current candidate migration sequence is:
+The candidate migration sequence implements the approved email/password + Google design, verified matric access gate, class-scoped Storage rules, and runtime privilege restrictions. It remains unapproved for production pending CI, owner-level ACL hardening, Auth configuration, and institution verification evidence. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The candidate migration sequence is:
 
 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
-2. `supabase/migrations/20261206160000_roster_claim_authentication.sql`
+2. `supabase/migrations/20261206160000_email_first_student_identity.sql`
 3. `supabase/migrations/20261206170000_require_mfa_for_privileged_rls.sql`
-4. `supabase/migrations/20261206180000_block_student_data_until_password_reset.sql`
+4. `supabase/migrations/20261206180000_require_verified_matric_and_class_storage_scope.sql`
+5. `supabase/migrations/20261206190000_restrict_runtime_default_privileges.sql`
 
-None has been applied to the live project. The complete current-head isolated migration/pgTAP run is still required. Production application requires explicit approval naming the target project and exact migration sequence.
+None has been applied to the live project. The exact current-head isolated migration/pgTAP run and all Student/Admin quality checks are still required. Production application requires explicit approval naming the target project and exact migration sequence.
 
 Read [Supabase Architecture](docs/SUPABASE_ARCHITECTURE.md) and [Architecture](docs/ARCHITECTURE.md) for the detailed design and rollout notes.
 
@@ -225,7 +226,7 @@ supabase stop --no-backup
 
 If the local Supabase configuration has not yet been initialized, initialize the local CLI configuration before starting the stack. Review the migration sequence and test environment before running database commands.
 
-The CI database job starts an isolated Supabase environment, applies repository migrations and runs the pgTAP suite. The current pgTAP suites declare 81 assertions across Course Representative/RBAC and roster/authentication flows, including checks for:
+The CI database job starts an isolated Supabase environment, applies repository migrations and runs the pgTAP suite. The candidate pgTAP suites declare 86 assertions across RBAC, email-first authentication, Storage isolation and runtime privileges, including checks for:
 
 - Assigned Course Representative access scope.
 - Cross-institution and cross-user denial.
@@ -234,8 +235,12 @@ The CI database job starts an isolated Supabase environment, applies repository 
 - Revocation after representative suspension.
 - Correct recording of the revoking administrator.
 - Denial of assignment deletion.
+- Optional matric onboarding, duplicate matric denial, email confirmation and AAL2 verification.
+- Pending/unverified Student academic-data denial and institution-scoped verification.
+- Class-scoped Storage reads, cross-institution denial and anonymous access denial.
+- Runtime table, sequence, function and default ACL restrictions.
 
-**Never apply migrations to the live Supabase project without explicit approval naming the target project and exact migration sequence.** A passing local test is not production approval. The Edge Functions also require `APP_ALLOWED_ORIGINS` and the production secret `AUTH_RATE_LIMIT_HMAC_SECRET`; neither is configured in this work.
+**Never apply migrations to the live Supabase project without explicit approval naming the target project and exact migration sequence.** A passing local test is not production approval. The old public roster/claim/matric-login Edge Functions have been removed. The remaining reminder dispatcher has its own operational configuration and is not part of the Student authentication flow.
 
 ## Current implementation status
 
@@ -247,11 +252,11 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Server-side role and route protection | Implemented in the current RBAC branch |
 | Course Representative assign/revoke workflow | Implemented in the current RBAC branch; awaits live migration |
 | Student workspace cloud persistence | Implemented in the current RBAC branch; awaits live migration |
-| RBAC and authentication database tests | 81 pgTAP assertions declared; current-head rerun pending |
-| Student and Admin CI checks | Prior head passed; current expanded head must pass all quality gates again |
+| RBAC, auth, Storage and privilege tests | 86 pgTAP assertions declared; exact current-head rerun pending |
+| Student and Admin CI checks | Earlier heads passed; exact current head must pass all quality gates again |
 | Frontend secret scanning | Included in both application CI workflows |
-| Matric-number login, claim and recovery code | Implemented on branch; activation blocked pending FUADSI roster, normalization approval, origins and HMAC secret |
-| Production RBAC/auth migrations | Not applied; four-migration approval gate required |
+| Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
+| Production RBAC/auth migrations | Not applied; five-migration approval gate required |
 | Production launch | Not declared ready |
 
 For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
@@ -294,4 +299,4 @@ Core rules:
 Do not claim a feature, integration, test, deployment or production change is complete unless it has actually been verified.
 
 
-**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. A candidate least-privilege migration (`20261206190000_restrict_runtime_default_privileges.sql`) and pgTAP tests have been added on `fix/auth-migration-reconciliation`. They are not production-applied and still require isolated CI verification. The current Storage read policies also need class-aware scope.
+**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. The candidate least-privilege migration and class-scoped Storage policies are now in `feat/class-clock-rbac` with pgTAP coverage. The postgres defaults are restricted in the candidate migration. The separate supabase_admin defaults require an owner-level operation in `supabase/operations/restrict_supabase_admin_default_privileges.sql`; it has not been executed. No production changes have been made.
