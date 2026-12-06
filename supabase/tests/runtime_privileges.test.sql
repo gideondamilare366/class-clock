@@ -163,6 +163,19 @@ select ok(
 );
 
 select ok(
+  not has_table_privilege('authenticated', 'public.audit_logs', 'INSERT'),
+  'Authenticated clients cannot append fabricated audit events directly'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.audit_logs', 'UPDATE'),
+  'Authenticated clients cannot rewrite audit history'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.audit_logs', 'DELETE'),
+  'Authenticated clients cannot delete audit history'
+);
+
+select ok(
   not exists (
     select 1 from pg_tables
     where schemaname = 'public' and tableowner <> 'postgres'
