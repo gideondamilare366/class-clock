@@ -84,6 +84,14 @@ Deno.serve(async (request: Request) => {
     return json({ error: "The account is locked to password recovery, but the temporary credential could not be issued. Retry or escalate to the project owner." }, 503);
   }
 
+  const { error: proofError } = await service.rpc("record_student_password_reset_proof", {
+    p_roster_id: roster.id,
+  });
+  if (proofError) {
+    // Without this server-recorded hash proof, the Student cannot clear the reset lock.
+    return json({ error: "The temporary password was set, but reset verification could not be recorded. Retry through the administrator." }, 503);
+  }
+
   // This credential is returned once to the authenticated Admin for delivery
   // through the institution's approved out-of-band channel. Never log it.
   return json({ temporaryPassword: password }, 201);
