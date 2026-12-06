@@ -107,15 +107,9 @@ select ok(
 );
 
 select ok(
-  not exists (
-    select 1
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public'
-      and c.relkind in ('r', 'p')
-      and not has_table_privilege('authenticated', c.oid, 'SELECT')
-  ),
-  'authenticated retains SELECT grants on all RLS-protected public application tables'
+  not has_table_privilege('authenticated', 'public.student_claim_codes', 'SELECT')
+  and not has_table_privilege('authenticated', 'public.auth_rate_limits', 'SELECT'),
+  'authenticated cannot read sensitive claim digests or rate-limit buckets'
 );
 
 select ok(
