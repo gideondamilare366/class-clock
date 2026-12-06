@@ -240,7 +240,7 @@ The CI database job starts an isolated Supabase environment, applies repository 
 - Pending/unverified Student academic-data denial and institution-scoped verification.
 - Class-scoped Storage reads, Admin write-path validation, cross-institution denial and anonymous access denial.
 - Private-bucket MIME allowlists and 5/10/20 MiB upload limits.
-- Runtime table, sequence, function, schema and default ACL restrictions, including PostgreSQL 17 MAINTAIN denial.
+- Runtime table, sequence, function, schema and default ACL restrictions, including PostgreSQL 17 MAINTAIN denial, trigger-only function denial and SECURITY DEFINER search_path checks.
 
 **Never apply migrations to the live Supabase project without explicit approval naming the target project and exact migration sequence.** A passing local test is not production approval. The old public roster/claim/matric-login Edge Functions have been removed. The remaining reminder dispatcher has its own operational configuration and is not part of the Student authentication flow.
 
