@@ -54,7 +54,8 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: PRIVATE_HEADERS });
   }
 
-  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
     return NextResponse.json({ error: "JSON content is required." }, { status: 415, headers: PRIVATE_HEADERS });
   }
 
