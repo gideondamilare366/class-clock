@@ -41,7 +41,7 @@ The RBAC branch now adds:
 - Scoped course, class, published timetable, timetable-entry and class-keynote read policies. Student reads are based on active class enrolments; representative reads are based on active class assignments.
 - SECURITY DEFINER lookup helpers in the private schema with a fixed empty search path and explicit authenticated-only execute grants. The timetable helper avoids recursive policy evaluation.
 
-The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The updated RBAC test file declares 32 assertions and the authentication test file declares 45 assertions. The expanded suite's current-head pgTAP run remains pending after earlier test quoting/fixture-count failures were corrected.
+The pgTAP suite now includes allowed and denied cross-course/cross-institution cases, suspended representative access, successful revocation of active and suspended representatives, loss of class access after revocation, and denial of assignment-history deletion. The migration uses timestamped revocation, immutable assignment identity and restrictive foreign keys so deleting a class or membership cannot silently erase assignment history. The updated RBAC test file declares 32 assertions and the authentication test file declares 49 assertions. The expanded suite's current-head pgTAP run remains pending after earlier test quoting/fixture-count failures were corrected.
 
 ### 3. Membership mutation governance — guard added; broader review remains
 
@@ -184,7 +184,7 @@ The authentication design is no longer only deferred/planned. The feature branch
 - Admin CSV roster preview/import, claim issuance/revocation, suspension/reactivation and temporary-password reset UI/API.
 - Password-reset-required state that blocks Student data access through RLS until the Student completes a password change.
 
-The expanded pgTAP files declare 77 assertions (32 RBAC + 45 roster/authentication). A previous isolated migration run applied the candidate SQL through the password-reset RLS migration, but the pgTAP stage failed on test quoting and a stale fixture count. Those test defects have been corrected. Current-head pgTAP and full application quality checks remain pending.
+The expanded pgTAP files declare 81 assertions (32 RBAC + 45 roster/authentication). A previous isolated migration run applied the candidate SQL through the password-reset RLS migration, but the pgTAP stage failed on test quoting and a stale fixture count. Those test defects have been corrected. Current-head pgTAP and full application quality checks remain pending.
 
 ### Current security limitations
 
