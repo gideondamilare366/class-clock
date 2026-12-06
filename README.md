@@ -226,7 +226,7 @@ supabase stop --no-backup
 
 If the local Supabase configuration has not yet been initialized, initialize the local CLI configuration before starting the stack. Review the migration sequence and test environment before running database commands.
 
-The CI database job starts an isolated Supabase environment, applies repository migrations and runs the pgTAP suite. The candidate pgTAP suites declare 95 assertions across RBAC, email-first authentication, Storage isolation and runtime privileges, including checks for:
+The CI database job starts an isolated Supabase environment, applies repository migrations and runs the pgTAP suite. The candidate pgTAP suites declare 98 assertions across RBAC, email-first authentication, Storage isolation and runtime privileges, including checks for:
 
 - Assigned Course Representative access scope.
 - Cross-institution and cross-user denial.
@@ -252,7 +252,7 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Server-side role and route protection | Implemented in the current RBAC branch |
 | Course Representative assign/revoke workflow | Implemented in the current RBAC branch; awaits live migration |
 | Student workspace cloud persistence | Implemented in the current RBAC branch; awaits live migration |
-| RBAC, auth, Storage and privilege tests | 95 pgTAP assertions declared; exact current-head rerun pending |
+| RBAC, auth, Storage and privilege tests | 98 pgTAP assertions declared; exact current-head rerun pending |
 | Student and Admin CI checks | Earlier heads passed; exact current head must pass all quality gates again |
 | Frontend secret scanning | Included in both application CI workflows |
 | Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
