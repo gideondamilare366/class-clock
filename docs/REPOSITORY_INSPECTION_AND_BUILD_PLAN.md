@@ -270,6 +270,6 @@ The six repository migration filenames have now been aligned to the six versions
 
 ### Verification status
 
-The latest Student quality run caught a lint issue caused by referencing the notice callback before declaration; the code has been corrected. A fresh CI run for the corrected commit must pass all quality checks and the new isolated database test. Until then, RBAC is not complete and PR #14 stays draft/unmerged.
+The latest PR checks passed on head `1fa1d6810508177ceb0a295ce3328ae1b02b26e7`: Student lint, TypeScript, unit tests, production build, dependency audit and the isolated Supabase migration/pgTAP job all passed; all 18 RLS assertions passed. Admin panel lint, typecheck, production build and dependency audit also passed. See [Student CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388810) and [Admin CI](https://github.com/gideondamilare366/class-clock/actions/runs/47661388833).
 
 **Deployment constraint:** no Vercel project linking, deployment creation, preview deployment or production promotion is part of this work. Continue with GitHub and isolated Supabase CI only.
