@@ -18,7 +18,7 @@ A read-only query of the target project's `supabase_migrations.schema_migrations
 
 The branch's six historical migration filenames use those same versions. The candidate migration is version `20261206150000`, which sorts after the six recorded versions. It is not present in the live migration history. No migration was applied during this review.
 
-An earlier isolated CI job initialized a disposable Supabase stack, applied the six baseline migrations and first candidate migration, and passed the original 26-assertion pgTAP suite on an earlier branch head. A later expanded run applied candidate migrations through `20261206180000` successfully but failed in pgTAP because new assertions had malformed dollar quoting and a stale expected roster-fixture count. Those test defects have been corrected and the suite expanded to 77 declared assertions. A fresh current-head isolated run is still pending. None of these runs is a production dry-run or proves production compatibility or zero-downtime behavior.
+An earlier isolated CI job initialized a disposable Supabase stack, applied the six baseline migrations and first candidate migration, and passed the original 26-assertion pgTAP suite on an earlier branch head. A later expanded run applied candidate migrations through `20261206180000` successfully but failed in pgTAP because new assertions had malformed dollar quoting and a stale expected roster-fixture count. Those test defects have been corrected and the suite expanded to 81 declared assertions. A fresh current-head isolated run is still pending. None of these runs is a production dry-run or proves production compatibility or zero-downtime behavior.
 
 ## 2. Read-only production baseline
 
@@ -84,7 +84,7 @@ A migration rollback is not guaranteed to reverse side effects in Auth, Storage,
 >
 > Candidate branch: `feat/class-clock-rbac`. The exact commit must be refreshed in this request immediately before approval; the current progress report records the latest reviewed code head.
 >
-> Requested action: authorize applying **only these four files, in this exact order**, to the named project after the owner has reviewed the migration diff, the complete current-head isolated migration/77-assertion pgTAP run, all Student/Admin quality checks, Storage-policy/grant findings, backup/restore readiness and rollback plan.
+> Requested action: authorize applying **only these four files, in this exact order**, to the named project after the owner has reviewed the migration diff, the complete current-head isolated migration/81-assertion pgTAP run, all Student/Admin quality checks, Storage-policy/grant findings, backup/restore readiness and rollback plan.
 >
 > Exclusions: no other project, no real student imports, no Auth account creation, no claim-code delivery, no seed data, no production secret creation/change, no Vercel operations, no deployment and no merge to `main`.
 >
@@ -96,7 +96,7 @@ The second candidate migration creates the roster-first claim/login schema and f
 
 ## 7. Release recommendation
 
-Do not apply any candidate migration yet. The earlier isolated run proved the SQL migrations could be applied in a disposable database, but the expanded pgTAP suite did not pass on that run. The test defects have been corrected and the current suite now declares 77 assertions; the fresh current-head run remains pending. Storage object isolation, least-privilege grants, exhaustive table-by-table adversarial tests and real Auth integration are still release gates. Approval must name all four files, the exact target project and the exact branch commit.
+Do not apply any candidate migration yet. The earlier isolated run proved the SQL migrations could be applied in a disposable database, but the expanded pgTAP suite did not pass on that run. The test defects have been corrected and the current suite now declares 81 assertions; the fresh current-head run remains pending. Storage object isolation, least-privilege grants, exhaustive table-by-table adversarial tests and real Auth integration are still release gates. Approval must name all four files, the exact target project and the exact branch commit.
 
 ## 8. Expanded candidate migration set — 6 December 2026
 
