@@ -1,0 +1,66 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+export function StudentSignupForm() {
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    setError("");
+    try {
+      const { data, error: signUpError } = await createClient().auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: window.location.origin + "/auth/callback?next=%2Fonboarding",
+          data: { full_name: fullName.trim() },
+        },
+      });
+      if (signUpError) throw new Error("Unable to start registration. Check the details or try signing in.");
+      if (data.session) {
+        window.location.assign("/onboarding");
+        return;
+      }
+      setPassword("");
+      setNotice("If this address can be registered, a verification email has been sent. Verify the email before continuing to institution onboarding.");
+    } catch (cause) {
+      setPassword("");
+      setError(cause instanceof Error ? cause.message : "Unable to start registration.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={submit}>
+      <label className="block text-sm font-medium" htmlFor="student-full-name">Full name</label>
+      <input id="student-full-name" autoComplete="name" required minLength={2} maxLength={120}
+        value={fullName} onChange={(event) => setFullName(event.target.value)} disabled={busy}
+        className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
+      <label className="block text-sm font-medium" htmlFor="student-signup-email">Email address</label>
+      <input id="student-signup-email" type="email" autoComplete="email" required maxLength={254}
+        value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}
+        className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
+      <label className="block text-sm font-medium" htmlFor="student-signup-password">Password</label>
+      <input id="student-signup-password" type="password" autoComplete="new-password" required
+        minLength={12} maxLength={256} value={password}
+        onChange={(event) => setPassword(event.target.value)} disabled={busy}
+        className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
+      <p className="text-xs leading-5 text-neutral-500">Use at least 12 characters. Matric number is optional and can be added after email verification.</p>
+      <button type="submit" disabled={busy || !fullName.trim() || !email.trim() || password.length < 12}
+        className="w-full rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white disabled:opacity-60">
+        {busy ? "Creating account…" : "Create account"}
+      </button>
+      {notice && <p role="status" aria-live="polite" className="text-sm text-emerald-800">{notice}</p>}
+      {error && <p role="alert" aria-live="polite" className="text-sm text-red-700">{error}</p>}
+    </form>
+  );
+}
