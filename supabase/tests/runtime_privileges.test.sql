@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(24);
 
 select ok(not has_schema_privilege('anon', 'public', 'CREATE'),
   'anon cannot create objects in the public schema');
