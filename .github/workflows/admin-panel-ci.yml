@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "admin-panel/**"
+      - "scripts/**"
       - ".github/workflows/admin-panel-ci.yml"
 
 permissions:
