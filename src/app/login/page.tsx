@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { StudentLoginForm } from "@/features/auth/components/student-login-form";
 
 export default function LoginPage() {
@@ -9,6 +10,7 @@ export default function LoginPage() {
         Sign in with the matric number and password you created after claiming your institution-verified roster entry.
       </p>
       <StudentLoginForm />
+      <p className="mt-4 text-sm text-neutral-600">First time here? <Link className="font-semibold text-emerald-800 underline" href="/claim">Activate your roster-verified account</Link>.</p>
       <p className="mt-3 text-sm leading-6 text-neutral-500">
         A matric number is an identifier, not a password. If you have not received a claim code through the institution, contact your course representative or administrator. Never share your password or claim code.
       </p>
