@@ -32,7 +32,7 @@ No candidate migration has been applied to the live Supabase project. No product
 - Added generic Supabase email password recovery and a session-gated password update page; the previous temporary-password recovery flow is removed.
 - Added a database registration RPC that requires confirmed email and binds the membership to auth.users.id.
 - Added pending/verified/rejected matric states and institution-scoped uniqueness with a provisional case-insensitive comparison key; FUADSI normalization approval remains required.
-- Added an AAL2 institution Admin verification/rejection RPC, audit event, cross-institution denial, self-verification denial, and one-time pending-state check.
+- Added an AAL2 institution Admin verification/rejection RPC requiring a source evidence reference, audit event, cross-institution denial, self-verification denial, and one-time pending-state check.
 - Protected academic-data helpers now require active verified Student membership. Course Representative access remains assignment-scoped.
 - Removed the old roster claim, matric-login, and temporary-password Edge Function source paths and retired their UI routes.
 
