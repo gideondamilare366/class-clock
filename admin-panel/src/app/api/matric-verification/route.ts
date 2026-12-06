@@ -46,7 +46,9 @@ async function readBody(request: NextRequest): Promise<{ body?: unknown; respons
     ) };
   }
   return { body: parsed.value };
-}function denied() {
+}
+
+function denied() {
   return NextResponse.json({ error: "A verified AAL2 institution administrator is required." }, {
     status: 403, headers: { "Cache-Control": "private, no-store" },
   });
