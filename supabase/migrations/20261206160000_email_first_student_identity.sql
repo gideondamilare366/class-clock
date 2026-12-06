@@ -158,6 +158,7 @@ begin
     or target.status <> 'active'
     or target.matric_number_normalized is null
     or target.user_id = actor
+    or target.matric_verification_status <> 'pending_verification'
     or not private.is_institution_admin(target.institution_id) then
     raise exception 'Membership is unavailable for verification' using errcode = '42501';
   end if;
