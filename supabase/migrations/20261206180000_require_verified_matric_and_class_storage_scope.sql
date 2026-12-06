@@ -150,6 +150,206 @@ grant execute on function private.is_enrolled_in_class(uuid, uuid) to authentica
 grant execute on function private.can_use_student_workspace() to authenticated;
 grant execute on function private.can_access_class_storage_object(text, text) to authenticated;
 
+create or replace function private.is_valid_admin_storage_write_path(
+  target_bucket text,
+  target_name text
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  institution_part text := split_part(target_name, '/', 1);
+  scope_part text := split_part(target_name, '/', 2);
+  institution_uuid uuid;
+  class_uuid uuid;
+begin
+  if target_bucket not in ('timetable-files', 'keynote-attachments')
+    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+drop policy if exists keynote_files_read_member on storage.objects;
+
+create policy timetable_files_read_class_scope
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.can_access_class_storage_object(bucket_id, name)
+);
+
+create policy keynote_files_read_class_scope
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.can_access_class_storage_object(bucket_id, name)
+);
+
+-- Keep writes Admin-only. The first path segment must be the institution scope.
+drop policy if exists timetable_files_admin_insert on storage.objects;
+create policy timetable_files_admin_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'timetable-files'
+  and private.is_valid_admin_storage_write_path(bucket_id, name)
+);
+
+drop policy if exists timetable_files_admin_update on storage.objects;
+create policy timetable_files_admin_update
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+)
+with check (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists timetable_files_admin_delete on storage.objects;
+create policy timetable_files_admin_delete
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_insert on storage.objects;
+create policy keynote_files_admin_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_update on storage.objects;
+create policy keynote_files_admin_update
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+)
+with check (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_delete on storage.objects;
+create policy keynote_files_admin_delete
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+comment on function private.can_access_class_storage_object(text, text) is
+  'Authorizes private Storage reads only for a verified institution member enrolled in the exact class, an explicitly assigned Course Representative, or an AAL2 institution Admin. Institution-wide keynote objects use the public path segment.';
+
+    or scope_part = ''
+    or split_part(target_name, '/', 3) = '' then
+    return false;
+  end if;
+
+  institution_uuid := institution_part::uuid;
+  if not private.is_institution_admin(institution_uuid) then
+    return false;
+  end if;
+
+  if target_bucket = 'keynote-attachments' and scope_part = 'public' then
+    return true;
+  end if;
+
+  if scope_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+drop policy if exists keynote_files_read_member on storage.objects;
+
+create policy timetable_files_read_class_scope
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.can_access_class_storage_object(bucket_id, name)
+);
+
+create policy keynote_files_read_class_scope
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.can_access_class_storage_object(bucket_id, name)
+);
+
+-- Keep writes Admin-only. The first path segment must be the institution scope.
+drop policy if exists timetable_files_admin_insert on storage.objects;
+create policy timetable_files_admin_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists timetable_files_admin_update on storage.objects;
+create policy timetable_files_admin_update
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+)
+with check (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists timetable_files_admin_delete on storage.objects;
+create policy timetable_files_admin_delete
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'timetable-files'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_insert on storage.objects;
+create policy keynote_files_admin_insert
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_update on storage.objects;
+create policy keynote_files_admin_update
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+)
+with check (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+drop policy if exists keynote_files_admin_delete on storage.objects;
+create policy keynote_files_admin_delete
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'keynote-attachments'
+  and private.is_institution_admin_text((storage.foldername(name))[1])
+);
+
+comment on function private.can_access_class_storage_object(text, text) is
+  'Authorizes private Storage reads only for a verified institution member enrolled in the exact class, an explicitly assigned Course Representative, or an AAL2 institution Admin. Institution-wide keynote objects use the public path segment.';
+ then
+    return false;
+  end if;
+
+  class_uuid := scope_part::uuid;
+  return exists (
+    select 1 from public.classes c
+    where c.id = class_uuid
+      and c.institution_id = institution_uuid
+  );
+end;
+$function$;
+
+revoke all on function private.is_valid_admin_storage_write_path(text, text) from public, anon;
+grant execute on function private.is_valid_admin_storage_write_path(text, text) to authenticated;
+
 drop policy if exists timetable_files_read_member on storage.objects;
 drop policy if exists keynote_files_read_member on storage.objects;
 
