@@ -5,7 +5,8 @@ export type BoundedJsonResult =
 export function isSameOrigin(originHeader: string | null, requestUrl: string): boolean {
   if (!originHeader) return false;
   try {
-    return new URL(originHeader).origin === new URL(requestUrl).origin;
+    const parsedOrigin = new URL(originHeader);
+    return parsedOrigin.origin === originHeader && parsedOrigin.origin === new URL(requestUrl).origin;
   } catch {
     return false;
   }
