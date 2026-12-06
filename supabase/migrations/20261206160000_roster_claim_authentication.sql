@@ -313,6 +313,7 @@ as $function$
 declare
   actor uuid := (select auth.uid());
   target_institution uuid;
+  claim_id uuid;
   affected integer;
 begin
   if actor is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
