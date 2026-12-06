@@ -64,7 +64,7 @@ export function StudentLoginForm() {
           className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
         <label className="block text-sm font-medium" htmlFor="student-password">Password</label>
         <input id="student-password" type="password" autoComplete="current-password" required
-          minLength={12} maxLength={256} value={password}
+          maxLength={256} value={password}
           onChange={(event) => setPassword(event.target.value)} disabled={busy}
           className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
         <button type="submit" disabled={busy || !email.trim() || !password}
