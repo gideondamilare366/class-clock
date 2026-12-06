@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 select ok(
   not exists (
@@ -92,10 +92,10 @@ select ok(
     cross join lateral aclexplode(d.defaclacl) a
     where d.defaclnamespace = 'private'::regnamespace
       and d.defaclrole = 'postgres'::regrole
-      and d.defaclobjtype = 'f'
+      and d.defaclobjtype in ('r', 'S', 'f')
       and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated'))
   ),
-  'future private functions created by postgres have no implicit runtime execute grants'
+  'future private tables, sequences and functions created by postgres have no implicit runtime grants'
 );
 
 select ok(
@@ -130,6 +130,25 @@ select ok(
   not has_function_privilege('authenticated', 'public.handle_new_user()', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.set_updated_at()', 'EXECUTE'),
   'trigger-only public functions cannot be invoked directly by authenticated clients'
+);
+select ok(
+  not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      and p.proname not in ('register_student_membership', 'verify_student_matric_number')
+  ),
+  'authenticated can execute no unapproved public function'
+);
+select ok(
+  not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+  ),
+  'anon cannot execute public application functions'
 );
 
 select ok(
