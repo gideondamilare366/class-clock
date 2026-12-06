@@ -181,6 +181,41 @@ select ok(
   ),
   'anon cannot execute public application functions'
 );
+select ok(
+  not has_function_privilege('authenticated', 'private.guard_course_rep_assignment_identity()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.guard_membership_identity_and_self_change()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.audit_course_rep_assignment()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.guard_matric_verification_fields()', 'EXECUTE'),
+  'authenticated cannot execute trigger-only private functions'
+);
+select ok(
+  not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private'
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+  ),
+  'anon cannot execute private authorization functions'
+);
+select ok(
+  not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private')
+      and p.prosecdef
+      and not coalesce(p.proconfig, array[]::text[]) @> array['search_path=""']::text[]
+  ),
+  'every public/private SECURITY DEFINER function pins an empty search_path'
+);
+select ok(
+  not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private')
+      and p.proowner <> 'postgres'::regrole
+  ),
+  'all public/private functions remain owned by postgres'
+);
 
 select ok(
   not has_table_privilege('authenticated', 'public.audit_logs', 'INSERT'),
