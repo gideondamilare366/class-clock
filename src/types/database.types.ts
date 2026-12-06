@@ -343,6 +343,11 @@ export type Database = {
           id: string
           institution_id: string
           matric_number: string | null
+          matric_number_normalized: string | null
+          matric_verification_status: string
+          matric_verified_at: string | null
+          matric_verified_by: string | null
+          matric_verification_method: string | null
           role: string
           staff_number: string | null
           status: string
@@ -356,6 +361,16 @@ export type Database = {
           id?: string
           institution_id: string
           matric_number?: string | null
+          matric_number_normalized?: string | null
+          matric_verification_status?: string
+          matric_verified_at?: string | null
+          matric_verified_by?: string | null
+          matric_verification_method?: string | null
+          matric_number_normalized?: string | null
+          matric_verification_status?: string
+          matric_verified_at?: string | null
+          matric_verified_by?: string | null
+          matric_verification_method?: string | null
           role: string
           staff_number?: string | null
           status?: string
@@ -981,60 +996,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      issue_student_claim: {
-        Args: { p_roster_id: string; p_code_hash: string; p_expires_at: string }
+      register_student_membership: {
+        Args: { p_institution_id: string; p_matric_number?: string | null }
         Returns: string
       }
-      revoke_student_claim: {
-        Args: { p_roster_id: string }
+      verify_student_matric_number: {
+        Args: { p_membership_id: string; p_verified: boolean; p_method: string }
         Returns: boolean
-      }
-      get_student_roster_claim_status: {
-        Args: { p_roster_ids: string[] }
-        Returns: { roster_id: string; claim_status: string; expires_at: string | null }[]
-      }
-      reserve_student_claim: {
-        Args: { p_institution_id: string; p_matric_number_normalized: string; p_code_hash: string; p_reservation_id: string }
-        Returns: { roster_id: string; institution_id: string; department_id: string; matric_number: string; display_name: string | null }[]
-      }
-      release_student_claim: {
-        Args: { p_reservation_id: string }
-        Returns: boolean
-      }
-      complete_student_claim: {
-        Args: { p_reservation_id: string; p_auth_user_id: string; p_auth_login_email: string }
-        Returns: string
-      }
-      resolve_student_login: {
-        Args: { p_institution_id: string; p_matric_number_normalized: string }
-        Returns: { roster_id: string; auth_user_id: string; auth_login_email: string; password_reset_required: boolean }[]
-      }
-      record_student_password_reset_proof: {
-        Args: { p_roster_id: string; p_temporary_password_hash: string }
-        Returns: boolean
-      }
-      validate_student_password_reset: {
-        Args: { p_roster_id: string; p_new_password_hash: string }
-        Returns: boolean
-      }
-      mark_student_password_reset: {
-        Args: { p_roster_id: string }
-        Returns: string
-      }
-      complete_student_password_reset: {
-        Args: { p_roster_id: string; p_auth_user_id: string }
-        Returns: boolean
-      }
-      get_my_password_reset_status: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
-      consume_auth_rate_limit: {
-        Args: { p_bucket_type: string; p_bucket_hash: string; p_limit: number; p_window_seconds: number; p_base_backoff_seconds?: number }
-        Returns: { allowed: boolean; retry_after_seconds: number }[]
       }
     }
-    Enums: {
+        Enums: {
       [_ in never]: never
     }
     CompositeTypes: {
