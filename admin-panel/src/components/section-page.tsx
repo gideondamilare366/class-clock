@@ -28,6 +28,11 @@ const sectionDetails: Record<string, { purpose: string; boundary: string; next: 
     boundary: "Only authorized academic administrators may publish or amend official examination schedules.",
     next: "Confirm examination data ownership, calendar rules, approval steps and conflict validation.",
   },
+  opportunities: {
+    purpose: "Review, verify, approve, publish and expire student opportunities such as scholarships, internships, hackathons, competitions and fellowships.",
+    boundary: "Institution Admins may moderate opportunities for their institution. Platform-wide listings require Super Admin authority. Students' bookmarks and application notes remain private to each student.",
+    next: "Connect a verified opportunity data contract, institution-scoped RLS policies, source URL validation, moderation audit events and student-owned bookmark/application records before enabling publishing.",
+  },
   announcements: {
     purpose: "Prepare and publish targeted academic notices to approved student or departmental audiences.",
     boundary: "Audience selection and publishing rights must be checked on the server. Drafting is not the same as publishing.",
