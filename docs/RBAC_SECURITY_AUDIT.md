@@ -184,7 +184,7 @@ The authentication design is no longer only deferred/planned. The feature branch
 - Admin CSV roster preview/import, claim issuance/revocation, suspension/reactivation and temporary-password reset UI/API.
 - Password-reset-required state that blocks Student data access through RLS until the Student completes a password change.
 
-The expanded pgTAP files declare 81 assertions (32 RBAC + 45 roster/authentication). A previous isolated migration run applied the candidate SQL through the password-reset RLS migration, but the pgTAP stage failed on test quoting and a stale fixture count. Those test defects have been corrected. Current-head pgTAP and full application quality checks remain pending.
+The expanded pgTAP files declare 81 assertions (32 RBAC + 49 roster/authentication). A previous isolated migration run applied the candidate SQL through the password-reset RLS migration, but the pgTAP stage failed on test quoting and a stale fixture count. Those test defects have been corrected. Current-head pgTAP and full application quality checks remain pending.
 
 ### Current security limitations
 
