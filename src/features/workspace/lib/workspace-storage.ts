@@ -119,6 +119,7 @@ function isV2WorkspaceData(
   const candidate = value as Record<string, unknown>;
   return (
     Array.isArray(candidate.attendance) &&
+    candidate.attendance.length <= 500 &&
     candidate.attendance.every(isAttendanceRecord)
   );
 }
@@ -157,9 +158,6 @@ function isBaseWorkspaceData(
     Array.isArray(candidate.tasks) &&
     candidate.tasks.length <= 500 &&
     candidate.tasks.every(isTask) &&
-    Array.isArray(candidate.attendance) &&
-    candidate.attendance.length <= 500 &&
-    candidate.attendance.every(isAttendanceRecord)
   );
 }
 
