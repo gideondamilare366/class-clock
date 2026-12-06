@@ -1001,7 +1001,7 @@ export type Database = {
         Returns: string
       }
       verify_student_matric_number: {
-        Args: { p_membership_id: string; p_verified: boolean; p_method: string }
+        Args: { p_membership_id: string; p_verified: boolean; p_method: string; p_evidence_reference: string }
         Returns: boolean
       }
     }
