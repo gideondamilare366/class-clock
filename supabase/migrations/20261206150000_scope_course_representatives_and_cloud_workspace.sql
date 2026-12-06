@@ -170,6 +170,7 @@ create policy course_rep_assignments_insert_admin
 on public.course_rep_assignments for insert to authenticated
 with check (
   (private.is_institution_admin(institution_id) or private.is_super_admin())
+  and assigned_by = (select auth.uid())
   and exists (
     select 1 from public.institution_memberships im
     where im.institution_id = course_rep_assignments.institution_id
@@ -202,6 +203,41 @@ with check (
 create policy course_rep_assignments_delete_admin
 on public.course_rep_assignments for delete to authenticated
 using (private.is_institution_admin(institution_id) or private.is_super_admin());
+
+create or replace function private.guard_course_rep_assignment_identity()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if tg_op = 'UPDATE' then
+    if new.id <> old.id
+      or new.institution_id <> old.institution_id
+      or new.class_id <> old.class_id
+      or new.course_rep_user_id <> old.course_rep_user_id
+      or new.assigned_by <> old.assigned_by
+      or new.assigned_at <> old.assigned_at then
+      raise exception 'Course Representative assignment identity is immutable'
+        using errcode = '42501';
+    end if;
+    if old.revoked_at is not null and new.revoked_at is distinct from old.revoked_at then
+      raise exception 'A revoked assignment cannot be reactivated'
+        using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  return old;
+end;
+$;
+
+revoke all on function private.guard_course_rep_assignment_identity() from public, anon, authenticated;
+drop trigger if exists guard_course_rep_assignment_identity on public.course_rep_assignments;
+create trigger guard_course_rep_assignment_identity
+before update on public.course_rep_assignments
+for each row execute function private.guard_course_rep_assignment_identity();
+
+
 
 create policy student_workspace_data_select_own
 on public.student_workspace_data for select to authenticated
