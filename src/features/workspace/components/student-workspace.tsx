@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
@@ -20,7 +20,7 @@ import { calculateAttendanceSummary } from "../lib/attendance";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
-import { readWorkspace, isWorkspaceData, WORKSPACE_STORAGE_KEY, LEGACY_V2_STORAGE_KEY, LEGACY_WORKSPACE_STORAGE_KEY } from "../lib/workspace-storage";
+import { readWorkspace, WORKSPACE_STORAGE_KEY, writeWorkspace } from "../lib/workspace-storage";
 
 const NAVIGATION: ReadonlyArray<{
   id: NavigationSection;
@@ -43,27 +43,64 @@ function createId(): string {
 
 const workspaceListeners = new Set<() => void>();
 let cachedWorkspace: StudentWorkspaceData = EMPTY_WORKSPACE;
+let hasLoadedWorkspace = false;
+
+function readBrowserWorkspace(): StudentWorkspaceData {
+  try {
+    return readWorkspace(window.localStorage);
+  } catch {
+    return EMPTY_WORKSPACE;
+  }
+}
+
+function writeBrowserWorkspace(workspace: StudentWorkspaceData): boolean {
+  try {
+    return writeWorkspace(window.localStorage, workspace);
+  } catch {
+    return false;
+  }
+}
 
 function getWorkspaceSnapshot(): StudentWorkspaceData {
+  if (typeof window === "undefined") return EMPTY_WORKSPACE;
+
+  if (!hasLoadedWorkspace) {
+    cachedWorkspace = readBrowserWorkspace();
+    hasLoadedWorkspace = true;
+  }
+
   return cachedWorkspace;
 }
 
 function subscribeToWorkspace(onChange: () => void): () => void {
   workspaceListeners.add(onChange);
-  return () => workspaceListeners.delete(onChange);
-}
 
-function replaceWorkspace(workspace: StudentWorkspaceData): void {
-  cachedWorkspace = workspace;
-  workspaceListeners.forEach((listener) => listener());
+  function handleStorage(event: StorageEvent) {
+    if (event.key === WORKSPACE_STORAGE_KEY || event.key === null) {
+      cachedWorkspace = readBrowserWorkspace();
+      hasLoadedWorkspace = true;
+      onChange();
+    }
+  }
+
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    workspaceListeners.delete(onChange);
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 function updateWorkspace(
   updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
-): StudentWorkspaceData {
-  const nextWorkspace = updater(cachedWorkspace);
-  replaceWorkspace(nextWorkspace);
-  return nextWorkspace;
+): boolean {
+  const nextWorkspace = updater(getWorkspaceSnapshot());
+  const isSaved = writeBrowserWorkspace(nextWorkspace);
+
+  cachedWorkspace = nextWorkspace;
+  hasLoadedWorkspace = true;
+  workspaceListeners.forEach((listener) => listener());
+  return isSaved;
 }
 
 function getServerWorkspaceSnapshot(): StudentWorkspaceData {
@@ -97,24 +134,7 @@ export function StudentWorkspace() {
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
   const [notice, setNotice] = useState("");
   const noticeTimeoutRef = useRef<number | null>(null);
-  const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(false);
-  const [workspaceLoadFailed, setWorkspaceLoadFailed] = useState(false);
-  const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(false);
-  const [isWorkspaceSaving, setIsWorkspaceSaving] = useState(false);
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const saveRevisionRef = useRef(0);
-
-  const showNotice = useCallback((message: string) => {
-    if (noticeTimeoutRef.current !== null) {
-      window.clearTimeout(noticeTimeoutRef.current);
-    }
-
-    setNotice(message);
-    noticeTimeoutRef.current = window.setTimeout(() => {
-      setNotice("");
-      noticeTimeoutRef.current = null;
-    }, 3500);
-  }, []);
+  const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(true);
 
   useEffect(() => {
     return () => {
@@ -123,79 +143,6 @@ export function StudentWorkspace() {
       }
     };
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadCloudWorkspace() {
-      try {
-        const response = await fetch("/api/student-workspace", { cache: "no-store" });
-        if (!response.ok) throw new Error("Workspace request failed.");
-
-        const payload: unknown = await response.json();
-        if (
-          typeof payload !== "object" ||
-          payload === null ||
-          !("workspace" in payload) ||
-          !isWorkspaceData(payload.workspace) ||
-          !("exists" in payload) ||
-          typeof payload.exists !== "boolean"
-        ) {
-          throw new Error("Workspace response was invalid.");
-        }
-
-        let workspace = payload.workspace;
-        let synced = true;
-
-        if (!payload.exists) {
-          let legacyWorkspace = EMPTY_WORKSPACE;
-          try {
-            legacyWorkspace = readWorkspace(window.localStorage);
-          } catch {
-            // Private browsing/storage restrictions should not block cloud access.
-          }
-
-          const hasLegacyData = Object.values(legacyWorkspace).some((items) => items.length > 0);
-          if (hasLegacyData) {
-            workspace = legacyWorkspace;
-            const migrationResponse = await fetch("/api/student-workspace", {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ workspace: legacyWorkspace }),
-            });
-
-            synced = migrationResponse.ok;
-            if (synced) {
-              for (const key of [WORKSPACE_STORAGE_KEY, LEGACY_V2_STORAGE_KEY, LEGACY_WORKSPACE_STORAGE_KEY]) {
-                try {
-                  window.localStorage.removeItem(key);
-                } catch {
-                  // The cloud copy is authoritative after a successful import.
-                }
-              }
-            }
-          }
-        }
-
-        if (cancelled) return;
-        replaceWorkspace(workspace);
-        setWorkspaceLoadFailed(false);
-        setIsWorkspaceLoaded(true);
-        setIsWorkspaceSaved(synced);
-        if (!synced) showNotice("Your previous workspace is loaded, but its cloud import failed. Use Retry sync when your connection is stable.");
-      } catch {
-        if (cancelled) return;
-        setWorkspaceLoadFailed(true);
-        setIsWorkspaceSaved(false);
-        showNotice("Your cloud workspace could not be loaded. Retry the connection before making changes.");
-      }
-    }
-
-    void loadCloudWorkspace();
-    return () => {
-      cancelled = true;
-    };
-  }, [showNotice]);
   const currentTime = useSyncExternalStore(
     subscribeToClock,
     getClockSnapshot,
@@ -232,66 +179,52 @@ export function StudentWorkspace() {
     [workspace.tasks],
   );
 
-  function saveWorkspaceChange(
-    updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
-    successMessage?: string,
-  ) {
-    const nextWorkspace = updateWorkspace(updater);
-    const revision = ++saveRevisionRef.current;
-    setIsWorkspaceSaving(true);
-    setIsWorkspaceSaved(false);
+  function showNotice(message: string) {
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
 
-    saveQueueRef.current = saveQueueRef.current
-      .catch(() => undefined)
-      .then(async () => {
-        const response = await fetch("/api/student-workspace", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ workspace: nextWorkspace }),
-        });
-        if (!response.ok) throw new Error("Workspace sync failed.");
-
-        if (revision === saveRevisionRef.current) {
-          setIsWorkspaceSaving(false);
-          setIsWorkspaceSaved(true);
-          if (successMessage) showNotice(successMessage);
-        }
-      })
-      .catch(() => {
-        if (revision === saveRevisionRef.current) {
-          setIsWorkspaceSaving(false);
-          setIsWorkspaceSaved(false);
-          showNotice("Changes are not synced to the cloud. Check your connection and retry.");
-        }
-      });
+    setNotice(message);
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setNotice("");
+      noticeTimeoutRef.current = null;
+    }, 3500);
   }
 
   function addCourse(course: Omit<Course, "id">) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       courses: [...current.courses, { ...course, id: createId() }],
-    }), "Course added to your workspace.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Course added to your workspace." : "Course added for this session, but could not be saved on this device.");
   }
 
   function addSession(session: Omit<ClassSession, "id">): boolean {
-    if (hasTimeConflict(workspace.sessions, session)) return false;
+    if (hasTimeConflict(workspace.sessions, session)) {
+      return false;
+    }
 
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       sessions: [...current.sessions, { ...session, id: createId() }],
-    }), "Class added to your timetable.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Class added to your timetable." : "Class added for this session, but could not be saved on this device.");
     return true;
   }
 
   function removeSession(sessionId: string) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       sessions: current.sessions.filter((session) => session.id !== sessionId),
-    }), "Class removed.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Class removed." : "Class removed for this session, but the change could not be saved.");
   }
 
   function saveAttendance(record: Omit<AttendanceRecord, "id">) {
-    saveWorkspaceChange((current) => {
+    const isSaved = updateWorkspace((current) => {
       const existing = current.attendance.find(
         (item) => item.sessionId === record.sessionId && item.date === record.date,
       );
@@ -309,36 +242,44 @@ export function StudentWorkspace() {
         ...current,
         attendance: [...current.attendance, { ...record, id: createId() }],
       };
-    }, "Attendance saved.");
+    });
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Attendance saved." : "Attendance updated for this session, but could not be saved on this device.");
   }
 
   function addExam(exam: Omit<Exam, "id">) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       exams: [...current.exams, { ...exam, id: createId() }],
-    }), "Exam added to your calendar.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Exam added to your calendar." : "Exam added for this session, but could not be saved on this device.");
   }
 
   function removeExam(examId: string) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       exams: current.exams.filter((exam) => exam.id !== examId),
-    }), "Exam removed.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Exam removed." : "Exam removed for this session, but could not be saved on this device.");
   }
 
   function addHabit(title: string) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       habits: [
         ...current.habits,
         { id: createId(), title, createdAt: new Date().toISOString(), completedDates: [] },
       ],
-    }), "Habit added.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Habit added." : "Habit added for this session, but could not be saved on this device.");
   }
 
   function toggleHabit(habitId: string) {
     const todayDate = getLocalDateValue();
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       habits: current.habits.map((habit) => {
         if (habit.id !== habitId) return habit;
@@ -351,29 +292,35 @@ export function StudentWorkspace() {
         };
       }),
     }));
+    setIsWorkspaceSaved(isSaved);
   }
 
   function removeHabit(habitId: string) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       habits: current.habits.filter((habit) => habit.id !== habitId),
-    }), "Habit removed.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Habit removed." : "Habit removed for this session, but could not be saved on this device.");
   }
 
   function addTask(task: Omit<StudyTask, "id" | "completed">) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       tasks: [...current.tasks, { ...task, id: createId(), completed: false }],
-    }), "Study task added.");
+    }));
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Study task added." : "Task added for this session, but could not be saved on this device.");
   }
 
   function toggleTask(taskId: string) {
-    saveWorkspaceChange((current) => ({
+    const isSaved = updateWorkspace((current) => ({
       ...current,
       tasks: current.tasks.map((task) =>
         task.id === taskId ? { ...task, completed: !task.completed } : task,
       ),
     }));
+    setIsWorkspaceSaved(isSaved);
   }
 
   return (
@@ -392,7 +339,6 @@ export function StudentWorkspace() {
               key={item.id}
               type="button"
               onClick={() => setActiveSection(item.id)}
-              disabled={!isWorkspaceLoaded}
               aria-current={activeSection === item.id ? "page" : undefined}
             >
               <span className="nav-icon" aria-hidden="true">{item.icon}</span>
@@ -424,21 +370,12 @@ export function StudentWorkspace() {
         <header className="topbar">
           <div className="breadcrumb">Workspace <span>/</span> {NAVIGATION.find((item) => item.id === activeSection)?.label}</div>
           <div className="topbar-right">
-            <span className={isWorkspaceSaved ? "local-badge" : "local-badge local-badge-warning"}><span /> {workspaceLoadFailed ? "Cloud unavailable" : !isWorkspaceLoaded ? "Connecting to cloud" : isWorkspaceSaving ? "Syncing changes" : isWorkspaceSaved ? "Cloud synced" : "Sync issue"}</span>
-            {workspaceLoadFailed ? (
-              <button className="sync-retry-button" type="button" onClick={() => window.location.reload()}>Retry connection</button>
-            ) : isWorkspaceLoaded && !isWorkspaceSaved && !isWorkspaceSaving ? (
-              <button className="sync-retry-button" type="button" onClick={() => saveWorkspaceChange((current) => current, "Workspace synced.")}>Retry sync</button>
-            ) : null}
+            <span className={isWorkspaceSaved ? "local-badge" : "local-badge local-badge-warning"}><span /> {isWorkspaceSaved ? "Saved on this device" : "Changes not saved"}</span>
             <div className="avatar avatar-small" aria-hidden="true">S</div>
           </div>
         </header>
 
         <div className="content-area">
-          {!isWorkspaceLoaded ? (
-            <div className="workspace-loading" role="status">{workspaceLoadFailed ? "Your secure workspace could not be reached. Retry the connection to continue." : "Connecting to your secure workspace…"}</div>
-          ) : (
-            <>
           {activeSection === "overview" ? (
             <OverviewSection
               greeting={greeting}
@@ -506,8 +443,6 @@ export function StudentWorkspace() {
               onToggleTask={toggleTask}
             />
           ) : null}
-            </>
-          )}
         </div>
 
         <footer className="main-footer">
