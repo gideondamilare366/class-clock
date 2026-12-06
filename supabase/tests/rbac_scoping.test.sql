@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(32);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -224,6 +224,8 @@ select is((select count(*)::int from public.classes), 0, 'Suspended Course Repre
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000007';
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000007","role":"authenticated","aal":"aal1"}';
 select ok(not private.is_super_admin(), 'Super Admin cannot exercise platform privileges at AAL1');
+select is((select count(*)::int from public.platform_roles where user_id = '10000000-0000-4000-8000-000000000007'), 1, 'Super Admin can inspect only their own role row before MFA enrollment');
+select is((select count(*)::int from public.platform_roles where user_id = '10000000-0000-4000-8000-000000000003'), 0, 'Super Admin at AAL1 cannot inspect another user platform role');
 
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000007","role":"authenticated","aal":"aal2"}';
 select ok(private.is_super_admin(), 'Existing Super Admin role retains platform privileges at AAL2');
