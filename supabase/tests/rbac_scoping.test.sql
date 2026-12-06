@@ -45,7 +45,7 @@ set matric_number = case user_id
     matric_verification_status = 'verified',
     matric_verified_at = now(),
     matric_verified_by = '10000000-0000-4000-8000-000000000003',
-    matric_verification_method = 'institution_registry'
+    matric_verification_method = 'admin_roster_review'
 where user_id in (
   '10000000-0000-4000-8000-000000000002',
   '10000000-0000-4000-8000-000000000005'
