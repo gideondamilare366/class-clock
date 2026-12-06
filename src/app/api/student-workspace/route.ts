@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { EMPTY_WORKSPACE } from "@/features/workspace/types";
 import { isWorkspaceData } from "@/features/workspace/lib/workspace-storage";
 import type { Json } from "@/types/database.types";
+import { isSameOrigin, readBoundedJsonBody } from "@/lib/security/request-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -49,35 +50,27 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-
-  if (!origin || !host) {
-    return NextResponse.json({ error: "Invalid request origin." }, { status: 403, headers: PRIVATE_HEADERS });
-  }
-
-  try {
-    if (new URL(origin).host !== host) {
-      return NextResponse.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: PRIVATE_HEADERS });
-    }
-  } catch {
-    return NextResponse.json({ error: "Invalid request origin." }, { status: 403, headers: PRIVATE_HEADERS });
+  if (!isSameOrigin(origin, request.url)) {
+    return NextResponse.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: PRIVATE_HEADERS });
   }
 
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return NextResponse.json({ error: "JSON content is required." }, { status: 415, headers: PRIVATE_HEADERS });
   }
 
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_WORKSPACE_BYTES) {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && /^[0-9]+$/.test(contentLength) && Number(contentLength) > MAX_WORKSPACE_BYTES) {
     return NextResponse.json({ error: "Workspace is too large to save." }, { status: 413, headers: PRIVATE_HEADERS });
   }
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    return NextResponse.json({ error: "Invalid workspace payload." }, { status: 400, headers: PRIVATE_HEADERS });
+  const parsedBody = await readBoundedJsonBody(request.body, MAX_WORKSPACE_BYTES);
+  if (!parsedBody.ok) {
+    return NextResponse.json(
+      { error: parsedBody.reason === "too_large" ? "Workspace is too large to save." : "Invalid workspace payload." },
+      { status: parsedBody.reason === "too_large" ? 413 : 400, headers: PRIVATE_HEADERS },
+    );
   }
+  const payload: unknown = parsedBody.value;
 
   if (
     typeof payload !== "object" ||
