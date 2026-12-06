@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { shapeStudentLoginResponse } from "../_shared/auth-responses.ts";
 
 const headers = {
   "Content-Type": "application/json",
@@ -147,18 +148,20 @@ Deno.serve(async (request: Request) => {
     password,
   });
 
-  if (!account?.auth_user_id || authError || !authData.session || authData.user?.id !== account.auth_user_id) {
-    return genericFailure();
-  }
+  const shaped = shapeStudentLoginResponse({
+    resolvedUserId: account?.auth_user_id ?? null,
+    authenticatedUserId: authError ? null : authData.user?.id ?? null,
+    session: authError || !authData.session ? null : {
+      access_token: authData.session.access_token,
+      refresh_token: authData.session.refresh_token,
+      expires_at: authData.session.expires_at ?? null,
+      expires_in: authData.session.expires_in,
+      token_type: authData.session.token_type,
+    },
+    passwordResetRequired: account?.password_reset_required === true,
+  });
+  if (shaped.status !== 200) return genericFailure();
 
-  // Return only the session material needed by the Supabase browser session adapter.
-  // Do not return the internal email alias or matric-to-user mapping.
-  return json({
-    access_token: authData.session.access_token,
-    refresh_token: authData.session.refresh_token,
-    expires_at: authData.session.expires_at,
-    expires_in: authData.session.expires_in,
-    token_type: authData.session.token_type,
-    password_reset_required: account.password_reset_required === true,
-  }, 200, origin);
+  // Return only session material. Never return the internal email alias or roster mapping.
+  return json(shaped.body, 200, origin);
 });
