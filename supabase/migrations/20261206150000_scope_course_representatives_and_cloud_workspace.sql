@@ -116,7 +116,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $function$
   select exists (
     select 1
     from public.timetables t
@@ -209,7 +209,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $function$
 begin
   if tg_op = 'UPDATE' then
     if new.id <> old.id
