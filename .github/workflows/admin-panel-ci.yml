@@ -34,6 +34,11 @@ jobs:
         run: npm run lint
       - name: Run TypeScript checks
         run: npm run typecheck
+      - name: Run Admin API security unit tests
+        working-directory: .
+        run: |
+          npm ci
+          npm test
       - name: Build production application
         run: npm run build
       - name: Audit production and development dependencies
