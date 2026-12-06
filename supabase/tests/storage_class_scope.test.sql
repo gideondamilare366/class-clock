@@ -162,7 +162,10 @@ select is(
 );
 select is(
   (select allowed_mime_types from storage.buckets where id = 'timetable-files'),
-  array['application/pdf', 'image/jpeg', 'image/png', 'image/webp']::text[],
+  array[
+    'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'
+  ]::text[],
   'Timetable bucket accepts only PDF and supported raster images'
 );
 select is(
