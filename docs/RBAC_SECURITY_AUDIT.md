@@ -60,6 +60,13 @@ The connected project was confirmed `ACTIVE_HEALTHY` on Postgres 17.12. A read-o
 
 This is not proof that the policies are correct. An empty database cannot demonstrate real cross-user isolation, and an advisor scan cannot replace adversarial RLS tests. No production data was inserted or changed.
 
+### 6. CI verification
+
+- Student app CI passed on commit `d7afac94e28d8f3080fffa5563dd938bd4f14ef3`: lint, typecheck, unit tests, production build and dependency audit. [Run 47657678877](https://github.com/gideondamilare366/class-clock/actions/runs/47657678877)
+- Admin panel CI passed on commit `f38b4f8b0be5f4e2eaa125459ccc149e9104e61e`: lint, typecheck, production build and dependency audit. [Run 47657642543](https://github.com/gideondamilare366/class-clock/actions/runs/47657642543)
+
+These are application quality checks. They do not test live RLS isolation or course representative scope.
+
 ## Target role model
 
 | Role | Intended authority |
