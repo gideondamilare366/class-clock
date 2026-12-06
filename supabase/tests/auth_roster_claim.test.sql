@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(48);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -279,12 +279,33 @@ set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
 select ok((select public.get_my_password_reset_status()), 'Student can inspect only their own password-reset requirement');
+select ok(not public.complete_student_password_reset(), 'Student cannot clear a reset requirement without a trusted temporary-password proof');
+
+reset role;
+set local role service_role;
+set local request.jwt.claims = '{"role":"service_role"}';
+select ok(public.record_student_password_reset_proof('74000000-0000-4000-8000-000000000001'), 'Trusted Auth service records the temporary password hash');
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
+select ok(not public.complete_student_password_reset(), 'Student cannot clear reset lock without changing the temporary password');
 select is(
   (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
   0,
-  'Student data access is blocked while password reset is required'
+  'Student data access remains blocked until a different password hash is stored'
 );
-select ok(public.complete_student_password_reset(), 'Student can complete their own password reset');
+
+reset role;
+update auth.users
+   set encrypted_password = 'synthetic-new-password-hash-for-test-only'
+ where id = '71000000-0000-4000-8000-000000000004';
+
+set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
+select ok(public.complete_student_password_reset(), 'Student can complete reset only after Auth password hash changes');
 select ok(not (select public.get_my_password_reset_status()), 'Password-reset requirement clears after completion');
 select is(
   (select count(*)::int from public.student_workspace_data where user_id = '71000000-0000-4000-8000-000000000004'),
