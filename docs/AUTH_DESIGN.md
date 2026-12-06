@@ -16,9 +16,9 @@ Students may create an account using either:
 - Email address and password, followed by email verification.
 - Continue with Google, followed by the Google OAuth callback.
 
-The registration form collects a full name and may collect a matric number. **Matric number must not be a prerequisite for creating the Auth account or signing in during the initial release.** Do not require a phone number.
+The registration form collects a full name, email, password, and an optional matric number. **Matric number must not be a prerequisite for creating the Auth account or signing in during the initial release.** Do not require a phone number. Returning students sign in with email/password or Google only; the login form must never ask for matric number.
 
-If a matric number is supplied, store it against the student's institution membership with a pending verification state. If it is not supplied at registration, the student can add it later through onboarding. Google users follow the same profile and matric-onboarding flow.
+If a matric number is supplied during registration, carry it forward only as an untrusted onboarding prefill and submit it through the trusted registration RPC after email verification. Do not treat Auth user metadata as authoritative identity or verification data. The RPC stores it against the student's institution membership with a pending verification state. If it is not supplied at registration, the student can add it later through onboarding. Google users follow the same profile and matric-onboarding flow.
 
 Email/password and Google must resolve to one Supabase Auth user when the email is verified and identity linking is supported by Supabase Auth. Do not merge accounts solely because a client submits matching email text. Use Supabase's supported verified identity-linking flow, or require the user to authenticate to the existing account before linking a second provider. Do not create duplicate profiles or memberships during provider linking.
 
