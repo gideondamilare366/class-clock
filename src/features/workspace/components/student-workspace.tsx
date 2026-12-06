@@ -1330,6 +1330,15 @@ function FocusTimerSection({ hidden }: { hidden: boolean }) {
     setRemainingSeconds((nextMode === "focus" ? focusMinutes : breakMinutes) * 60);
   }
 
+  function startNextMode() {
+    const nextMode = mode === "focus" ? "break" : "focus";
+    const nextDuration = (nextMode === "focus" ? focusMinutes : breakMinutes) * 60;
+    setMode(nextMode);
+    setRemainingSeconds(nextDuration);
+    setEndsAt(Date.now() + nextDuration * 1000);
+    setIsRunning(true);
+  }
+
   function chooseFocusDuration(value: number) {
     setFocusMinutes(value);
     if (mode === "focus" && !isRunning) setRemainingSeconds(value * 60);
@@ -1359,7 +1368,7 @@ function FocusTimerSection({ hidden }: { hidden: boolean }) {
           </div>
           <div className="focus-timer-actions">
             {isRunning ? <button className="button button-primary" type="button" onClick={pauseTimer}>Pause</button> : (
-              <button className="button button-primary" type="button" onClick={remainingSeconds === 0 ? () => chooseMode(mode === "focus" ? "break" : "focus") : startTimer}>
+              <button className="button button-primary" type="button" onClick={remainingSeconds === 0 ? startNextMode : startTimer}>
                 {remainingSeconds === 0 ? (mode === "focus" ? "Start break" : "Back to focus") : "Start"}
               </button>
             )}
