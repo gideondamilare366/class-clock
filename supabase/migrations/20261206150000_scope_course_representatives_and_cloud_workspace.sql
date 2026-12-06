@@ -399,7 +399,7 @@ declare
   actor uuid := (select auth.uid());
 begin
   if actor is null then
-    return coalesce(new, old);
+    return new;
   end if;
 
   if tg_op = 'INSERT' then
