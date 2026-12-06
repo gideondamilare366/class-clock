@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -63,7 +63,7 @@ export function AdminMfaSetup() {
     }
   }
 
-  async function verify(event: React.FormEvent<HTMLFormElement>) {
+  async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!factorId || !/^\d{6}$/.test(code)) {
       setError("Enter the six-digit code from your authenticator app.");
