@@ -216,7 +216,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1","email":"student-b@class-clock.test","email_verified":true}';
 select lives_ok(
-  $select public.register_student_membership('82000000-0000-4000-8000-000000000002', 'FUADSI/CS/2026/001')$,
+  $crossinst$select public.register_student_membership('82000000-0000-4000-8000-000000000002', 'FUADSI/CS/2026/001')$crossinst$,
   'The same matric text may exist in a different institution scope'
 );
 reset role;
