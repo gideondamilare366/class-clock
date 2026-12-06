@@ -32,7 +32,7 @@ The roster-first authentication, Admin MFA, Admin roster workflows and recovery 
 | 5. Admin workflows | Implemented on branch; tests/activation pending | Course Representative assignment/revocation, roster CSV preview/import, one-time claim issue/revoke, suspension/reactivation and temporary-password reset UI/API exist. Database audit events cover roster status and claim/reset mutations. Full adversarial verification and real Admin operation are still blocked. |
 | 6. Student integration | Partial | Authenticated owner-scoped workspace persistence remains. Student login, account claim and forced password-change screens are added. Other normalized academic features, cross-device verification, offline/retry/conflict and device behavior remain incomplete. |
 | 7. Notifications | Partial / secret gate | Existing reminder dispatcher is unchanged. Cron scheduling, Web Push, VAPID, delivery failure/retry and real Android device verification remain open. No background alarm reliability is advertised. |
-| 8. Security verification | Expanded tests authored; current run pending | `rbac_scoping.test.sql` declares 32 assertions and `auth_roster_claim.test.sql` declares 45, 77 total. Deno tests now compare login failure response shapes. Full current-head pgTAP/Deno results, exhaustive table-by-table adversarial tests and Storage object tests remain required. |
+| 8. Security verification | Expanded tests authored; current run pending | `rbac_scoping.test.sql` declares 32 assertions and `auth_roster_claim.test.sql` declares 49, 81 total. Deno tests now compare login failure response shapes. Full current-head pgTAP/Deno results, exhaustive table-by-table adversarial tests and Storage object tests remain required. |
 | 9. UI, accessibility and performance | Partial | Admin MFA and roster operations UI, Student login/claim/password reset UI and responsive roster styles are present. Full keyboard/screen-reader/contrast/reduced-motion/low-end Android/bundle/memory review remains open. |
 | 10. Launch review | Not started | Written checklist only. No deployment. |
 
@@ -199,8 +199,8 @@ Still outstanding: normalized attendance/exam/assignment records, cross-device p
 ### Test inventory
 
 - `supabase/tests/rbac_scoping.test.sql`: 32 declared pgTAP assertions.
-- `supabase/tests/auth_roster_claim.test.sql`: 45 declared pgTAP assertions.
-- Total declared pgTAP assertions: **77**.
+- `supabase/tests/auth_roster_claim.test.sql`: 49 declared pgTAP assertions.
+- Total declared pgTAP assertions: **81**.
 - `supabase/functions/_shared/auth-responses.test.ts`: Deno tests for generic failure equivalence and Auth identity mismatch.
 - Existing Student/Admin CI includes frontend secret scanning.
 - Edge Function CI type-checks the reminder dispatcher and new auth/reset functions.
