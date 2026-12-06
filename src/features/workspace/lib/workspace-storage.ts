@@ -123,7 +123,7 @@ function isV2WorkspaceData(
   );
 }
 
-function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
+export function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
   if (!isV2WorkspaceData(value)) {
     return false;
   }
@@ -131,8 +131,10 @@ function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
   const candidate = value as Record<string, unknown>;
   return (
     Array.isArray(candidate.exams) &&
+    candidate.exams.length <= 500 &&
     candidate.exams.every(isExam) &&
     Array.isArray(candidate.habits) &&
+    candidate.habits.length <= 500 &&
     candidate.habits.every(isHabit)
   );
 }
@@ -147,11 +149,17 @@ function isBaseWorkspaceData(
   const candidate = value as Record<string, unknown>;
   return (
     Array.isArray(candidate.courses) &&
+    candidate.courses.length <= 200 &&
     candidate.courses.every(isCourse) &&
     Array.isArray(candidate.sessions) &&
+    candidate.sessions.length <= 500 &&
     candidate.sessions.every(isSession) &&
     Array.isArray(candidate.tasks) &&
-    candidate.tasks.every(isTask)
+    candidate.tasks.length <= 500 &&
+    candidate.tasks.every(isTask) &&
+    Array.isArray(candidate.attendance) &&
+    candidate.attendance.length <= 500 &&
+    candidate.attendance.every(isAttendanceRecord)
   );
 }
 
