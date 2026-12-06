@@ -58,7 +58,7 @@ function unauthorized() {
   return NextResponse.json({ error: "Administrative access required." }, { status: 403 });
 }
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const context = await getAdminContext();
   if (!context) return unauthorized();
   if (context.institutionIds.length === 0) {
@@ -169,6 +169,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > 4096) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
   const context = await getAdminContext();
   if (!context) return unauthorized();
 
