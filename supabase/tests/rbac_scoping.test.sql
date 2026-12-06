@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(25);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -144,6 +144,45 @@ select throws_ok(
   $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
     values ('20000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003')$$,
   '42501', null, 'Institution Admin cannot assign a Course Representative across institutions'
+);
+
+
+-- Revocation is a timestamped update. It works even if the representative
+-- membership has already been suspended, and it removes the former class scope.
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $update public.course_rep_assignments
+    set revoked_at = now()
+    where institution_id = '20000000-0000-4000-8000-000000000001'
+      and class_id = '50000000-0000-4000-8000-000000000001'
+      and course_rep_user_id = '10000000-0000-4000-8000-000000000001'
+      and revoked_at is null$,
+  'Institution Admin can revoke an active Course Representative assignment'
+);
+
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
+select is(
+  (select count(*)::int from public.classes where id = '50000000-0000-4000-8000-000000000001'),
+  0,
+  'Revoked Course Representative loses access to the former class'
+);
+
+set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+select lives_ok(
+  $update public.course_rep_assignments
+    set revoked_at = now()
+    where institution_id = '20000000-0000-4000-8000-000000000001'
+      and class_id = '50000000-0000-4000-8000-000000000002'
+      and course_rep_user_id = '10000000-0000-4000-8000-000000000006'
+      and revoked_at is null$,
+  'Institution Admin can revoke an assignment after the representative membership is suspended'
+);
+select throws_ok(
+  $delete from public.course_rep_assignments
+    where institution_id = '20000000-0000-4000-8000-000000000002'
+      and class_id = '50000000-0000-4000-8000-000000000003'
+      and course_rep_user_id = '10000000-0000-4000-8000-000000000004'$,
+  '42501', null, 'Authenticated administrator cannot delete assignment history'
 );
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000006';
