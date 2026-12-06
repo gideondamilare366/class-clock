@@ -108,14 +108,19 @@ select throws_ok(
     values ('10000000-0000-4000-8000-000000000005', 'super_admin', '10000000-0000-4000-8000-000000000003')$test$,
   '42501', null, 'Institution Admin cannot grant Super Admin privileges'
 );
-select is(
-  (with changed as (
+select lives_ok(
+  $test$do $block$
+  declare affected_rows integer;
+  begin
     update public.institution_memberships set status = 'suspended'
     where institution_id = '20000000-0000-4000-8000-000000000002'
-      and user_id = '10000000-0000-4000-8000-000000000004'
-    returning 1
-  ) select count(*)::int from changed),
-  0,
+      and user_id = '10000000-0000-4000-8000-000000000004';
+    get diagnostics affected_rows = row_count;
+    if affected_rows <> 0 then
+      raise exception 'cross-institution membership update unexpectedly changed rows';
+    end if;
+  end;
+  $block$;$test$,
   'Institution Admin cannot modify a membership in another institution'
 );
 select throws_ok(
