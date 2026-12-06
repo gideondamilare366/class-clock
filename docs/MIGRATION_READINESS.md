@@ -43,6 +43,21 @@ Read-only inspection found:
 
 The Security Advisor result does not replace manual grant, RLS, Storage, or application-level testing.
 
+### Detailed privilege audit
+
+A second read-only query against the live project confirmed:
+
+- 17/17 public tables have RLS and FORCE RLS enabled; all 17 are owned by postgres.
+- anon currently has at least one direct table privilege on all 17 public tables.
+- authenticated currently has TRUNCATE, REFERENCES, and TRIGGER on all 17 public tables.
+- authenticated currently has direct INSERT, UPDATE, and DELETE privileges on audit_logs. The candidate privilege migration explicitly removes those three privileges; trusted trigger/RPC code remains able to append audit events.
+- The live public schema has only two public functions, and neither anon nor authenticated currently has EXECUTE on them. The candidate migration explicitly grants EXECUTE only to the two approved email-first RPCs.
+- anon cannot CREATE in public or use the private schema; authenticated cannot CREATE in public and retains private schema USAGE. The candidate migration preserves these boundaries and adds explicit schema tests.
+- postgres is not a member of supabase_admin. All inspected application tables, sequences, and public/private functions are postgres-owned; no inspected public/private application object was owned by supabase_admin.
+- Current postgres default ACLs include broad grants in public and storage. Current supabase_admin defaults include broad grants in public, graphql, and graphql_public. The candidate migration hardens postgres defaults for the application public/private schemas. The owner-level operation targets supabase_admin defaults for public/private only. Supabase-managed storage and GraphQL schema-specific defaults are intentionally left untouched pending a separate Supabase service-compatibility review.
+- The three live Storage buckets are private and currently contain zero objects. Their existing size limits are 5 MiB (avatars), 10 MiB (timetable-files), and 20 MiB (keynote-attachments). Their MIME allowlists were null before the candidate migration.
+
+
 ## 3. Candidate migration sequence
 
 These six candidate migrations follow the six live baselines:
