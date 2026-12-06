@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(18);
+select plan(21);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -76,9 +76,14 @@ select lives_ok(
   'Course Representative can create their own private workspace'
 );
 select throws_ok(
-  $$insert into public.student_workspace_data (user_id, workspace_data)
-    values ('10000000-0000-4000-8000-000000000005', '{"courses":[],"sessions":[],"tasks":[],"attendance":[],"exams":[],"habits":[]}'::jsonb)$$,
+  $insert into public.student_workspace_data (user_id, workspace_data)
+    values ('10000000-0000-4000-8000-000000000005', '{"courses":[],"sessions":[],"tasks":[],"attendance":[],"exams":[],"habits":[]}'::jsonb)$,
   '42501', null, 'Course Representative cannot create another user workspace'
+);
+select throws_ok(
+  $insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001')$,
+  '42501', null, 'Course Representative cannot assign themselves to another class'
 );
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
@@ -94,9 +99,24 @@ select lives_ok(
   'Institution Admin can assign an active Course Representative within their institution'
 );
 select throws_ok(
-  $$insert into public.institution_memberships (institution_id, user_id, role)
-    values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', 'admin')$$,
+  $insert into public.institution_memberships (institution_id, user_id, role)
+    values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', 'admin')$,
   '42501', null, 'Institution Admin cannot grant another Admin role'
+);
+select throws_ok(
+  $insert into public.platform_roles (user_id, role, granted_by)
+    values ('10000000-0000-4000-8000-000000000005', 'super_admin', '10000000-0000-4000-8000-000000000003')$,
+  '42501', null, 'Institution Admin cannot grant Super Admin privileges'
+);
+select is(
+  (with changed as (
+    update public.institution_memberships set status = 'suspended'
+    where institution_id = '20000000-0000-4000-8000-000000000002'
+      and user_id = '10000000-0000-4000-8000-000000000004'
+    returning 1
+  ) select count(*)::int from changed),
+  0,
+  'Institution Admin cannot modify a membership in another institution'
 );
 select throws_ok(
   $$update public.institution_memberships set status = 'suspended'
