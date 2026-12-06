@@ -117,7 +117,7 @@ The sequence is intended for a disposable CI database first. It is not a product
 
 Migration 200000: Storage upload restrictions
 
-- Keeps avatars, timetable-files, and keynote-attachments private.
+- Creates or updates avatars, timetable-files, and keynote-attachments as private buckets, so clean local Supabase stacks and the hosted project use the same configuration.
 - Restricts avatars to JPEG, PNG, and WebP.
 - Restricts timetable uploads to PDF and supported raster images.
 - Restricts keynote attachments to PDF, supported raster images, Office Open XML, CSV, and plain text.
