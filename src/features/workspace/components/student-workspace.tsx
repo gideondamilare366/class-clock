@@ -1159,9 +1159,14 @@ function ExamSection({
   const [venue, setVenue] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
-  const sortedExams = [...exams].sort(
-    (first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt),
-  );
+  const sortedExams = [...exams].sort((first, second) => {
+    const firstTime = Date.parse(first.startsAt);
+    const secondTime = Date.parse(second.startsAt);
+    const firstIsPast = firstTime < Date.now();
+    const secondIsPast = secondTime < Date.now();
+    if (firstIsPast !== secondIsPast) return firstIsPast ? 1 : -1;
+    return firstIsPast ? secondTime - firstTime : firstTime - secondTime;
+  });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1208,7 +1213,7 @@ function ExamSection({
           <h1>Exams & tests<span>.</span></h1>
           <p className="heading-subtitle">Keep every assessment visible, with a countdown that makes the next deadline hard to miss.</p>
         </div>
-        <div className="exam-heading-count"><strong>{exams.filter((exam) => getExamCountdownLabel(exam.startsAt) !== "Completed").length}</strong><span>upcoming assessments</span></div>
+        <div className="exam-heading-count"><strong>{exams.filter((exam) => Date.parse(exam.startsAt) >= Date.now()).length}</strong><span>upcoming assessments</span></div>
       </div>
 
       {courses.length ? (
@@ -1290,7 +1295,7 @@ function FocusTimerSection({ hidden }: { hidden: boolean }) {
     }
 
     tick();
-    const intervalId = window.setInterval(tick, 250);
+    const intervalId = window.setInterval(tick, 1000);
     return () => window.clearInterval(intervalId);
   }, [endsAt, isRunning, mode]);
 
@@ -1446,7 +1451,7 @@ function HabitsSection({
                 return (
                   <article className={isComplete ? "habit-row is-complete" : "habit-row"} key={habit.id}>
                     <button type="button" className="habit-check" aria-pressed={isComplete} aria-label={isComplete ? `Mark ${habit.title} incomplete` : `Mark ${habit.title} complete`} onClick={() => onToggleHabit(habit.id)}>{isComplete ? "✓" : ""}</button>
-                    <div className="habit-row-main"><strong>{habit.title}</strong><span>{streak} day {streak === 1 ? "streak" : "streak"}{isComplete ? " · completed today" : ""}</span></div>
+                    <div className="habit-row-main"><strong>{habit.title}</strong><span>{streak} day streak{isComplete ? " · completed today" : ""}</span></div>
                     <button type="button" className="icon-button" aria-label={`Remove ${habit.title}`} onClick={() => onRemoveHabit(habit.id)}>×</button>
                   </article>
                 );
