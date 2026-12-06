@@ -1,0 +1,139 @@
+# Class Clock Authentication Design
+
+**Status:** Design baseline; implementation not yet authorized by a production migration.
+**Pilot:** FUADSI, Computer Science.
+**Applications:** Separate Student and Admin Next.js applications sharing Supabase project `mcpaofxjxtardiqiajvr` (eu-west-2).
+**Security posture:** Deny by default. Matric number identifies a roster entry; it is never a credential.
+
+## 1. Goals and non-goals
+
+The pilot must support verified students who already exist in an Admin-imported institutional roster. A student cannot create an account merely by knowing a matric number. The first account activation requires a one-time claim code issued by an authorized Admin through an out-of-band channel. The student then sets a password and subsequently signs in with matric number plus password.
+
+The design retains the existing multi-institution schema and the Super Admin role, platform-level policies, separate Super Admin routes and controlled provisioning model. Super Admin is not removed or weakened. The FUADSI pilot does not require institution-management UI or a Super Admin dashboard redesign.
+
+No roster, student, matric number, Auth account, claim code or production credential may be fabricated. Test identities are synthetic fixtures in isolated automated tests only.
+
+## 2. Identity and data model
+
+### Roster-first invariant
+
+A roster row must exist before an Auth account can be created or claimed. The roster is imported only from an institution-approved source by an Admin. The import is validated, previewed, deduplicated and audited before it is committed. A matric number is unique within an institution, not globally.
+
+The current `institution_memberships` table requires a `user_id` referencing `auth.users`, so it cannot safely represent an unclaimed student. Add a separate institution-scoped `student_roster` relation rather than inserting placeholder Auth users or weakening the existing membership foreign key.
+
+Proposed fields:
+- `id` UUID primary key.
+- `institution_id`, `department_id` with composite institution-scoped foreign key.
+- `matric_number_normalized` and a unique constraint on `(institution_id, matric_number_normalized)`.
+- `display_name` only if supplied by the approved roster source.
+- `status`: `pending_claim`, `claimed`, `suspended`, `revoked`.
+- `auth_user_id` nullable until claim; unique when non-null and FK to `auth.users`.
+- created/updated timestamps and import batch/audit reference.
+
+The existing `institution_memberships` row is created only as part of a successful claim, linked to the claimed Auth user and roster row. The role must be assigned by a trusted workflow and constrained to the pilot's Student role. A Course Representative role is a separate, audited Admin assignment, never self-selected by the student.
+
+### Claim-code storage
+
+Generate a cryptographically random, high-entropy one-time code on the trusted server. Store only a SHA-256 digest of the random code (or a keyed digest if a separately managed server secret is available), never the plaintext. Because the code has at least 256 bits of entropy, a fast cryptographic digest is appropriate; rate limits still apply.
+
+The claim record binds to exactly one roster row and contains:
+- digest, issued timestamp, expiry timestamp, consumed timestamp;
+- issuer Auth user ID and institution scope;
+- revoked timestamp/actor where applicable;
+- attempt counters or a reference to the rate-limit bucket.
+
+Plaintext is shown once to the authorized Admin for delivery in person or through the institution's approved class group. It is never sent by the app, logged, written to audit details, or recoverable from the database. A consumed code cannot be reused. Re-claim requires Admin revocation of the prior claim/identity and a new audited issuance. Do not silently overwrite an active claim.
+
+## 3. Claim and sign-in flows
+
+### Initial claim
+
+1. Admin imports an approved roster file and reviews a validation report. Invalid rows, duplicate matric numbers and unknown department/course references are rejected; no partial silent acceptance.
+2. Admin selects an eligible unclaimed roster entry and requests a claim code.
+3. A trusted Edge Function verifies the Admin's authenticated identity, active Admin membership, institution scope and elevated assurance (AAL2). It generates the code, stores only its digest and expiry, writes an audit event, and returns the plaintext once.
+4. Admin delivers the code out-of-band. The application does not send it.
+5. Student submits institution context, matric number and claim code. The Edge Function normalizes the matric number, applies IP and matric rate limits, finds the roster row, verifies status/expiry/digest in a transaction, and consumes the code exactly once.
+6. Only after successful claim does the trusted workflow create the Supabase Auth identity, link `auth_user_id`, create the Student membership/profile, and record the audit event. The student sets a password through the trusted activation flow. A partial failure must be recoverable without creating a second account or consuming the code irreversibly before the transaction's required state is committed.
+
+### Matric-number login
+
+1. The browser sends matric number, institution context and password to a same-origin server endpoint; it does not resolve matric-to-user mappings.
+2. The server resolves the matric number to an internal Auth login identifier through a narrowly granted private database function or trusted server query.
+3. The server verifies the password through Supabase Auth and returns the session only on success.
+4. Existing, unknown, suspended, revoked and wrong-password matric submissions receive the same outward status and response body. Do not return "matric not found", "account suspended" or "wrong password" as distinguishable responses.
+5. Rate limits are enforced per trusted client IP and per normalized institution+matric digest, with progressive backoff and bounded lockout. Do not trust arbitrary client-supplied forwarding headers. Confirm the actual trusted ingress IP header before implementing IP throttling.
+6. Use no-store response headers. Never log matric numbers, claim codes, passwords, tokens or full request bodies.
+
+The internal login identifier must be an opaque, non-user-facing address/identifier generated at claim time, not a fabricated personal email address. It must not be returned to the browser. A server-side Auth call is required so the mapping and Supabase Auth credentials are not exposed.
+
+### Recovery and re-claim
+
+There is no name, date-of-birth, phone-number guessing or other knowledge-based recovery. Recovery is Admin-assisted only: verify the student's identity through the institution's approved offline process, revoke the existing credential/claim as appropriate, issue a new single-use recovery/claim path, invalidate active sessions where supported, and write an immutable audit event. The response to a student's unauthenticated recovery request must not reveal whether a matric number exists.
+
+## 4. Authorization and suspension
+
+- Verify Auth sessions server-side on every protected request. Never authorize from client state, local storage, editable user metadata or an unverified matric field.
+- Student access requires a verified Auth user, a linked roster entry, an active Student membership and an active institution.
+- Course Representative access additionally requires an active `course_rep` membership and an explicit, non-revoked class assignment. The role and assignment are distinct checks.
+- Admin access requires an active Admin membership for the requested institution and AAL2 for sensitive mutations.
+- Super Admin remains a separate platform role with its existing controlled provisioning and elevated audit boundary. Do not grant it through an ordinary Admin workflow.
+- Suspension/revocation must block new login and all data access through server guards and RLS. Session refresh/expiry behavior must be tested; do not rely only on UI redirects. If a JWT remains valid until expiry, sensitive RLS helper checks must consult current database membership status rather than trusting a long-lived role claim.
+- Fail closed on lookup errors, missing configuration, missing institution scope or ambiguous identity mapping.
+
+## 5. Admin MFA and first-Admin provisioning
+
+Require Supabase MFA with AAL2 for Admin console access and all privileged mutations. The server must verify the current Auth assurance level, not merely the presence of an MFA factor in the UI. Enrollment, challenge, verification, step-up expiry and recovery are separate test cases.
+
+The first FUADSI Admin must be provisioned by a documented, controlled operator process outside public registration and outside self-service UI. The operator verifies the owner-approved identity, creates or links the Auth user through the Supabase administrative process, grants the institution Admin membership using a restricted server-side operation, requires MFA enrollment, and records actor, approver, timestamp and evidence reference in the audit log. No hardcoded UUID, email, password, secret or bootstrap token is permitted. The process must include a break-glass revocation/recovery path and must not provide ordinary Admins with Super Admin privileges.
+
+## 6. Rate limiting and abuse controls
+
+Use atomic server-side buckets keyed by HMAC/digest of (a) trusted source IP and (b) normalized institution+matric. Apply a short initial window, progressive backoff, and a bounded lockout with Admin-assisted recovery. The exact thresholds are configuration values selected after abuse review, not constants in browser code. Return generic errors and a consistent response shape. Record only privacy-minimized event metadata. Add automated tests for concurrent attempts and reset-window behavior.
+
+Supabase Auth's built-in endpoint rate limits are an additional layer, not a substitute for application-specific matric/IP limits. The production IP forwarding configuration must be inspected before trusting forwarded IP headers.
+
+## 7. Audit requirements
+
+Audit every privileged mutation, including roster import, claim issuance, claim revocation/reissue, account creation/linking, password reset/recovery, suspension/reactivation, membership/role changes, Course Representative assignment/revocation, and Admin provisioning. Audit rows include institution scope, verified actor, action, target entity, timestamp, outcome and non-sensitive details. Never store plaintext claim codes, passwords, tokens, raw matric numbers or full imported roster rows in audit details.
+
+Audit logs are append-only to application roles. If a mutation and audit insert cannot commit atomically, the mutation must fail closed or use a transactional database function that performs both.
+
+## 8. Required schema and API work before implementation is considered complete
+
+1. Add roster, claim-code and rate-limit structures with tenant-safe constraints and private schemas/grants.
+2. Add transaction-safe claim, re-claim, suspension/reactivation and account-resolution operations.
+3. Add Edge Functions for roster import, claim issuance/consumption, matric login and Admin-assisted recovery. Functions must verify JWTs and enforce role, institution and AAL2 checks server-side.
+4. Add Admin UI for validated roster import, one-time claim-code display, reset/revoke, suspend/reactivate and audit history. Do not expose the claim code again after initial display.
+5. Add Student UI for claim and matric/password login with generic error handling.
+6. Configure only approved redirect URLs after the product domain and local development URLs are known. Do not invent a production domain.
+7. Add Vitest and pgTAP attack tests before enabling the workflow.
+
+## 9. Mandatory attack tests
+
+- Claim-code brute force, including parallel/concurrent attempts and per-IP/per-matric throttling.
+- Claiming another student's matric number with a stolen/guessed code.
+- Existing vs non-existing matric response/body/status equivalence.
+- Claim-code reuse, expiry, revocation and race conditions.
+- Recovery abuse and unauthorized reset attempts.
+- Suspended/revoked student login, refresh and existing-session access.
+- Student self-promotion, role tampering, institution ID tampering and account-link takeover.
+- Admin without AAL2 attempting each privileged mutation.
+- Admin attempting cross-institution roster access and mutation.
+- Admin attempting to grant Admin or Super Admin through roster/role APIs.
+- Super Admin separation and preserved platform permissions.
+- Audit event attribution and failure atomicity.
+
+## 10. Operational gates and unresolved decisions
+
+- The institution must provide the verified roster source and approve its columns, normalization rules and data-retention policy. No sample student records will be imported to production.
+- The institution must define the out-of-band claim-code delivery process and identity-check standard for Admin-assisted recovery.
+- The project owner must confirm the Admin's MFA enrollment and first-Admin provisioning operator.
+- The actual trusted client-IP header and ingress behavior must be verified before IP-based throttling is enabled.
+- Local and CI tests must use clearly labelled synthetic fixtures only.
+- Any migration applying these schema changes to the live Supabase project is a Hard Stop requiring separate explicit approval.
+- Creating or changing production secrets is a Hard Stop. This document does not create or rotate any secret.
+- No Vercel operation, production deployment, real account creation or real student import is authorized by this design.
+
+## 11. Acceptance rule
+
+Authentication is not complete until every mandatory attack test passes in isolated CI, both applications pass lint/typecheck/build/tests/dependency audit/frontend secret scan, Admin AAL2 enforcement is verified server-side, and the institution's roster and recovery operating procedures are approved. A passing happy-path login test is insufficient.
