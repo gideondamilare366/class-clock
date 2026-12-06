@@ -37,7 +37,7 @@ export function Dashboard({ scope }: { scope: ConsoleScope }) {
 
       <section className="notice" aria-label="Environment limitation">
         <span className="notice-mark">i</span>
-        <p><strong>Foundation build, no live records.</strong> Authentication, Supabase, server-side permissions and audit persistence are not connected. No administrative action in this preview changes institutional data.</p>
+        <p><strong>Foundation build, no live records.</strong> Route-level RBAC and Supabase session checks are in place. Operational data queries, membership-management workflows and audit-event persistence are not yet connected. No administrative action in this preview changes institutional data.</p>
       </section>
 
       <section className="metric-grid" aria-label="Workspace metrics">
