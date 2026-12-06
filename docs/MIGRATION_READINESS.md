@@ -45,13 +45,14 @@ The Security Advisor result does not replace manual grant, RLS, Storage, or appl
 
 ## 3. Candidate migration sequence
 
-These five candidate migrations follow the six live baselines:
+These six candidate migrations follow the six live baselines:
 
 1. 20261206150000_scope_course_representatives_and_cloud_workspace.sql
 2. 20261206160000_email_first_student_identity.sql
 3. 20261206170000_require_mfa_for_privileged_rls.sql
 4. 20261206180000_require_verified_matric_and_class_storage_scope.sql
 5. 20261206190000_restrict_runtime_default_privileges.sql
+6. 20261206200000_restrict_storage_bucket_upload_types.sql
 
 The sequence is intended for a disposable CI database first. It is not a production approval.
 
@@ -121,9 +122,9 @@ Current declared pgTAP assertions:
 |---|---:|---|
 | rbac_scoping.test.sql | 37 | Class/institution scope, assignment revocation, suspension, duplicate assignment, immutable identity/history, deletion denial, Admin/Super Admin boundaries |
 | email_first_auth.test.sql | 27 | Email confirmation, optional matric, pending/verified/rejected gates, duplicate matric, cross-institution isolation, AAL2, self-verification denial, audit |
-| storage_class_scope.test.sql | 10 | Course Rep assignment scope, Student enrollment scope, Admin scope, cross-institution denial, malformed paths, anonymous denial |
+| storage_class_scope.test.sql | 15 | Course Rep assignment scope, Student enrollment scope, Admin scope, cross-institution denial, malformed paths, anonymous denial |
 | runtime_privileges.test.sql | 24 | anon/authenticated grants, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
-| **Total** | **98** | |
+| **Total** | **103** | |
 
 The OAuth redirect helper also has Vitest tests for internal paths, absolute external URLs, protocol-relative redirects, backslash confusion, and missing destinations.
 
@@ -157,7 +158,7 @@ Before production, inspect every upload/download client and confirm it writes th
 
 The code supports email/password registration and login, Google OAuth, safe callback handling, optional matric onboarding, and the Admin verification queue. The following project-level work is still required:
 
-- Enable and verify email confirmation in Supabase Auth.
+- Enable and verify email confirmation and a server-side minimum password length of 12 in Supabase Auth.
 - Configure Google OAuth provider credentials in the owner-controlled Supabase project.
 - Add exact Student and Admin callback URLs to the Auth redirect allowlist.
 - Test email/Google identity linking and duplicate-account behavior using Supabase's supported linking flow.
@@ -168,6 +169,8 @@ The code supports email/password registration and login, Google OAuth, safe call
 No production Auth settings or secrets have been changed.
 
 ## 9. Rollback and forward-repair posture
+
+A sixth candidate migration, 20261206200000_restrict_storage_bucket_upload_types.sql, keeps all three buckets private, limits avatar uploads to JPEG/PNG/WebP, timetable uploads to PDF/raster images, and keynote attachments to PDF/raster images/Office Open XML/CSV/plain text, with existing 5/10/20 MiB size caps. The live buckets were empty during the read-only audit. MIME allowlists are defense in depth, not content sniffing; future upload handlers must validate actual file content.
 
 The candidate migrations have not been applied to production, so there is no live data to roll back from these changes. The six baseline migrations must remain untouched.
 
