@@ -237,7 +237,7 @@ export function StudentRosterManagement() {
           <h1>Student roster</h1>
           <p>Import approved student records, issue single-use claims and manage account status.</p>
         </div>
-        <button type="button" className="secondary-button" onClick={() => void load()} disabled={loading || busy} onClick={() => { setLoading(true); void load(); }}>Refresh</button>
+        <button type="button" className="secondary-button" disabled={loading || busy} onClick={() => { setLoading(true); void load(); }}>Refresh</button>
       </header>
 
       {notice && <p className="roster-notice" role="status" aria-live="polite">{notice}</p>}
