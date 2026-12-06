@@ -262,3 +262,19 @@ This changes the release assessment:
 The current feature branch head was verified as `baef5ad689c96ff0cd72b13a839b94a1d1676d8e`. All six GitHub checks at that exact commit passed. This is not a production migration approval. No live Supabase migration, Vercel operation, deployment, or merge was performed.
 
 The follow-up repair work is tracked on `fix/auth-migration-reconciliation`. The live migration target remains Gideon's project `mcpaofxjxtardiqiajvr`; the currently connected Supabase account is not that project and must not be used for production operations.
+
+
+## Live Supabase inspection — 6 December 2026
+
+The Supabase connector was checked against project reference `mcpaofxjxtardiqiajvr`. The project name is `gideondamilare36@gmail.com's Project`, region `eu-west-2`, status `ACTIVE_HEALTHY`. This is the documented Gideon-owned Class Clock target. The live migration history was read and contains the six expected baseline migrations only. No candidate migration was applied.
+
+Read-only schema inspection found:
+- 17 public application tables, all with RLS and FORCE RLS enabled.
+- All 17 inspected public tables currently contain zero rows.
+- Three private Storage buckets: `avatars`, `keynote-attachments`, and `timetable-files`.
+- Only `dispatch-reminders` is currently listed as an active Edge Function.
+- The Supabase security issue check returned no findings.
+
+A manual privilege audit found an important issue not surfaced by the advisor check: `anon` and `authenticated` both hold TRUNCATE, REFERENCES and TRIGGER privileges on all 17 public tables. The current default ACLs for both `postgres` and `supabase_admin` also grant broad privileges on future public tables, sequences and functions. This must be corrected before launch. A candidate least-privilege migration and an 8-assertion pgTAP test were added on `fix/auth-migration-reconciliation`; they have not yet run in CI or been applied to production.
+
+The current Storage policies for timetable and keynote files are institution-member scoped rather than class-assignment scoped. A class-aware object-path contract and adversarial Storage tests remain required.
