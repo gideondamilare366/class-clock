@@ -45,7 +45,7 @@ describe("calculateAttendanceSummary", () => {
       counted: 0,
       percentage: 0,
       safeAbsences: 0,
-      classesToAttend: 0,
+      classesToAttend: null,
     });
   });
 
