@@ -255,7 +255,7 @@ select is((select count(*)::int from public.institutions), 2,
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}';
 select throws_ok(
-  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+  $dup$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
     values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003')$dup$,
   '23505', null, 'Admin cannot create a duplicate active assignment'
 );
