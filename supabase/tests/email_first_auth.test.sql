@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(27);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -66,6 +66,17 @@ select is(
 select ok(
   not private.is_institution_member('82000000-0000-4000-8000-000000000001'),
   'Pending matric verification does not unlock institution academic data'
+);
+select lives_ok(
+  $$select public.register_student_membership('82000000-0000-4000-8000-000000000001', null)$$,
+  'A blank onboarding save does not erase an existing matric submission'
+);
+select is(
+  (select matric_number from public.institution_memberships
+    where institution_id = '82000000-0000-4000-8000-000000000001'
+      and user_id = '81000000-0000-4000-8000-000000000003'),
+  'FUADSI/CS/2026/001',
+  'Existing pending matric value is preserved when onboarding is saved blank'
 );
 select is(
   (select matric_number_normalized from public.institution_memberships
