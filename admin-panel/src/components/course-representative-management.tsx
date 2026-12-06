@@ -64,7 +64,27 @@ export function CourseRepresentativeManagement() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/course-rep-assignments", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    }).then(async (response) => {
+      const result = await response.json() as Payload & { error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not load assignments.");
+      if (active) {
+        setData(result);
+        setInstitutionId((current) => current || result.institutions[0]?.id || "");
+      }
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : "Connection failed.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   const availableClasses = useMemo(
     () => data.classes.filter((item) => item.institutionId === institutionId),
