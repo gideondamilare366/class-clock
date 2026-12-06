@@ -27,9 +27,11 @@ export function calculateAttendanceSummary(
       : Math.max(0, Math.floor((present * (100 - target)) / target - absent));
 
   const classesToAttend =
-    target === 100
-      ? (absent === 0 ? 0 : null)
-      : Math.max(
+    counted === 0
+      ? null
+      : target === 100
+        ? (absent === 0 ? 0 : null)
+        : Math.max(
           0,
           Math.ceil((target * counted - present * 100) / (100 - target)),
         );
