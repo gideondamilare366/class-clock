@@ -264,7 +264,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .app-shell { display: block; padding-bottom: 70px; }
   .sidebar { position: fixed; inset: auto 0 0; width: 100%; height: 66px; flex-direction: row; align-items: center; padding: 5px 9px; border-top: 1px solid rgb(255 255 255 / 10%); }
   .brand, .sidebar-label, .sidebar-bottom { display: none; }
-  .main-nav { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .main-nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
   .nav-item { min-height: 53px; flex-direction: column; justify-content: center; gap: 3px; padding: 3px 1px; border-radius: 7px; font-size: 8px; text-align: center; }
   .nav-icon { width: auto; font-size: 17px; line-height: 1.2; }
   .nav-count { position: absolute; transform: translate(18px, -13px); min-width: 16px; padding: 2px 4px; font-size: 8px; }
@@ -404,3 +404,70 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     max-width: min(300px, calc(100vw - 24px));
   }
 }
+
+/* Attendance tracker */
+.attendance-target-control { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; }
+.attendance-target-control select { min-height: 40px; padding: 0 30px 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 700; }
+.attendance-overview { display: grid; grid-template-columns: minmax(250px, 1.6fr) repeat(3, minmax(100px, 1fr)); gap: 12px; margin: 20px 0 14px; }
+.attendance-score-card, .attendance-stat-card { min-height: 132px; padding: 18px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+.attendance-score-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--green-dark); color: white; }
+.attendance-score-copy { min-width: 0; display: grid; gap: 8px; }
+.attendance-score-copy .eyebrow { color: #a7c0b2; }
+.attendance-score-copy strong { font-size: 34px; letter-spacing: -1.5px; }
+.attendance-score-copy > span { color: #c0d0c6; font-size: 10px; line-height: 1.5; }
+.attendance-ring { width: 78px; height: 78px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--lime) 0 var(--attendance-value), rgb(255 255 255 / 18%) var(--attendance-value) 100%); position: relative; }
+.attendance-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--green-dark); }
+.attendance-ring span { position: relative; z-index: 1; color: white; font-size: 13px; font-weight: 800; }
+.attendance-stat-card { display: flex; flex-direction: column; justify-content: space-between; }
+.attendance-stat-card > span { color: var(--muted); font-size: 10px; font-weight: 700; }
+.attendance-stat-card strong { font-size: 29px; letter-spacing: -1px; }
+.attendance-stat-card small { color: #9aa69e; font-size: 9px; }
+.attendance-workspace-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 13px; margin-bottom: 14px; }
+.attendance-entry-panel, .attendance-calculator-panel { min-height: 300px; }
+.attendance-form { display: grid; gap: 13px; }
+.attendance-form label { display: grid; gap: 6px; color: #53635a; font-size: 10px; font-weight: 700; }
+.attendance-form input, .attendance-form select { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink); font-size: 11px; }
+.attendance-form .button { justify-self: start; }
+.attendance-calculator-result { display: flex; align-items: baseline; gap: 12px; margin: 20px 0 10px; }
+.attendance-calculator-result strong { color: var(--green); font-size: 48px; line-height: 1; letter-spacing: -2px; }
+.attendance-calculator-result span { max-width: 190px; color: var(--ink); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.calculator-note { min-height: 45px; margin: 0 0 14px; color: #5e6e64; font-size: 11px; line-height: 1.6; }
+.attendance-course-list { display: grid; gap: 18px; }
+.attendance-course-row { padding-bottom: 17px; border-bottom: 1px solid var(--line); }
+.attendance-course-row:last-child { padding-bottom: 0; border-bottom: 0; }
+.attendance-course-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+.attendance-course-heading > div { display: grid; gap: 4px; }
+.attendance-course-heading > div strong { font-size: 11px; }
+.attendance-course-heading > div span { color: var(--muted); font-size: 10px; }
+.attendance-course-heading > strong { color: var(--green); font-size: 17px; }
+.attendance-progress-track { height: 7px; margin: 11px 0 8px; overflow: hidden; border-radius: 20px; background: #edf1eb; }
+.attendance-progress-track span { height: 100%; display: block; border-radius: inherit; background: var(--green); }
+.attendance-course-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; color: #849188; font-size: 9px; }
+.attendance-history-list { display: grid; }
+.attendance-history-row { min-height: 53px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--line); }
+.attendance-history-row:last-child { border-bottom: 0; }
+.attendance-history-row > div { display: grid; gap: 4px; }
+.attendance-history-row strong { font-size: 10px; }
+.attendance-history-row > div span { color: var(--muted); font-size: 9px; }
+.attendance-status { padding: 5px 9px; border-radius: 20px; font-size: 9px; font-weight: 700; text-transform: capitalize; }
+.attendance-status-present { background: #e9f3e8; color: #2c7049; }
+.attendance-status-absent { background: #faeae8; color: #a64d45; }
+.attendance-status-cancelled { background: #f0f1ef; color: #68746c; }
+.attendance-entry-panel .form-hint, .attendance-calculator-panel .form-hint { line-height: 1.5; }
+@media (max-width: 1100px) {
+  .attendance-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .attendance-score-card { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .attendance-target-control { width: 100%; justify-content: space-between; }
+  .attendance-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .attendance-score-card { min-height: 118px; padding: 14px; }
+  .attendance-score-copy strong { font-size: 29px; }
+  .attendance-ring { width: 64px; height: 64px; }
+  .attendance-stat-card { min-height: 94px; padding: 11px; }
+  .attendance-stat-card strong { font-size: 23px; }
+  .attendance-stat-card small { font-size: 8px; }
+  .attendance-workspace-grid { grid-template-columns: 1fr; }
+  .attendance-course-meta { gap: 7px 10px; }
+}
+

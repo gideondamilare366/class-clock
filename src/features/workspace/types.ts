@@ -23,13 +23,24 @@ export type StudyTask = {
   completed: boolean;
 };
 
+export type AttendanceStatus = "present" | "absent" | "cancelled";
+
+export type AttendanceRecord = {
+  id: string;
+  sessionId: string;
+  courseId: string;
+  date: string;
+  status: AttendanceStatus;
+};
+
 export type StudentWorkspaceData = {
   courses: Course[];
   sessions: ClassSession[];
   tasks: StudyTask[];
+  attendance: AttendanceRecord[];
 };
 
-export type NavigationSection = "overview" | "timetable" | "courses" | "planner";
+export type NavigationSection = "overview" | "timetable" | "courses" | "planner" | "attendance";
 
 export const WEEKDAYS: ReadonlyArray<{ value: Weekday; short: string; full: string }> = [
   { value: 1, short: "Mon", full: "Monday" },
@@ -45,4 +56,5 @@ export const EMPTY_WORKSPACE: StudentWorkspaceData = {
   courses: [],
   sessions: [],
   tasks: [],
+  attendance: [],
 };

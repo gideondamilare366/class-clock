@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
   WEEKDAYS,
+  type AttendanceRecord,
+  type AttendanceStatus,
   type ClassSession,
   type Course,
   type NavigationSection,
@@ -12,6 +14,7 @@ import {
   type StudyTask,
   type Weekday,
 } from "../types";
+import { calculateAttendanceSummary } from "../lib/attendance";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
 import { readWorkspace, WORKSPACE_STORAGE_KEY, writeWorkspace } from "../lib/workspace-storage";
 
@@ -22,6 +25,7 @@ const NAVIGATION: ReadonlyArray<{
 }> = [
   { id: "overview", label: "Overview", icon: "⌂" },
   { id: "timetable", label: "Timetable", icon: "▦" },
+  { id: "attendance", label: "Attendance", icon: "◷" },
   { id: "courses", label: "My courses", icon: "▤" },
   { id: "planner", label: "Study planner", icon: "✓" },
 ];
@@ -225,6 +229,30 @@ export function StudentWorkspace() {
     showNotice(isSaved ? "Class removed." : "Class removed for this session, but the change could not be saved.");
   }
 
+  function saveAttendance(record: Omit<AttendanceRecord, "id">) {
+    const isSaved = updateWorkspace((current) => {
+      const existing = current.attendance.find(
+        (item) => item.sessionId === record.sessionId && item.date === record.date,
+      );
+
+      if (existing) {
+        return {
+          ...current,
+          attendance: current.attendance.map((item) =>
+            item.id === existing.id ? { ...item, status: record.status } : item,
+          ),
+        };
+      }
+
+      return {
+        ...current,
+        attendance: [...current.attendance, { ...record, id: createId() }],
+      };
+    });
+    setIsWorkspaceSaved(isSaved);
+    showNotice(isSaved ? "Attendance saved." : "Attendance updated for this session, but could not be saved on this device.");
+  }
+
   function addTask(task: Omit<StudyTask, "id" | "completed">) {
     const isSaved = updateWorkspace((current) => ({
       ...current,
@@ -317,6 +345,16 @@ export function StudentWorkspace() {
               courses={workspace.courses}
               onAddSession={addSession}
               onRemoveSession={removeSession}
+            />
+          ) : null}
+
+          {activeSection === "attendance" ? (
+            <AttendanceSection
+              courses={workspace.courses}
+              sessions={workspace.sessions}
+              records={workspace.attendance}
+              onSaveAttendance={saveAttendance}
+              onNavigate={setActiveSection}
             />
           ) : null}
 
@@ -778,3 +816,242 @@ function TaskRow({
     </div>
   );
 }
+
+function getLocalDateValue(): string {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function AttendanceSection({
+  courses,
+  sessions,
+  records,
+  onSaveAttendance,
+  onNavigate,
+}: {
+  courses: Course[];
+  sessions: ClassSession[];
+  records: AttendanceRecord[];
+  onSaveAttendance: (record: Omit<AttendanceRecord, "id">) => void;
+  onNavigate: (section: NavigationSection) => void;
+}) {
+  const [sessionId, setSessionId] = useState(sessions[0]?.id ?? "");
+  const [date, setDate] = useState(getLocalDateValue);
+  const [status, setStatus] = useState<AttendanceStatus>("present");
+  const [target, setTarget] = useState("75");
+  const [error, setError] = useState("");
+
+  const selectedSession = sessions.find((session) => session.id === sessionId);
+  const targetValue = Number(target);
+  const overall = calculateAttendanceSummary(records, targetValue);
+  const courseSummaries = courses
+    .map((course) => {
+      const courseRecords = records.filter((record) => record.courseId === course.id);
+      return {
+        course,
+        records: courseRecords,
+        summary: calculateAttendanceSummary(courseRecords, targetValue),
+      };
+    })
+    .filter((item) => item.records.length > 0);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    if (!selectedSession) {
+      setError("Add a class to your timetable before marking attendance.");
+      return;
+    }
+
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00`).getTime())) {
+      setError("Choose a valid class date.");
+      return;
+    }
+
+    const classDate = new Date(`${date}T00:00:00`);
+    if (date > getLocalDateValue()) {
+      setError("Attendance can only be marked for today or a previous class date.");
+      return;
+    }
+
+    if (toWeekday(classDate) !== selectedSession.weekday) {
+      setError("Choose a date that matches this class's scheduled weekday.");
+      return;
+    }
+
+    onSaveAttendance({
+      sessionId: selectedSession.id,
+      courseId: selectedSession.courseId,
+      date,
+      status,
+    });
+  }
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">KNOW WHERE YOU STAND</p>
+          <h1>Attendance tracker<span>.</span></h1>
+          <p className="heading-subtitle">Record each class and see how close you are to your attendance target.</p>
+        </div>
+        <label className="attendance-target-control">
+          <span>Target attendance</span>
+          <select value={target} onChange={(event) => setTarget(event.target.value)}>
+            <option value="60">60%</option>
+            <option value="65">65%</option>
+            <option value="70">70%</option>
+            <option value="75">75%</option>
+            <option value="80">80%</option>
+            <option value="85">85%</option>
+            <option value="90">90%</option>
+            <option value="95">95%</option>
+            <option value="100">100%</option>
+          </select>
+        </label>
+      </div>
+
+      <section className="attendance-overview" aria-label="Overall attendance summary">
+        <article className="attendance-score-card">
+          <div className="attendance-score-copy">
+            <p className="eyebrow">OVERALL ATTENDANCE</p>
+            <strong>{overall.percentage}%</strong>
+            <span>{overall.counted ? `${overall.present} attended out of ${overall.counted} counted classes` : "Mark your first class to start tracking."}</span>
+          </div>
+          <div
+            className="attendance-ring"
+            role="img"
+            aria-label={`${overall.percentage} percent attendance`}
+            style={{ "--attendance-value": `${overall.percentage}%` } as CSSProperties}
+          >
+            <span>{overall.percentage}%</span>
+          </div>
+        </article>
+        <article className="attendance-stat-card"><span>Present</span><strong>{overall.present}</strong><small>Classes attended</small></article>
+        <article className="attendance-stat-card"><span>Absent</span><strong>{overall.absent}</strong><small>Counts against target</small></article>
+        <article className="attendance-stat-card"><span>Cancelled</span><strong>{overall.cancelled}</strong><small>Excluded from percentage</small></article>
+      </section>
+
+      <div className="attendance-workspace-grid">
+        <section className="panel attendance-entry-panel">
+          <div className="panel-heading">
+            <div><p className="eyebrow">QUICK UPDATE</p><h2>Mark a class</h2></div>
+          </div>
+          {sessions.length ? (
+            <form className="attendance-form" onSubmit={handleSubmit}>
+              <label>
+                Class
+                <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} required>
+                  {sessions.map((session) => {
+                    const course = courses.find((item) => item.id === session.courseId);
+                    return (
+                      <option value={session.id} key={session.id}>
+                        {course?.code ?? "Unknown course"} · {WEEKDAYS.find((day) => day.value === session.weekday)?.short ?? "Day"} · {session.startTime}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <label>
+                Class date
+                <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
+              </label>
+              <label>
+                Attendance status
+                <select value={status} onChange={(event) => setStatus(event.target.value as AttendanceStatus)}>
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </label>
+              {error ? <p className="form-error" role="alert">{error}</p> : null}
+              <button className="button button-primary" type="submit">Save attendance</button>
+              <p className="form-hint">One record per class and date. Saving again updates the existing record instead of counting it twice.</p>
+            </form>
+          ) : (
+            <EmptyState
+              icon="◷"
+              title="Your attendance starts with a timetable."
+              description="Add your courses and weekly classes first. Then you can mark each class as present, absent or cancelled."
+              action="Open timetable"
+              onAction={() => onNavigate("timetable")}
+            />
+          )}
+        </section>
+
+        <section className="panel attendance-calculator-panel">
+          <div className="panel-heading">
+            <div><p className="eyebrow">ATTENDANCE CALCULATOR</p><h2>Your safe limit</h2></div>
+          </div>
+          <div className="attendance-calculator-result">
+            <strong>{overall.safeAbsences}</strong>
+            <span>more {overall.safeAbsences === 1 ? "absence" : "absences"} within your {targetValue}% target</span>
+          </div>
+          <p className="calculator-note">
+            {overall.counted === 0
+              ? "No attendance has been recorded yet. Mark a class to get a useful recovery estimate."
+              : overall.classesToAttend === null
+                ? "A 100% target cannot be recovered after a missed class. Every remaining class must be attended to avoid falling further."
+                : overall.classesToAttend > 0
+                  ? `Attend the next ${overall.classesToAttend} classes in a row to reach your target again.`
+                  : "Your current attendance is at or above your selected target."}
+          </p>
+          <p className="form-hint">Cancelled classes are excluded. This is an attendance estimate, not an academic grade or GPA calculation.</p>
+        </section>
+      </div>
+
+      <section className="panel attendance-courses-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">BY COURSE</p><h2>Course attendance</h2></div>
+        </div>
+        {courseSummaries.length ? (
+          <div className="attendance-course-list">
+            {courseSummaries.map(({ course, summary }) => (
+              <article className="attendance-course-row" key={course.id}>
+                <div className="attendance-course-heading">
+                  <div><strong>{course.code}</strong><span>{course.title}</span></div>
+                  <strong>{summary.percentage}%</strong>
+                </div>
+                <div className="attendance-progress-track" role="progressbar" aria-label={`${course.code} attendance`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.percentage}>
+                  <span style={{ width: `${summary.percentage}%` }} />
+                </div>
+                <div className="attendance-course-meta">
+                  <span>{summary.present} present</span>
+                  <span>{summary.absent} absent</span>
+                  <span>{summary.cancelled} cancelled</span>
+                  <span>{summary.safeAbsences} safe absences left</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="completed-empty"><span aria-hidden="true">◷</span><p>Your course attendance will appear here after you mark a class.</p></div>
+        )}
+      </section>
+
+      <section className="panel attendance-history-panel">
+        <div className="panel-heading"><div><p className="eyebrow">RECENT RECORDS</p><h2>Attendance history</h2></div><span className="count-pill">{records.length}</span></div>
+        {records.length ? (
+          <div className="attendance-history-list">
+            {[...records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((record) => {
+              const course = courses.find((item) => item.id === record.courseId);
+              return (
+                <div className="attendance-history-row" key={record.id}>
+                  <div><strong>{course?.code ?? "Course"}</strong><span>{new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${record.date}T00:00:00`))}</span></div>
+                  <span className={`attendance-status attendance-status-${record.status}`}>{record.status}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="completed-empty"><span aria-hidden="true">—</span><p>No attendance records yet.</p></div>
+        )}
+      </section>
+    </>
+  );
+}
+
