@@ -131,7 +131,7 @@ as $
         or private.is_assigned_course_rep(te.institution_id, te.class_id)
       )
   );
-$;
+$function$;
 
 revoke all on function private.is_assigned_course_rep(uuid, uuid) from public, anon;
 revoke all on function private.is_enrolled_in_class(uuid, uuid) from public, anon;
@@ -229,7 +229,7 @@ begin
   end if;
   return old;
 end;
-$;
+$function$;
 
 revoke all on function private.guard_course_rep_assignment_identity() from public, anon, authenticated;
 drop trigger if exists guard_course_rep_assignment_identity on public.course_rep_assignments;
