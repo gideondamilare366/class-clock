@@ -179,6 +179,7 @@ export type Database = {
           id: string
           institution_id: string
           revoked_at: string | null
+          revoked_by: string | null
         }
         Insert: {
           assigned_at?: string
@@ -188,6 +189,7 @@ export type Database = {
           id?: string
           institution_id: string
           revoked_at?: string | null
+          revoked_by?: string | null
         }
         Update: {
           assigned_at?: string
