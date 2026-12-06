@@ -107,12 +107,40 @@ as $$
   );
 $$;
 
+create or replace function private.can_view_timetable(
+  target_timetable uuid,
+  target_institution uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.timetables t
+    join public.timetable_entries te
+      on te.timetable_id = t.id
+     and te.institution_id = t.institution_id
+    where t.id = target_timetable
+      and t.institution_id = target_institution
+      and t.status = 'published'
+      and (
+        private.is_enrolled_in_class(te.institution_id, te.class_id)
+        or private.is_assigned_course_rep(te.institution_id, te.class_id)
+      )
+  );
+$;
+
 revoke all on function private.is_assigned_course_rep(uuid, uuid) from public, anon;
 revoke all on function private.is_enrolled_in_class(uuid, uuid) from public, anon;
 revoke all on function private.can_use_student_workspace() from public, anon;
+revoke all on function private.can_view_timetable(uuid, uuid) from public, anon;
 grant execute on function private.is_assigned_course_rep(uuid, uuid) to authenticated;
 grant execute on function private.is_enrolled_in_class(uuid, uuid) to authenticated;
 grant execute on function private.can_use_student_workspace() to authenticated;
+grant execute on function private.can_view_timetable(uuid, uuid) to authenticated;
 
 alter table public.course_rep_assignments enable row level security;
 alter table public.course_rep_assignments force row level security;
@@ -228,36 +256,21 @@ on public.timetables for select to authenticated
 using (
   private.is_institution_admin(institution_id)
   or private.is_super_admin()
-  or (
-    status = 'published'
-    and exists (
-      select 1
-      from public.timetable_entries te
-      where te.timetable_id = timetables.id
-        and te.institution_id = timetables.institution_id
-        and (
-          private.is_enrolled_in_class(te.institution_id, te.class_id)
-          or private.is_assigned_course_rep(te.institution_id, te.class_id)
-        )
-    )
-  )
+  or private.can_view_timetable(id, institution_id)
 );
 
 drop policy if exists timetable_entries_read_published_or_admin on public.timetable_entries;
 create policy timetable_entries_read_scoped
 on public.timetable_entries for select to authenticated
 using (
-  exists (
-    select 1 from public.timetables t
-    where t.id = timetable_entries.timetable_id
-      and t.institution_id = timetable_entries.institution_id
-      and t.status = 'published'
-  )
-  and (
-    private.is_institution_admin(institution_id)
-    or private.is_super_admin()
-    or private.is_enrolled_in_class(institution_id, class_id)
-    or private.is_assigned_course_rep(institution_id, class_id)
+  private.is_institution_admin(institution_id)
+  or private.is_super_admin()
+  or (
+    private.can_view_timetable(timetable_id, institution_id)
+    and (
+      private.is_enrolled_in_class(institution_id, class_id)
+      or private.is_assigned_course_rep(institution_id, class_id)
+    )
   )
 );
 
