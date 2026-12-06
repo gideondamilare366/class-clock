@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -126,7 +127,7 @@ export function AdminMfaSetup() {
         {mode === "enroll" && (
           <div className="mfa-enrollment">
             <p className="mfa-step">1. Scan this QR code in your authenticator app.</p>
-            <img className="mfa-qr" src={qrImage} alt="Authenticator enrollment QR code" />
+            <Image className="mfa-qr" src={qrImage} alt="Authenticator enrollment QR code" width={220} height={220} unoptimized />
             <p className="mfa-step">If scanning is unavailable, enter this setup key manually.</p>
             <code className="mfa-secret">{secret}</code>
           </div>
