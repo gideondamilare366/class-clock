@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import {
   EMPTY_WORKSPACE,
@@ -181,7 +181,7 @@ export function StudentWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showNotice]);
   const currentTime = useSyncExternalStore(
     subscribeToClock,
     getClockSnapshot,
@@ -218,7 +218,7 @@ export function StudentWorkspace() {
     [workspace.tasks],
   );
 
-  function showNotice(message: string) {
+  const showNotice = useCallback((message: string) => {
     if (noticeTimeoutRef.current !== null) {
       window.clearTimeout(noticeTimeoutRef.current);
     }
@@ -228,7 +228,7 @@ export function StudentWorkspace() {
       setNotice("");
       noticeTimeoutRef.current = null;
     }, 3500);
-  }
+  }, []);
 
   function saveWorkspaceChange(
     updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
