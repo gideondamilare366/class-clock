@@ -108,28 +108,29 @@ declare
   institution_uuid uuid;
   class_uuid uuid;
 begin
-  if target_bucket not in ('timetable-files', 'keynote-attachments')
+  if target_bucket is null or target_bucket not in ('timetable-files', 'keynote-attachments')
     or target_name is null
     or array_length(string_to_array(target_name, '/'), 1) <> 3
-    or length(institution_part) <> 36
-    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
     or scope_part = ''
     or filename_part in ('', '.', '..') then
     return false;
   end if;
 
-  institution_uuid := institution_part::uuid;
+  begin
+    institution_uuid := institution_part::uuid;
+  exception when invalid_text_representation then
+    return false;
+  end;
 
   if target_bucket = 'keynote-attachments' and scope_part = 'public' then
     return private.is_institution_member(institution_uuid);
   end if;
 
-  if length(scope_part) <> 36
-    or scope_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12} then
+  begin
+    class_uuid := scope_part::uuid;
+  exception when invalid_text_representation then
     return false;
-  end if;
-
-  class_uuid := scope_part::uuid;
+  end;
 
   return exists (
     select 1
@@ -165,17 +166,20 @@ declare
   institution_uuid uuid;
   class_uuid uuid;
 begin
-  if target_bucket not in ('timetable-files', 'keynote-attachments')
+  if target_bucket is null or target_bucket not in ('timetable-files', 'keynote-attachments')
     or target_name is null
     or array_length(string_to_array(target_name, '/'), 1) <> 3
-    or length(institution_part) <> 36
-    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
     or scope_part = ''
     or filename_part in ('', '.', '..') then
     return false;
   end if;
 
-  institution_uuid := institution_part::uuid;
+  begin
+    institution_uuid := institution_part::uuid;
+  exception when invalid_text_representation then
+    return false;
+  end;
+
   if not private.is_institution_admin(institution_uuid) then
     return false;
   end if;
@@ -184,12 +188,12 @@ begin
     return true;
   end if;
 
-  if length(scope_part) <> 36
-    or scope_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}' then
+  begin
+    class_uuid := scope_part::uuid;
+  exception when invalid_text_representation then
     return false;
-  end if;
+  end;
 
-  class_uuid := scope_part::uuid;
   return exists (
     select 1 from public.classes c
     where c.id = class_uuid
