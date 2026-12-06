@@ -6,6 +6,17 @@ select ok(not has_schema_privilege('anon', 'public', 'CREATE'),
   'anon cannot create objects in the public schema');
 select ok(not has_schema_privilege('authenticated', 'public', 'CREATE'),
   'authenticated cannot create objects in the public schema');
+select ok(not has_schema_privilege('service_role', 'public', 'CREATE'),
+  'service_role cannot create arbitrary objects in the public application schema');
+select ok(
+  not exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p')
+      and has_table_privilege('authenticated', c.oid, 'MAINTAIN')
+  ),
+  'authenticated cannot run maintenance operations on public application tables'
+);
 select ok(not has_schema_privilege('authenticated', 'private', 'CREATE'),
   'authenticated cannot create objects in the private authorization schema');
 select ok(not has_schema_privilege('anon', 'private', 'USAGE'),
