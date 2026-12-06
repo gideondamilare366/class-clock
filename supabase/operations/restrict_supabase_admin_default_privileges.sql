@@ -8,7 +8,8 @@
 
 do $block$
 begin
-  if not pg_has_role(current_user, 'supabase_admin', 'MEMBER') then
+  if current_user <> 'supabase_admin'
+    and not pg_has_role(current_user, 'supabase_admin', 'MEMBER') then
     raise exception 'Connect as supabase_admin or a member of supabase_admin to run this owner-level ACL operation';
   end if;
 end;
