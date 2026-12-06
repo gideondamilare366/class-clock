@@ -304,7 +304,7 @@ revoke all on function public.issue_student_claim(uuid, text, timestamptz) from 
 grant execute on function public.issue_student_claim(uuid, text, timestamptz) to authenticated;
 
 
-create or replace function public.revoke_student_claim(p_claim_id uuid)
+create or replace function public.revoke_student_claim(p_roster_id uuid)
 returns boolean
 language plpgsql
 security definer
@@ -323,7 +323,7 @@ begin
   select r.institution_id into target_institution
     from public.student_claim_codes c
     join public.student_roster r on r.id = c.roster_id
-   where c.id = p_claim_id
+   where c.roster_id = p_roster_id
      and c.consumed_at is null
      and c.revoked_at is null
    for update of c;
@@ -336,7 +336,7 @@ begin
 
   update public.student_claim_codes
      set revoked_at = now(), reservation_id = null, reservation_expires_at = null
-   where id = p_claim_id and consumed_at is null and revoked_at is null;
+   where id = claim_id and consumed_at is null and revoked_at is null;
   get diagnostics affected = row_count;
 
   if affected = 1 then
@@ -344,7 +344,7 @@ begin
       institution_id, actor_id, action, entity_type, entity_id, details
     ) values (
       target_institution, actor, 'student_claim.revoked',
-      'student_claim_code', p_claim_id::text, '{}'::jsonb
+      'student_claim_code', claim_id::text, '{}'::jsonb
     );
   end if;
 
