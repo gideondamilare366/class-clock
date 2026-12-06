@@ -160,3 +160,39 @@ The connected Supabase integration previously identified in this workspace belon
 ### Approval gate
 
 Before live application, record the exact branch commit, confirm the target project's current migration history and backup/restore readiness, review the complete SQL diff and rollback/forward-repair plan, and pass current-head Student/Admin/Edge Function/database tests. Approval must name the exact project and migration files. No merge, production secret change, account creation, roster import, or deployment is included.
+
+
+## 11. Live read-only security findings and new privilege migration
+
+Read-only inspection of the connected target project on 6 December 2026 confirmed:
+- Project reference and region match the documented Gideon target; status is `ACTIVE_HEALTHY`.
+- The live migration history contains exactly the six baseline migrations in section 1. None of the candidate migrations is applied.
+- All 17 public application tables have both RLS and FORCE RLS enabled; all inspected application tables currently contain zero rows.
+- The three Storage buckets (`avatars`, `keynote-attachments`, `timetable-files`) are private.
+- The only active Edge Function listed is the existing `dispatch-reminders`; it was not changed.
+- Supabase's current security issue check returned no reported findings. This does not supersede manual privilege review.
+
+### Finding: excessive runtime table privileges
+
+The live database currently grants both `anon` and `authenticated` `TRUNCATE`, `REFERENCES`, and `TRIGGER` on all 17 public application tables. The `anon` role also has broad direct table privileges despite all application RLS policies being scoped to `authenticated`. RLS does not protect `TRUNCATE` in the same way it protects row-level DML.
+
+The inspected default ACLs for both `postgres` and `supabase_admin` also grant broad table, sequence, and function privileges to `anon` and `authenticated` for future objects created in `public`.
+
+A new candidate migration has been added:
+- `supabase/migrations/20261206190000_restrict_runtime_default_privileges.sql`
+- `supabase/tests/runtime_privileges.test.sql` (8 pgTAP assertions)
+
+The migration removes direct anonymous privileges from existing public tables, removes non-row privileges from authenticated users, removes current runtime sequence privileges, and removes broad default grants for future public tables/sequences/functions from both migration owner roles. It preserves existing authenticated row-operation grants needed by RLS-protected application flows. This candidate has **not** yet been run in CI or applied to production; review its interaction with every later migration before use.
+
+### Finding: Storage scope does not yet match class scope
+
+The three buckets are private, but current timetable/keynote read policies authorize by institution membership. They do not yet enforce the explicit class assignment boundary being introduced for Course Representatives. Before launch, define and test a class-aware object path/metadata contract, then update Storage policies and add cross-class/cross-institution Storage tests. Do not assume table RLS automatically protects Storage objects.
+
+### Required next verification
+
+1. Run the new runtime-privilege migration and its pgTAP suite in the isolated Supabase CI stack.
+2. Add explicit grants for every new public table/function in its own migration and ensure the new default-privilege policy does not break intended authenticated workflows.
+3. Rework the roster-first authentication migrations to the approved email-first/Google design before treating any candidate sequence as production-ready.
+4. Review and test class-aware Storage object access.
+5. Rerun the complete current-head Student/Admin/Edge Function/database CI.
+6. Only after those gates pass, prepare the exact live migration approval request. No production SQL writes have been performed.
