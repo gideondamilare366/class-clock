@@ -3,6 +3,7 @@ import {
   isSameOrigin,
   isUuid,
   parseBoundedJson,
+  readBoundedJsonBody,
 } from "../../admin-panel/src/lib/security/request-validation";
 import {
   parseMatricVerificationDecision,
@@ -62,6 +63,54 @@ describe("Admin API request boundary validation", () => {
   it("measures UTF-8 bytes rather than JavaScript character count", () => {
     expect(parseBoundedJson('"éé"', 6)).toEqual({ ok: true, value: "éé" });
     expect(parseBoundedJson('"ééé"', 6)).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("streams a JSON body within the byte limit", async () => {
+    const body = new Response('{"ok":true}').body;
+    expect(await readBoundedJsonBody(body, 11)).toEqual({
+      ok: true,
+      value: { ok: true },
+    });
+  });
+
+  it("rejects an oversized streamed body before buffering the full payload", async () => {
+    const body = new Response(JSON.stringify({ data: "x".repeat(5000) })).body;
+    expect(await readBoundedJsonBody(body, 4096)).toEqual({
+      ok: false,
+      reason: "too_large",
+    });
+  });
+
+  it("decodes UTF-8 correctly when a character spans stream chunks", async () => {
+    const bytes = new TextEncoder().encode('"éé"');
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 3));
+        controller.enqueue(bytes.slice(3));
+        controller.close();
+      },
+    });
+    expect(await readBoundedJsonBody(body, 6)).toEqual({
+      ok: true,
+      value: "éé",
+    });
+  });
+
+  it("rejects a missing or malformed request stream", async () => {
+    expect(await readBoundedJsonBody(null)).toEqual({
+      ok: false,
+      reason: "invalid_json",
+    });
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0xff, 0xfe]));
+        controller.close();
+      },
+    });
+    expect(await readBoundedJsonBody(body)).toEqual({
+      ok: false,
+      reason: "invalid_json",
+    });
   });
 
   it("accepts a valid matric verification decision", () => {
