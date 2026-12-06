@@ -163,6 +163,7 @@ select throws_ok(
 -- Revocation is a timestamped update. It works even if the representative
 -- membership has already been suspended, and it removes the former class scope.
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}';
 select lives_ok(
   $revoke$update public.course_rep_assignments
     set revoked_at = now()
@@ -198,6 +199,7 @@ select is(
 );
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000003';
+set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal2"}';
 select lives_ok(
   $revoke$update public.course_rep_assignments
     set revoked_at = now()
