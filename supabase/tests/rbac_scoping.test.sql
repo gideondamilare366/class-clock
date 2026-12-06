@@ -106,7 +106,7 @@ select throws_ok(
 );
 select throws_ok(
   $test$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
-    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001')$test$,
+    values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001')$test$,
   '42501', null, 'Course Representative cannot assign themselves to another class'
 );
 
@@ -169,7 +169,7 @@ select throws_ok(
   '42501', null, 'Institution Admin cannot reassign another user membership identity'
 );
 select throws_ok(
-  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+  $dup$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
     values ('20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000003')$$,
   '42501', null, 'Institution Admin cannot assign a Student as Course Representative'
 );
