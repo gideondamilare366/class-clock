@@ -60,8 +60,8 @@ describe("Admin API request boundary validation", () => {
   });
 
   it("measures UTF-8 bytes rather than JavaScript character count", () => {
-    expect(parseBoundedJson('"éé"', 4)).toEqual({ ok: true, value: "éé" });
-    expect(parseBoundedJson('"ééé"', 4)).toEqual({ ok: false, reason: "too_large" });
+    expect(parseBoundedJson('"éé"', 6)).toEqual({ ok: true, value: "éé" });
+    expect(parseBoundedJson('"ééé"', 6)).toEqual({ ok: false, reason: "too_large" });
   });
 
   it("accepts a valid matric verification decision", () => {
