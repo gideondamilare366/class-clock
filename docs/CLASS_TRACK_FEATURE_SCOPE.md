@@ -46,6 +46,8 @@ Build the student experience first, with matching Admin workflows for institutio
 - [ ] Study planner with manual study blocks, weekly planning and completion tracking.
 - [ ] Focus timer with configurable work/break intervals and session history.
 - [ ] Habit tracker for student-selected academic routines and streaks.
+- [ ] Subject-based notes with formatting and image/PDF attachments where supported.
+- [ ] Flashcard decks with manual card creation, review sessions and progress tracking.
 
 ### Student life and opportunities
 - [ ] Student opportunities directory: scholarships, internships, hackathons, competitions, fellowships, conferences, volunteering and student discounts.
@@ -57,6 +59,9 @@ Build the student experience first, with matching Admin workflows for institutio
 
 ### Convenience and personalization
 - [ ] Home-screen timetable widget where the platform supports it.
+- [ ] Export timetable to ICS and attendance reports to PDF/CSV.
+- [ ] Optional calendar integration (Google Calendar or supported device calendars) with explicit user consent.
+- [ ] Notification actions for attendance or reminders where the platform supports them.
 - [ ] Theme preference (light/dark/system), notification preferences, timezone and week-start preference.
 - [ ] Responsive desktop, tablet and mobile experience.
 - [ ] Accessible keyboard navigation, focus states, readable contrast, reduced-motion support and touch-friendly controls.

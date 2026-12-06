@@ -33,14 +33,40 @@ export type AttendanceRecord = {
   status: AttendanceStatus;
 };
 
+export type Exam = {
+  id: string;
+  courseId: string;
+  title: string;
+  startsAt: string;
+  venue: string;
+  notes: string;
+};
+
+export type Habit = {
+  id: string;
+  title: string;
+  createdAt: string;
+  completedDates: string[];
+};
+
 export type StudentWorkspaceData = {
   courses: Course[];
   sessions: ClassSession[];
   tasks: StudyTask[];
   attendance: AttendanceRecord[];
+  exams: Exam[];
+  habits: Habit[];
 };
 
-export type NavigationSection = "overview" | "timetable" | "courses" | "planner" | "attendance";
+export type NavigationSection =
+  | "overview"
+  | "timetable"
+  | "courses"
+  | "planner"
+  | "attendance"
+  | "exams"
+  | "focus"
+  | "habits";
 
 export const WEEKDAYS: ReadonlyArray<{ value: Weekday; short: string; full: string }> = [
   { value: 1, short: "Mon", full: "Monday" },
@@ -57,4 +83,6 @@ export const EMPTY_WORKSPACE: StudentWorkspaceData = {
   sessions: [],
   tasks: [],
   attendance: [],
+  exams: [],
+  habits: [],
 };

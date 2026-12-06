@@ -2,8 +2,8 @@
 
 **Audit date:** 6 December 2026  
 **Baseline:** `main` at `45d47dd677de83ecef7480fbbc9c8195368d191d`  
-**Working branch:** `feat/class-track-student-experience`  
-**Mode:** Read-only inspection followed by one narrowly scoped, documented bug fix. No production data, Supabase project settings, secrets, or deployments were changed.
+**Working branch:** `feat/class-clock-study-tools`  
+**Mode:** Read-only repository and live Supabase inspection, followed by isolated feature implementation and documented fixes on the feature branch. No production data, Supabase project settings, secrets, schema migrations, or deployments were changed.
 
 ## Executive summary
 
@@ -16,13 +16,13 @@ A full release of the requested feature set by 13 December is high risk unless d
 | ID | Area | Finding | Severity | Action |
 |---|---|---|---|---|
 | AUD-01 | Student workspace | Courses, timetable and tasks persist in browser localStorage only. They do not sync across devices or accounts. | High product limitation | Replace local-only persistence with authenticated Supabase access after schema/RLS verification. Keep an explicit local/offline cache strategy. |
-| AUD-02 | Student UI | Only Overview, Timetable, My courses and Study planner are implemented. Attendance, exams, assignments, opportunities, expenses, focus timer, habits, import, widgets and preference controls are absent. | High product gap | Build in separately tested feature slices. |
+| AUD-02 | Student UI | The original baseline had Overview, Timetable, My courses and Study planner. This branch now adds Exams, Focus Timer and Habits; opportunities, assignments, notes, flashcards, expenses, timetable import, widgets and preference controls remain outstanding. | High product gap | Continue in separately tested feature slices. |
 | AUD-03 | Student notifications | The current UI has no class alarm settings or reliable device notification scheduling. | High product gap | Design occurrence-based reminders, cancellation/rescheduling and Android delivery; do not claim PWA alarms are guaranteed while the app is closed. |
 | AUD-04 | Reminder backend | The Edge Function processes due `in_app` reminders and writes database notifications. It does not send Web Push or native Android notifications. Cron scheduling and push delivery configuration remain separate release requirements. | High | Complete scheduling, delivery, retries, idempotency and device tests before describing alarms as delivered. |
 | AUD-05 | Admin/Super Admin | The separate admin app displays preview-only metrics and placeholder workspace pages. README states it does not authenticate or perform live mutations. | High | Add real data workflows only after shared auth and server/RLS permissions are validated. |
 | AUD-06 | Schema coverage | Existing Supabase tables cover institutions, memberships, courses/classes, timetable, keynotes, reminders, notifications, subscriptions and audit logs. They do not yet provide complete domain models for attendance, exams, assignments, study sessions, habits, expenses or opportunities. | High | Design migrations and RLS for each approved domain before frontend integration. |
 | AUD-07 | Documentation | Some older architecture/security documents still describe Cloudflare Workers, Hono and Neon, while current architecture selects Supabase. | Medium | Reconcile stale documentation; do not revive the legacy backend. |
-| AUD-08 | CI coverage | Student CI pull-request path filters omit `supabase/**`, so a PR changing only Supabase migrations/functions may not run the student quality workflow. The separate backend workflow tests the legacy `backend/**` tree, not Supabase migrations. | High | Include Supabase paths in student PR CI and add database migration/RLS checks for the Supabase schema. |
+| AUD-08 | CI coverage | Student CI path filters now include `supabase/**`; however, there is still no dedicated automated database migration/RLS integration test suite. The separate backend workflow tests the legacy `backend/**` tree, not Supabase migrations. | High | Add database migration/RLS checks for the Supabase schema before live schema changes. |
 | AUD-09 | Student toast feedback | Repeated actions started independent 3.5-second toast timers. An earlier timer could clear a newer message prematurely. | Medium | Fixed on this branch by cancelling the previous timer and cleaning it up on unmount. |
 | AUD-10 | Product truthfulness | Current UI labels local browser storage as saved on this device, which is accurate; avoid changing this to imply account/cloud sync until that is implemented and verified. | Medium | Preserve clear persistence status during the migration. |
 
@@ -41,6 +41,24 @@ The connected Supabase project was inspected read-only. The live project is `ACT
 **Operational blocker:** before a real student or Admin can use the application, the project needs institution bootstrap, a first Super Admin provisioning path, approved Auth configuration, and test identities. The first Super Admin cannot be self-assigned through the normal client-side application.
 
 **Reminder blocker:** scheduling requires enabling the supported scheduler/networking extensions and securely provisioning the Edge Function invocation credential (prefer Supabase Vault or another approved secret store). Do not put the service-role key in browser code or commit it to GitHub. Physical Android notification behaviour still needs device testing.
+
+## Dependency and reproducibility findings
+
+The initial npm audit found three vulnerabilities in the student test toolchain: `@vitest/mocker` (moderate) and `tinypool` (critical, two advisories), pulled in through the older Vitest 3.2.x dependency. The branch upgraded Vitest to 5.1.2. The Student App CI now runs `npm audit --audit-level=high` and passed after the upgrade.
+
+Both the student app and Admin Panel now have committed npm lockfiles. Their CI workflows use `npm ci` rather than unconstrained `npm install`. A separate dependency-lock workflow regenerates lockfiles when their package manifests change, with lifecycle scripts disabled during lock generation. Both applications also have high-severity npm audit gates.
+
+The Admin Panel build initially failed because its isolated package manifest did not declare `@tailwindcss/postcss` and had no local PostCSS configuration. This was corrected by adding the dependency and an Admin-specific PostCSS config. The subsequent Admin lint, typecheck, production build and dependency audit passed.
+
+## Current implementation and CI status (6 December 2026)
+
+- Student features added on `feat/class-clock-study-tools`: Exams, Focus Timer and Habits.
+- Student workspace storage moved to v3 while preserving v1/v2 courses, timetable, tasks and attendance data.
+- Admin navigation now includes an Opportunities moderation preview. It is intentionally not connected to live data.
+- A review found and fixed an additional habit-tracker issue: the daily completion date now follows the shared clock snapshot across midnight.
+- Latest Student App CI passed ESLint, TypeScript, 45 unit tests, production build and high-severity dependency audit.
+- Latest Admin Panel CI passed ESLint, TypeScript, production build and high-severity dependency audit.
+- The feature is still not merged. Exams and habits remain local to the browser; Admin opportunity moderation is preview-only; no production migrations or deployments were made.
 
 ## Security and architecture gates
 
@@ -64,9 +82,11 @@ The connected Supabase project was inspected read-only. The live project is `ACT
 - The student package has lint, typecheck, Vitest and build scripts.
 - No local test execution or physical Android notification test has been performed in this audit.
 
-## Verified bug fix on this branch
+## Verified bug fixes on this branch
 
 **AUD-09:** toast notifications could be dismissed by an older timer after a newer notification had appeared. The student workspace now clears the previous timer before scheduling the next one and clears the active timer when the component unmounts.
+
+**Study tools:** exam countdowns now mark an exam earlier today as completed; the focus timer remains mounted during navigation and uses an absolute end timestamp; the habit tracker rolls over to the next local date at midnight.
 
 ## Not yet verified
 
