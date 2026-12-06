@@ -1,0 +1,29 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type InstitutionRole = "student" | "course_rep" | "admin";
+
+export async function requireStudentWorkspaceAccess() {
+  const supabase = await createClient();
+  const { data: claims, error: claimsError } = await supabase.auth.getClaims();
+
+  if (claimsError || typeof claims?.claims?.sub !== "string") {
+    redirect("/login");
+  }
+
+  const userId = claims.claims.sub;
+  const { data: memberships, error } = await supabase
+    .from("institution_memberships")
+    .select("role, status")
+    .eq("user_id", userId)
+    .eq("status", "active");
+
+  // Fail closed. A database or policy error must never become an allow decision.
+  if (error || !memberships?.some((membership) =>
+    membership.role === "student" || membership.role === "course_rep"
+  )) {
+    redirect("/access-denied");
+  }
+
+  return { userId, memberships };
+}
