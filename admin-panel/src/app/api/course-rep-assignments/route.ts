@@ -94,8 +94,12 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load Course Representative records." }, { status: 503 });
   }
 
+  // Include historical assignees as well as currently active representatives.
+  // A suspended/revoked representative is intentionally absent from the active
+  // dropdown, but their name must remain visible in the retained audit history.
   const userIds = [...new Set([
     ...(representativesResult.data ?? []).map((row) => row.user_id),
+    ...(assignmentsResult.data ?? []).map((row) => row.course_rep_user_id),
     ...(assignmentsResult.data ?? []).map((row) => row.revoked_by).filter((id): id is string => id !== null),
   ])];
   const profilesResult = userIds.length
@@ -126,7 +130,7 @@ export async function GET() {
     classId: row.class_id,
     className: classLabels.get(row.class_id) ?? "Class unavailable",
     representativeUserId: row.course_rep_user_id,
-    representativeName: representativeNames.get(row.course_rep_user_id) ?? "Representative unavailable",
+    representativeName: profileNames.get(row.course_rep_user_id)?.trim() || "Representative unavailable",
     assignedAt: row.assigned_at,
     revokedAt: row.revoked_at,
     revokedByName: row.revoked_by ? profileNames.get(row.revoked_by)?.trim() || "Administrator" : "",
