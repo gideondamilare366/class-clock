@@ -11,7 +11,8 @@ insert into auth.users (
   ('81000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'student-a@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('81000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-b@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('81000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'student-c@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('81000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'unverified@class-clock.test', '', null, '{}'::jsonb, '{}'::jsonb, now(), now());
+  ('81000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'unverified@class-clock.test', '', null, '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('81000000-0000-4000-8000-000000000007', 'authenticated', 'authenticated', 'super-admin-student@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
 insert into public.institutions (id, name, slug) values
   ('82000000-0000-4000-8000-000000000001', 'Email Auth Institution A', 'email-auth-a'),
@@ -24,6 +25,20 @@ insert into public.departments (id, institution_id, name, code) values
 insert into public.institution_memberships (institution_id, user_id, department_id, role, status) values
   ('82000000-0000-4000-8000-000000000001', '81000000-0000-4000-8000-000000000001', '83000000-0000-4000-8000-000000000001', 'admin', 'active'),
   ('82000000-0000-4000-8000-000000000002', '81000000-0000-4000-8000-000000000002', '83000000-0000-4000-8000-000000000002', 'admin', 'active');
+
+insert into public.platform_roles (user_id, role, granted_by) values
+  ('81000000-0000-4000-8000-000000000007', 'super_admin', '81000000-0000-4000-8000-000000000001');
+
+insert into public.institution_memberships (
+  institution_id, user_id, department_id, role, status, matric_number
+) values (
+  '82000000-0000-4000-8000-000000000001',
+  '81000000-0000-4000-8000-000000000007',
+  '83000000-0000-4000-8000-000000000001',
+  'student',
+  'active',
+  'SELF-VERIFY-001'
+);
 
 set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000003';
@@ -232,16 +247,16 @@ select ok(
 
 reset role;
 set local role authenticated;
-set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000001';
-set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","email":"admin-a@class-clock.test","email_verified":true}';
+set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000007';
+set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000007","role":"authenticated","aal":"aal2","email":"super-admin-student@class-clock.test","email_verified":true}';
 select throws_ok(
-  $$select public.verify_student_matric_number(
+  $select public.verify_student_matric_number(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
-          and user_id = '81000000-0000-4000-8000-000000000001'),
-      true, 'institution_registry')$$,
+          and user_id = '81000000-0000-4000-8000-000000000007'),
+      true, 'institution_registry')$,
   '42501', null,
-  'An Admin cannot verify their own membership'
+  'Super Admin cannot verify their own Student membership'
 );
 
 select ok(
