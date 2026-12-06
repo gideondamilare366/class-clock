@@ -40,7 +40,7 @@ export async function GET() {
 
   const workspace = data?.workspace_data;
   return NextResponse.json(
-    { workspace: isWorkspaceData(workspace) ? workspace : EMPTY_WORKSPACE },
+    { workspace: isWorkspaceData(workspace) ? workspace : EMPTY_WORKSPACE, exists: Boolean(data) },
     { headers: PRIVATE_HEADERS },
   );
 }
