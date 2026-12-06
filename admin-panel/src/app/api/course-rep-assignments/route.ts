@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isSameOrigin, isUuid, parseBoundedJson } from "@/lib/security/request-validation";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type AdminContext = {
   supabase: Awaited<ReturnType<typeof createClient>>;
@@ -13,7 +13,7 @@ async function getAdminContext(): Promise<AdminContext | null> {
   const supabase = await createClient();
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
-  if (claimsError || typeof userId !== "string" || !UUID.test(userId) || claimsData?.claims?.aal !== "aal2") return null;
+  if (claimsError || typeof userId !== "string" || !isUuid(userId) || claimsData?.claims?.aal !== "aal2") return null;
 
   const { data: platformRole, error: platformError } = await supabase
     .from("platform_roles")
@@ -45,32 +45,23 @@ async function getAdminContext(): Promise<AdminContext | null> {
 }
 
 function sameOrigin(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try {
-    return new URL(origin).origin === request.nextUrl.origin;
-  } catch {
-    return false;
-  }
+  return isSameOrigin(request.headers.get("origin"), request.nextUrl.origin);
 }
 
 async function readSmallJson(request: NextRequest): Promise<{ body?: unknown; response?: NextResponse }> {
   let raw: string;
-  try {
-    raw = await request.text();
-  } catch {
+  try { raw = await request.text(); } catch {
     return { response: NextResponse.json({ error: "Invalid request body." }, { status: 400 }) };
   }
-  if (new TextEncoder().encode(raw).byteLength > 4096) {
-    return { response: NextResponse.json({ error: "Request is too large." }, { status: 413 }) };
+  const parsed = parseBoundedJson(raw, 4096);
+  if (!parsed.ok) {
+    return { response: NextResponse.json(
+      { error: parsed.reason === "too_large" ? "Request is too large." : "Invalid JSON body." },
+      { status: parsed.reason === "too_large" ? 413 : 400 },
+    ) };
   }
-  try {
-    return { body: JSON.parse(raw) as unknown };
-  } catch {
-    return { response: NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }) };
-  }
+  return { body: parsed.value };
 }
-
 function unauthorized() {
   return NextResponse.json({ error: "Administrative access required." }, { status: 403 });
 }
@@ -156,9 +147,9 @@ export async function POST(request: NextRequest) {
 
   const { institutionId, classId, representativeUserId } = body as Record<string, unknown>;
   if (
-    typeof institutionId !== "string" || !UUID.test(institutionId) ||
-    typeof classId !== "string" || !UUID.test(classId) ||
-    typeof representativeUserId !== "string" || !UUID.test(representativeUserId) ||
+    typeof institutionId !== "string" || !isUuid(institutionId) ||
+    typeof classId !== "string" || !isUuid(classId) ||
+    typeof representativeUserId !== "string" || !isUuid(representativeUserId) ||
     !context.institutionIds.includes(institutionId)
   ) {
     return NextResponse.json({ error: "Choose a valid class and active representative in an institution you administer." }, { status: 400 });
