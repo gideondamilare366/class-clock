@@ -19,7 +19,7 @@ PR #14 remains open, ready for review and unmerged. Squash remains the recommend
 
 The roster-first authentication, Admin MFA, Admin roster workflows and recovery code are implemented on the feature branch but are **not the approved initial authentication design**. The owner has approved email/password and Google registration, with optional institution-scoped matric collection and separate verification. The current roster-first authentication code must be redesigned before release. No real roster rows, student accounts or claim codes have been created. The four candidate migrations have not been applied to the live project. Production secrets have not been created or changed.
 
-**Current release status: not complete.** All six GitHub checks on current head `01398e3afc7ae2c9808cb38e48517ee7c217d81c` completed successfully: database migrations/pgTAP, Deno type checks, and three quality jobs. These checks validate the current roster-first implementation, not the newly approved email-first design. New checks are required after redesign.
+**Current release status: not complete.** All four current-head GitHub check runs on `e756adc58ddf5d88c09ea840341f24bf19f8069d` completed successfully: isolated migrations/pgTAP, Deno type checks, and Student/Admin quality checks. The isolated database job applied the six baseline and five candidate migrations and passed all 91 pgTAP assertions. These checks validate the current roster-first implementation and privilege hardening, not the newly approved email-first design. New checks are required after the authentication redesign.
 
 ## Phase tracker
 
@@ -53,7 +53,7 @@ Earlier workflow runs on earlier branch heads reported:
 - Admin ESLint, TypeScript, production build, dependency audit and frontend secret scan passed.
 - Deno Edge Function type checks passed on the recorded Edge Function commit.
 
-Those results do not prove the current head. The current branch has since gained password reset functions, additional pgTAP assertions, non-enumerating response tests and UI changes. Current-head quality checks remain required.
+Current-head quality, Deno, and database checks have now passed on `e756adc58ddf5d88c09ea840341f24bf19f8069d`. The authentication redesign will require another full run.
 
 ### Remaining
 
@@ -259,7 +259,7 @@ This changes the release assessment:
 - Google OAuth callback, verified identity linking, email signup, optional matric onboarding, verification state, and revised authorization tests remain to be implemented.
 - The existing RBAC and Admin/Super Admin separation must be preserved.
 
-The current feature branch head was verified as `01398e3afc7ae2c9808cb38e48517ee7c217d81c`. All six GitHub checks at that exact commit passed, including isolated migrations/pgTAP, Deno checks, and quality checks. The 49 authentication assertions still cover the superseded roster-first flow and must be replaced. This is not a production migration approval. No live Supabase migration, Vercel operation, deployment, or merge was performed.
+The privilege-migration implementation commit `01398e3afc7ae2c9808cb38e48517ee7c217d81c` passed all six checks generated for that commit. The latest feature branch head `e756adc58ddf5d88c09ea840341f24bf19f8069d` also passed its four current-head checks. The 49 authentication assertions still cover the superseded roster-first flow and must be replaced. This is not a production migration approval. No live Supabase migration, Vercel operation, deployment, or merge was performed.
 
 The follow-up repair work is tracked on `fix/auth-migration-reconciliation`. The live migration target remains Gideon's project `mcpaofxjxtardiqiajvr`; the currently connected Supabase account is not that project and must not be used for production operations.
 
