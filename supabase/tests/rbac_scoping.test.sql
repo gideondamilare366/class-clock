@@ -174,7 +174,7 @@ select throws_ok(
   '42501', null, 'Institution Admin cannot assign a Student as Course Representative'
 );
 select throws_ok(
-  $$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
+  $dup$insert into public.course_rep_assignments (institution_id, class_id, course_rep_user_id, assigned_by)
     values ('20000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003')$$,
   '42501', null, 'Institution Admin cannot assign a Course Representative across institutions'
 );
