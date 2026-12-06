@@ -88,7 +88,7 @@ The sequence is intended for a disposable CI database first. It is not a product
 - Requires confirmed email before Student institution onboarding.
 - Exposes a narrow self-registration RPC and an AAL2 Admin verification/rejection RPC.
 - Blocks self-verification and cross-institution verification.
-- Audit logs verification decisions.
+- Audit logs verification decisions and a required source/evidence reference; unsupported external-registry methods are rejected until a trusted integration exists.
 - Removes table-wide authenticated UPDATE from institution_memberships and grants only status-column updates.
 
 ### Migration 170000: privileged MFA
