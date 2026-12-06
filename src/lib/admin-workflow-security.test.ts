@@ -117,11 +117,11 @@ describe("Admin API request boundary validation", () => {
     expect(parseMatricVerificationDecision({
       membershipId: "a12f1000-1234-4234-8234-123456789abc",
       verified: false,
-      method: "institution_registry",
+      method: "admin_roster_review",
     })).toEqual({
       membershipId: "a12f1000-1234-4234-8234-123456789abc",
       verified: false,
-      method: "institution_registry",
+      method: "admin_roster_review",
     });
   });
 
@@ -131,7 +131,7 @@ describe("Admin API request boundary validation", () => {
     {},
     { membershipId: "bad", verified: true, method: "institution_registry" },
     { membershipId: "a12f1000-1234-4234-8234-123456789abc", verified: "true", method: "institution_registry" },
-    { membershipId: "a12f1000-1234-4234-8234-123456789abc", verified: true, method: "admin" },
+    { membershipId: "a12f1000-1234-4234-8234-123456789abc", verified: true, method: "institution_registry" },
   ])("rejects malformed matric verification decisions", (value) => {
     expect(parseMatricVerificationDecision(value)).toBeNull();
   });
