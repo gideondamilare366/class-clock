@@ -278,3 +278,10 @@ Read-only schema inspection found:
 A manual privilege audit found an important issue not surfaced by the advisor check: `anon` and `authenticated` both hold TRUNCATE, REFERENCES and TRIGGER privileges on all 17 public tables. The current default ACLs for both `postgres` and `supabase_admin` also grant broad privileges on future public tables, sequences and functions. This must be corrected before launch. A candidate least-privilege migration and a 10-assertion pgTAP test were added to `feat/class-clock-rbac`. The first CI attempt failed because the migration tried to alter `supabase_admin` defaults without role membership. Live inspection confirmed all 17 app tables are owned by `postgres`; the migration and tests were corrected to target the actual migration owner. The corrected CI run passed on commit `01398e3afc7ae2c9808cb38e48517ee7c217d81c`. The isolated database applied all six baseline and five candidate migrations, and all 91 pgTAP assertions passed. No production write occurred.
 
 The current Storage policies for timetable and keynote files are institution-member scoped rather than class-assignment scoped. A class-aware object-path contract and adversarial Storage tests remain required.
+
+
+## Latest verification update — 6 December 2026
+
+Feature branch `feat/class-clock-rbac`, commit `32126b41a37ef2b6ca100e430ce3bf5a761a573a`: all four GitHub Actions checks passed. The isolated Supabase migration/RLS job passed after correcting the runtime privilege migration so it changes default ACLs only for the migration owner. Deno type checks and both quality jobs also passed.
+
+This green run verifies the current candidate code, including the new runtime-privilege migration, in isolated CI. It does not mean the approved email-first/Google authentication design has been implemented. The current app and auth migrations still contain the superseded roster-first flow and remain a release blocker. No live migration, merge, or deployment has occurred.
