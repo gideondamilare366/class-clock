@@ -9,7 +9,7 @@ The repository contains two separately maintained Next.js applications that shar
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The candidate branch now contains email/password and Google Student authentication, optional institution-scoped matric onboarding, AAL2 Admin verification, Course Representative assignment/revocation, class-scoped Storage policies, and expanded security tests. These changes are not production-activated: no real student data has been imported, no Auth settings or secrets have been changed, and no candidate migration has been applied to Gideon's live Supabase project. The exact latest CI run and owner-level supabase_admin ACL operation remain pending.
+> **Project status:** Active development. The candidate branch now contains email/password and Google Student authentication, optional institution-scoped matric onboarding with a provisional case-insensitive uniqueness key, AAL2 Admin verification, Course Representative assignment/revocation, class-scoped Storage policies, and expanded security tests. These changes are not production-activated: no real student data has been imported, no Auth settings or secrets have been changed, and no candidate migration has been applied to Gideon's live Supabase project. The exact latest CI run and owner-level supabase_admin ACL operation remain pending.
 
 ## Contents
 
