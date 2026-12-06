@@ -131,6 +131,7 @@ export async function POST(request: NextRequest) {
     p_membership_id: decision.membershipId,
     p_verified: decision.verified,
     p_method: decision.method,
+    p_evidence_reference: decision.evidenceReference,
   });
 
   if (error || data !== true) {
