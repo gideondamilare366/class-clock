@@ -43,7 +43,9 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Unable to sign in with those details." }, status);
   };
 
-  if (request.method !== "POST" || request.headers.has("origin")) return genericFailure();
+  const origin = request.headers.get("origin");
+  const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (request.method !== "POST" || !origin || !allowedOrigins.includes(origin)) return genericFailure();
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
