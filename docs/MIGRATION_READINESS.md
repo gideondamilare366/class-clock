@@ -95,3 +95,43 @@ A subsequent feature-branch migration, `20261206160000_roster_claim_authenticati
 ## 7. Release recommendation
 
 Do not apply either candidate migration yet. The first migration passed isolated CI at the recorded 26-assertion baseline; the second authentication migration is pending isolated CI. The broader release gate remains open because Storage Course Representative scoping, least-privilege grants, comprehensive table-by-table adversarial tests, complete audit coverage, and the authentication UI/session integration are not complete. Each migration must be reviewed separately; approval must name the exact file(s), target project and commit.
+
+
+## 8. Expanded candidate migration set — 6 December 2026
+
+The complete candidate sequence after the six baseline migrations is now:
+
+1. `20261206150000_scope_course_representatives_and_cloud_workspace.sql`
+2. `20261206160000_roster_claim_authentication.sql`
+3. `20261206170000_require_mfa_for_privileged_rls.sql`
+4. `20261206180000_block_student_data_until_password_reset.sql`
+
+The first three were applied successfully in the isolated Supabase CI database on an earlier commit. That run's pgTAP stage failed because the test file had malformed single-dollar quoting and an expected roster-fixture count was stale. Both test defects have since been corrected. The fourth migration was added after that run. A complete current-head isolated migration + pgTAP rerun is still required. No candidate migration has been applied to the live project.
+
+### Rollback notes by migration
+
+- **20261206150000:** Drop only newly introduced Course Representative/workspace policies, triggers, helper functions, indexes and tables, in dependency order. Restore any replaced helper definitions from the baseline migration. If real assignment or workspace rows have been created, export them before rollback; dropping the new tables would destroy those rows. Do not drop or recreate existing institution, department, class, course, membership or Super Admin objects.
+- **20261206160000:** Revoke the new RPC grants, drop the claim/login/rate-limit RPCs and triggers, then drop claim reservation, claim digest, rate-limit and roster tables in dependency order. This would destroy roster import and claim audit context. If any Auth users have been created, first perform a separately approved account-reconciliation process; never blindly delete Auth users or roster rows as part of rollback.
+- **20261206170000:** Restore the prior `private.is_super_admin`, `private.is_institution_admin`, `private.is_institution_admin_text` and `private.can_view_profile` function definitions from the baseline migration, then drop only `platform_roles_read_self_for_mfa`. Reverting this migration removes the database-level AAL2 requirement and must not be done while privileged accounts are in use.
+- **20261206180000:** Restore the pre-reset versions of `private.is_institution_member`, `private.is_institution_member_text`, `private.is_enrolled_in_class` and `private.can_use_student_workspace` from their original migrations. Keep the roster reset flags and audit events unless a separately approved data-retention decision says otherwise. Removing the RLS lockout before all reset-required accounts are resolved would be unsafe.
+
+Rollback is not a routine down-migration. It requires a database snapshot, a reviewed dependency order, a reconciliation plan for Auth users and audit records, and explicit approval. Do not apply a rollback to live without the same owner approval gate as a forward migration.
+
+### Exact live-apply approval request (prepared, not submitted)
+
+> **Approval required: apply the Class Clock pilot schema to Gideon's existing Supabase project only.**
+>
+> Target: project `mcpaofxjxtardiqiajvr`, region `eu-west-2`.
+>
+> Candidate files, in this exact order:
+> 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
+> 2. `supabase/migrations/20261206160000_roster_claim_authentication.sql`
+> 3. `supabase/migrations/20261206170000_require_mfa_for_privileged_rls.sql`
+> 4. `supabase/migrations/20261206180000_block_student_data_until_password_reset.sql`
+>
+> Requested operation: apply these four migrations in order to the named project, and no other project. This request is valid only after the exact current branch commit is recorded, all Student/Admin lint, typecheck, build, Vitest, dependency-audit and frontend-secret-scan checks pass, the complete isolated Supabase migration and pgTAP run passes, and the owner has reviewed the SQL and rollback notes.
+>
+> Explicit exclusions: no real roster import, no Auth user creation, no claim-code delivery, no production secret creation/change, no Vercel action, no deployment and no merge to `main`.
+>
+> **Current status: not ready for approval.** Current-head verification remains pending. No live database operation has been requested or performed.
+
