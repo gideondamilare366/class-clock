@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isSameOrigin, isUuid, parseMatricVerificationDecision } from "@/lib/matric-verification-validation";
 
 export const dynamic = "force-dynamic";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 type AdminContext = {
   supabase: Awaited<ReturnType<typeof createClient>>;
   userId: string;
@@ -14,7 +13,7 @@ async function getAdminContext(): Promise<AdminContext | null> {
   const supabase = await createClient();
   const { data: claims, error: claimsError } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
-  if (claimsError || typeof userId !== "string" || !UUID.test(userId) || claims?.claims?.aal !== "aal2") return null;
+  if (claimsError || !isUuid(userId) || claims?.claims?.aal !== "aal2") return null;
 
   const { data: platformRole, error: platformError } = await supabase
     .from("platform_roles").select("role").eq("user_id", userId)
@@ -31,12 +30,6 @@ async function getAdminContext(): Promise<AdminContext | null> {
     .select("institution_id").eq("user_id", userId).eq("role", "admin").eq("status", "active");
   if (error || !data?.length) return null;
   return { supabase, userId, institutionIds: [...new Set(data.map((row) => row.institution_id))] };
-}
-
-function sameOrigin(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try { return new URL(origin).origin === request.nextUrl.origin; } catch { return false; }
 }
 
 async function readBody(request: NextRequest): Promise<{ body?: unknown; response?: NextResponse }> {
@@ -114,7 +107,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  if (!sameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  if (!isSameOrigin(request.headers.get("origin"), request.nextUrl.origin)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const context = await getAdminContext();
   if (!context) return denied();
 
@@ -122,20 +115,15 @@ export async function POST(request: NextRequest) {
   if (parsed.response) return parsed.response;
   if (!parsed.body || typeof parsed.body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
-  const body = parsed.body as Record<string, unknown>;
-  const membershipId = body.membershipId;
-  const verified = body.verified;
-  const method = body.method;
-  if (
-    typeof membershipId !== "string" || !UUID.test(membershipId) ||
-    typeof verified !== "boolean" ||
-    (method !== "admin_roster_review" && method !== "institution_registry")
-  ) {
+  const decision = parseMatricVerificationDecision(parsed.body);
+  if (!decision) {
     return NextResponse.json({ error: "Choose a valid membership and verification decision." }, { status: 400 });
   }
 
   const { data, error } = await context.supabase.rpc("verify_student_matric_number", {
-    p_membership_id: membershipId, p_verified: verified, p_method: method,
+    p_membership_id: decision.membershipId,
+    p_verified: decision.verified,
+    p_method: decision.method,
   });
 
   if (error || data !== true) {
@@ -148,7 +136,7 @@ export async function POST(request: NextRequest) {
       headers: { "Cache-Control": "private, no-store" },
     });
   }
-  return NextResponse.json({ membershipId, status: verified ? "verified" : "rejected" }, {
+  return NextResponse.json({ membershipId: decision.membershipId, status: decision.verified ? "verified" : "rejected" }, {
     headers: { "Cache-Control": "private, no-store" },
   });
 }
