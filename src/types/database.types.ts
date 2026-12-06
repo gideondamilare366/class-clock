@@ -644,6 +644,7 @@ export type Database = {
           institution_id: string
           matric_number: string
           matric_number_normalized: string
+          password_reset_required: boolean
           status: "pending_claim" | "claimed" | "suspended" | "revoked"
           updated_at: string
         }
@@ -660,6 +661,7 @@ export type Database = {
           institution_id: string
           matric_number: string
           matric_number_normalized: string
+          password_reset_required?: never
           status?: "pending_claim"
           updated_at?: string
         }
@@ -676,6 +678,7 @@ export type Database = {
           institution_id?: never
           matric_number?: never
           matric_number_normalized?: never
+          password_reset_required?: never
           status?: "pending_claim" | "claimed" | "suspended" | "revoked"
           updated_at?: string
         }
@@ -1004,7 +1007,19 @@ export type Database = {
       }
       resolve_student_login: {
         Args: { p_institution_id: string; p_matric_number_normalized: string }
-        Returns: { roster_id: string; auth_user_id: string; auth_login_email: string }[]
+        Returns: { roster_id: string; auth_user_id: string; auth_login_email: string; password_reset_required: boolean }[]
+      }
+      mark_student_password_reset: {
+        Args: { p_roster_id: string }
+        Returns: string
+      }
+      complete_student_password_reset: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      get_my_password_reset_status: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       consume_auth_rate_limit: {
         Args: { p_bucket_type: string; p_bucket_hash: string; p_limit: number; p_window_seconds: number; p_base_backoff_seconds?: number }
