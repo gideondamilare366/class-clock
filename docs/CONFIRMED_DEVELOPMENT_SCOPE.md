@@ -21,6 +21,10 @@ The institution's matric-number data is not yet available. Do not invent, fabric
 
 RBAC development may proceed using Supabase Auth UUIDs and synthetic identities in isolated automated tests. Do not use synthetic identities or test data in production.
 
+## Pilot boundary and retained platform architecture
+
+The FUADSI pilot's active operational workflows are Student, Course Representative and Institution Admin for the Computer Science department. The existing Super Admin role, database schema, platform-level authorization policies, separate Super Admin routes and existing UI are retained. Super Admin is not deleted, disabled, weakened or converted into an ordinary Admin. Institution-management UI and new Super Admin workflows are not part of the pilot build unless separately authorized. The underlying schema remains institution-scoped and capable of supporting multiple institutions.
+
 ## Explicitly not in the current delivery scope
 
 Do not build or expand:
