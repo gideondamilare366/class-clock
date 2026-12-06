@@ -26,6 +26,15 @@ revoke all privileges on all functions in schema private from public, anon;
 
 -- Future objects created by the postgres migration owner receive no implicit
 -- runtime privileges. Each migration must explicitly grant its exact needs.
+-- Remove global defaults as well: schema-scoped REVOKE cannot cancel
+-- privileges inherited from a role-wide default ACL.
+alter default privileges for role postgres
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres
+  revoke all on sequences from public, anon, authenticated;
+alter default privileges for role postgres
+  revoke all on functions from public, anon, authenticated;
+
 alter default privileges for role postgres in schema public
   revoke all on tables from public, anon, authenticated;
 alter default privileges for role postgres in schema public
