@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(26);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -158,6 +158,15 @@ select lives_ok(
       and course_rep_user_id = '10000000-0000-4000-8000-000000000001'
       and revoked_at is null$revoke$,
   'Institution Admin can revoke an active Course Representative assignment'
+);
+
+select is(
+  (select revoked_by::text from public.course_rep_assignments
+    where institution_id = '20000000-0000-4000-8000-000000000001'
+      and class_id = '50000000-0000-4000-8000-000000000001'
+      and course_rep_user_id = '10000000-0000-4000-8000-000000000001'),
+  '10000000-0000-4000-8000-000000000003',
+  'Revocation records the verified administrator actor'
 );
 
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
