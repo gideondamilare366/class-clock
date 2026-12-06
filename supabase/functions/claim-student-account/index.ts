@@ -6,8 +6,11 @@ const responseHeaders = {
   "Cache-Control": "no-store, private",
 };
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: responseHeaders });
+function json(body: unknown, status = 200, origin?: string) {
+  const headers = origin
+    ? { ...responseHeaders, "Access-Control-Allow-Origin": origin, Vary: "Origin" }
+    : responseHeaders;
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 async function digestHex(value: string): Promise<string> {
@@ -32,11 +35,27 @@ function isUuid(value: string): boolean {
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method !== "POST") return json({ error: "Unable to claim this account." }, 405);
-
   const origin = request.headers.get("origin");
   const allowedOrigins = (Deno.env.get("APP_ALLOWED_ORIGINS") ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-  if (!origin || !allowedOrigins.includes(origin)) return json({ error: "Unable to claim this account." }, 403);
+  const originAllowed = Boolean(origin && allowedOrigins.includes(origin));
+
+  if (request.method === "OPTIONS") {
+    if (!originAllowed || !origin) return json({ error: "Request not accepted." }, 403);
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+        "Access-Control-Max-Age": "600",
+        Vary: "Origin",
+      },
+    });
+  }
+
+  if (request.method !== "POST" || !originAllowed || !origin) {
+    return json({ error: "Unable to claim this account." }, 403);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -45,24 +64,24 @@ Deno.serve(async (request: Request) => {
   // Do not weaken throttling when configuration is missing. The HMAC key is a
   // production secret and must be provisioned only through the owner's approval.
   if (!supabaseUrl || !serviceRoleKey || !rateLimitSecret || rateLimitSecret.length < 32) {
-    return json({ error: "Account activation is temporarily unavailable." }, 503);
+    return json({ error: "Account activation is temporarily unavailable." }, 503, origin);
   }
 
   let raw = "";
   try {
     raw = await request.text();
   } catch {
-    return json({ error: "Unable to claim this account." }, 400);
+    return json({ error: "Unable to claim this account." }, 400, origin);
   }
   if (new TextEncoder().encode(raw).byteLength > 8192) {
-    return json({ error: "Unable to claim this account." }, 413);
+    return json({ error: "Unable to claim this account." }, 413, origin);
   }
 
   let body: unknown;
   try {
     body = JSON.parse(raw);
   } catch {
-    return json({ error: "Unable to claim this account." }, 400);
+    return json({ error: "Unable to claim this account." }, 400, origin);
   }
 
   if (
@@ -72,7 +91,7 @@ Deno.serve(async (request: Request) => {
     !("claimCode" in body) || typeof body.claimCode !== "string" ||
     !("password" in body) || typeof body.password !== "string"
   ) {
-    return json({ error: "Unable to claim this account." }, 400);
+    return json({ error: "Unable to claim this account." }, 400, origin);
   }
 
   const institutionId = body.institutionId;
@@ -84,7 +103,7 @@ Deno.serve(async (request: Request) => {
     claimCode.length < 32 || claimCode.length > 128 ||
     password.length < 12 || password.length > 256
   ) {
-    return json({ error: "Unable to claim this account." }, 400);
+    return json({ error: "Unable to claim this account." }, 400, origin);
   }
 
   // The trusted client IP header must be confirmed for the deployed Supabase
@@ -92,7 +111,7 @@ Deno.serve(async (request: Request) => {
   // X-Forwarded-For values.
   const clientIp = request.headers.get("cf-connecting-ip");
   if (!clientIp || clientIp.length > 128) {
-    return json({ error: "Account activation is temporarily unavailable." }, 503);
+    return json({ error: "Account activation is temporarily unavailable." }, 503, origin);
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -121,12 +140,12 @@ Deno.serve(async (request: Request) => {
   ]);
 
   if (ipLimit.error || matricLimit.error) {
-    return json({ error: "Account activation is temporarily unavailable." }, 503);
+    return json({ error: "Account activation is temporarily unavailable." }, 503, origin);
   }
   const ipAllowed = ipLimit.data?.[0]?.allowed === true;
   const matricAllowed = matricLimit.data?.[0]?.allowed === true;
   if (!ipAllowed || !matricAllowed) {
-    return json({ error: "Unable to claim this account. Try again later." }, 429);
+    return json({ error: "Unable to claim this account. Try again later." }, 429, origin);
   }
 
   const codeHash = await digestHex(claimCode);
@@ -140,11 +159,11 @@ Deno.serve(async (request: Request) => {
 
   const roster = Array.isArray(reserved) ? reserved[0] : null;
   if (reserveError || !roster?.roster_id) {
-    return json({ error: "Unable to claim this account. Check the details or contact your institution." }, 400);
+    return json({ error: "Unable to claim this account. Check the details or contact your institution." }, 400, origin);
   }
 
-  // Supabase Auth uses a deterministic internal alias. It is not a personal
-  // email address, is never shown to the user, and is not used for recovery.
+  // Supabase Auth uses a random opaque internal alias. It is not a personal
+  // email address, is never shown as a login identifier, and is not used for recovery.
   const internalEmail = `student-${crypto.randomUUID()}@students.classclock.invalid`;
   const { data: created, error: createError } = await supabase.auth.admin.createUser({
     email: internalEmail,
@@ -154,7 +173,7 @@ Deno.serve(async (request: Request) => {
 
   if (createError || !created.user) {
     await supabase.rpc("release_student_claim", { p_reservation_id: reservationId });
-    return json({ error: "Unable to claim this account. Check the details or contact your institution." }, 400);
+    return json({ error: "Unable to claim this account. Check the details or contact your institution." }, 400, origin);
   }
 
   const { error: completeError } = await supabase.rpc("complete_student_claim", {
@@ -168,8 +187,8 @@ Deno.serve(async (request: Request) => {
     // without a linked active membership and must be reconciled by an Admin.
     await supabase.auth.admin.deleteUser(created.user.id);
     await supabase.rpc("release_student_claim", { p_reservation_id: reservationId });
-    return json({ error: "Unable to complete account activation. Contact your institution." }, 503);
+    return json({ error: "Unable to complete account activation. Contact your institution." }, 503, origin);
   }
 
-  return json({ claimed: true }, 201);
+  return json({ claimed: true }, 201, origin);
 });
