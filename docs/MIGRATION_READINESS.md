@@ -122,8 +122,8 @@ Current declared pgTAP assertions:
 | rbac_scoping.test.sql | 37 | Class/institution scope, assignment revocation, suspension, duplicate assignment, immutable identity/history, deletion denial, Admin/Super Admin boundaries |
 | email_first_auth.test.sql | 27 | Email confirmation, optional matric, pending/verified/rejected gates, duplicate matric, cross-institution isolation, AAL2, self-verification denial, audit |
 | storage_class_scope.test.sql | 10 | Course Rep assignment scope, Student enrollment scope, Admin scope, cross-institution denial, malformed paths, anonymous denial |
-| runtime_privileges.test.sql | 21 | anon/authenticated grants, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
-| **Total** | **95** | |
+| runtime_privileges.test.sql | 24 | anon/authenticated grants, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
+| **Total** | **98** | |
 
 The OAuth redirect helper also has Vitest tests for internal paths, absolute external URLs, protocol-relative redirects, backslash confusion, and missing destinations.
 
