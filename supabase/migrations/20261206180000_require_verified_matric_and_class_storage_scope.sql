@@ -104,11 +104,19 @@ as $function$
 declare
   institution_part text := split_part(target_name, '/', 1);
   scope_part text := split_part(target_name, '/', 2);
+  filename_part text := split_part(target_name, '/', 3);
   institution_uuid uuid;
   class_uuid uuid;
 begin
   if target_bucket not in ('timetable-files', 'keynote-attachments')
-    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+    or target_name is null
+    or array_length(string_to_array(target_name, '/'), 1) <> 3
+    or length(institution_part) <> 36
+    or institution_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+    or scope_part = ''
+    or filename_part in ('', '.', '..') then
+    return false;
+  end if;
 
   institution_uuid := institution_part::uuid;
 
@@ -116,7 +124,8 @@ begin
     return private.is_institution_member(institution_uuid);
   end if;
 
-  if scope_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then
+  if length(scope_part) <> 36
+    or scope_part !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}' then
     return false;
   end if;
 
@@ -136,16 +145,8 @@ begin
 end;
 $function$;
 
-revoke all on function private.is_institution_member(uuid) from public, anon;
-revoke all on function private.is_institution_member_text(text) from public, anon;
-revoke all on function private.is_enrolled_in_class(uuid, uuid) from public, anon;
-revoke all on function private.can_use_student_workspace() from public, anon;
-revoke all on function private.can_access_class_storage_object(text, text) from public, anon;
-grant execute on function private.is_institution_member(uuid) to authenticated;
-grant execute on function private.is_institution_member_text(text) to authenticated;
-grant execute on function private.is_enrolled_in_class(uuid, uuid) to authenticated;
-grant execute on function private.can_use_student_workspace() to authenticated;
-grant execute on function private.can_access_class_storage_object(text, text) to authenticated;
+comment on function private.can_access_class_storage_object(text, text) is
+  'Restricts private Storage reads to institution members, exact class scope, and exactly three safe path segments.';
 
 create or replace function private.is_valid_admin_storage_write_path(
   target_bucket text,
