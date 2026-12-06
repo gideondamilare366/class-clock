@@ -173,7 +173,7 @@ The feature branch now contains the following candidate work:
 
 ### Remaining integration gates
 
-1. Run the complete isolated Supabase migration and pgTAP suite against the exact current branch head. The current candidate suites declare 37 RBAC, 27 email-first authentication, 15 Storage, and 24 privilege assertions.
+1. Run the complete isolated Supabase migration and pgTAP suite against the exact current branch head. The current candidate suites declare 37 RBAC, 27 email-first authentication, 21 Storage, and 24 privilege assertions.
 2. Run Student and Admin lint, typecheck, tests, production builds, dependency audits, and frontend secret scans on the exact current head.
 3. Configure and verify Supabase email confirmation, a server-side 12-character password minimum, Google provider credentials, and the exact signup/recovery OAuth redirect allowlist in the owner-controlled project. These settings have not been changed here.
 4. Verify Google identity linking/duplicate-account behavior using Supabase's supported linking flow. The UI supports Google sign-in; provider linking configuration and end-to-end verification remain open.
