@@ -149,7 +149,7 @@ Current declared pgTAP assertions:
 | rbac_scoping.test.sql | 37 | Class/institution scope, assignment revocation, suspension, duplicate assignment, immutable identity/history, deletion denial, Admin/Super Admin boundaries |
 | email_first_auth.test.sql | 27 | Email confirmation, optional matric, pending/verified/rejected gates, duplicate matric, cross-institution isolation, AAL2, self-verification denial, audit |
 | storage_class_scope.test.sql | 23 | Course Rep assignment scope, Student enrollment scope, Admin read/write path validation, cross-institution denial, MIME/size restrictions, malformed paths, anonymous denial |
-| runtime_privileges.test.sql | 27 | anon/authenticated grants, MAINTAIN denial, audit immutability, function execution, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
+| runtime_privileges.test.sql | 27 | anon/authenticated grants, MAINTAIN denial, audit immutability, function execution, trigger-only function denial, SECURITY DEFINER search_path, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
 | **Total** | **114** | |
 
 Vitest also covers OAuth redirect safety, Admin API same-origin/UUID/decision validation, bounded JSON parsing (including UTF-8 byte limits), and malformed matric-verification payloads.
