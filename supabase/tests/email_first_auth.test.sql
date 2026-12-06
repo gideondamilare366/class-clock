@@ -91,7 +91,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000005';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1","email":"student-c@class-clock.test","email_verified":true}';
 select throws_ok(
-  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
+  $$select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
   '23505', null,
   'A different Auth UUID cannot claim an already-submitted matric in the same institution'
 );
@@ -102,7 +102,7 @@ set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000003';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1","email":"student-a@class-clock.test","email_verified":true}';
 
 select throws_ok(
-  $update public.institution_memberships
+  $$update public.institution_memberships
       set matric_verification_status = 'verified',
           matric_verified_at = now(),
           matric_verified_by = '81000000-0000-4000-8000-000000000003',
@@ -127,11 +127,11 @@ set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1","email":"admin-a@class-clock.test","email_verified":true}';
 select throws_ok(
-  $select public.verify_student_matric_number(
+  $$select public.verify_student_matric_number(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000003'),
-      true, 'institution_registry')$,
+      true, 'institution_registry')$$,
   '42501', null,
   'Institution Admin cannot verify matric without AAL2 MFA'
 );
@@ -235,7 +235,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '81000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","email":"admin-a@class-clock.test","email_verified":true}';
 select throws_ok(
-  $select public.verify_student_matric_number(
+  $$select public.verify_student_matric_number(
       (select id from public.institution_memberships
         where institution_id = '82000000-0000-4000-8000-000000000001'
           and user_id = '81000000-0000-4000-8000-000000000001'),
