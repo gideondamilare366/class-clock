@@ -817,7 +817,38 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      issue_student_claim: {
+        Args: { p_roster_id: string; p_code_hash: string; p_expires_at: string }
+        Returns: string
+      }
+      revoke_student_claim: {
+        Args: { p_roster_id: string }
+        Returns: boolean
+      }
+      get_student_roster_claim_status: {
+        Args: { p_roster_ids: string[] }
+        Returns: { roster_id: string; claim_status: string; expires_at: string | null }[]
+      }
+      reserve_student_claim: {
+        Args: { p_institution_id: string; p_matric_number_normalized: string; p_code_hash: string; p_reservation_id: string }
+        Returns: { roster_id: string; institution_id: string; department_id: string; matric_number: string; display_name: string | null }[]
+      }
+      release_student_claim: {
+        Args: { p_reservation_id: string }
+        Returns: boolean
+      }
+      complete_student_claim: {
+        Args: { p_reservation_id: string; p_auth_user_id: string; p_auth_login_email: string }
+        Returns: string
+      }
+      resolve_student_login: {
+        Args: { p_institution_id: string; p_matric_number_normalized: string }
+        Returns: { roster_id: string; auth_user_id: string; auth_login_email: string }[]
+      }
+      consume_auth_rate_limit: {
+        Args: { p_bucket_type: string; p_bucket_hash: string; p_limit: number; p_window_seconds: number; p_base_backoff_seconds?: number }
+        Returns: { allowed: boolean; retry_after_seconds: number }[]
+      }
     }
     Enums: {
       [_ in never]: never
