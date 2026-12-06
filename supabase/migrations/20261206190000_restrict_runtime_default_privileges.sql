@@ -26,5 +26,3 @@ alter default privileges for role postgres in schema public
 alter default privileges for role supabase_admin in schema public
   revoke all on functions from anon, authenticated;
 
-comment on schema public is
-  'Runtime grants are least-privilege by default. New tables, sequences, and functions require explicit grants in their migration.';
