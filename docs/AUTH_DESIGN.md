@@ -162,3 +162,36 @@ The first authentication foundation has been added to the feature branch after t
 7. Verify session refresh, access-token expiry, logout, password change and suspended-account behavior in both Next.js applications. Existing sessions must lose RLS access immediately after membership suspension, even if a JWT remains unexpired.
 
 The implementation is a foundation, not a completed authentication release. Do not enable registration, import real roster rows, create real accounts or distribute claim codes.
+
+
+## 13. Admin-assisted recovery and password-reset lockout
+
+The roster migration now includes `password_reset_required` and three RPCs:
+
+- `mark_student_password_reset(roster_id)`: AAL2 institution Admin/Super Admin only; sets the reset flag and writes `student_password_reset.requested` to the audit log.
+- `get_my_password_reset_status()`: authenticated user can inspect only their own reset requirement.
+- `complete_student_password_reset()`: the authenticated roster-linked Student clears their own flag after Supabase Auth accepts a new password; completion is audit logged.
+
+The Admin Edge Function `admin-reset-student-password` verifies the Admin JWT and AAL2, verifies the target roster row through the caller's RLS context, marks the reset required, then uses the existing Supabase service-role environment variable to set a cryptographically random temporary password. It returns that temporary password once to the Admin UI. The Admin must deliver it through the institution-approved out-of-band channel. It is never emailed or logged.
+
+The Student login response includes a reset-required flag. The Student app establishes the Auth session and routes the user to `/change-password`. The Student data RLS helpers deny normal Student data access while the flag is set. Only after the Student changes the password and calls `complete_student_password_reset` does normal data access resume.
+
+If the Auth password update fails after the reset flag is set, the account remains restricted and the Admin can retry issuing a temporary password. This is intentionally fail-closed.
+
+## 14. Suspension and session behavior
+
+Suspension changes the roster status and the linked `institution_memberships.status` in one database transaction path. The same active-membership checks are used by Student RLS, class enrollment and Storage membership helpers. A Student's already-issued JWT may remain cryptographically valid until expiry, and the browser may still refresh its Auth session; however, the database re-evaluates membership on every query and denies Student data reads/writes immediately while suspended. Matric login resolution excludes suspended roster rows. Reactivation restores membership access only after the Admin changes the roster status back to `claimed`.
+
+The pgTAP suite exercises the same authenticated Student identity before suspension, during suspension and after reactivation. It proves that an existing session loses workspace read/write access and regains only its own row after reactivation. It does **not** yet prove real Auth refresh-token rotation, access-token expiry or forced logout against the isolated Auth service. Those remain explicit integration-test items; do not claim that suspension revokes the JWT itself.
+
+## 15. Remaining activation and integration gates
+
+- First-Admin provisioning remains a controlled owner-operated procedure. No Admin user is hardcoded or created by migrations. Before provisioning, the owner must verify the account identity, assign the Admin membership/role through a documented trusted operator process, enroll TOTP, and confirm AAL2. A second person should review the first privileged grant where operationally possible.
+- The two unauthenticated Student Edge Functions have gateway JWT verification disabled in `supabase/config.toml`; the functions themselves enforce strict configured Origin allowlists, high-entropy one-time codes, HMAC rate buckets and generic login failures. `issue-student-claim` and `admin-reset-student-password` retain JWT verification.
+- `APP_ALLOWED_ORIGINS` is a non-secret Edge Function configuration and is currently unset. The Student app cannot activate until the exact app origin is approved and configured.
+- `AUTH_RATE_LIMIT_HMAC_SECRET` is a new production secret. It is deliberately not created or changed in this work. Both Student login and claim endpoints fail closed without it.
+- `cf-connecting-ip` is required by the Edge Functions. Verify that the managed Supabase ingress overwrites this header and that a caller cannot spoof it. Until that forged-header test is complete, the endpoints are not ready to enable.
+- `students.classclock.invalid` is a reserved, non-routable internal alias domain. Confirm the isolated Supabase Auth service accepts it for Admin-created users before enabling claims. The JWT may contain the opaque random alias, but it does not encode the roster ID or matric number.
+- Matric normalization currently uses trim-only exact matching. FUADSI must approve this rule or supply a documented canonicalization rule before roster import and student activation.
+- Add only the approved local and production callback URLs to Supabase Auth redirect configuration. The production domains have not been supplied, so no production redirect URL has been configured.
+- The temporary password and claim code must be delivered out-of-band. Neither value is persisted in the Admin UI, browser storage, application logs or audit details.
