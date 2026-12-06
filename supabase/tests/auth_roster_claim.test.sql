@@ -216,7 +216,7 @@ select is(
 );
 select throws_ok(
   $stmt$insert into public.student_workspace_data (user_id, workspace_data)
-    values ('71000000-0000-4000-8000-000000000004', '{"attempt":"suspended"}'::jsonb)$,
+    values ('71000000-0000-4000-8000-000000000004', '{"attempt":"suspended"}'::jsonb)$stmt$,
   '42501', null, 'Existing Student session cannot write workspace data after suspension'
 );
 
