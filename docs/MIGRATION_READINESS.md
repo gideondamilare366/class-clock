@@ -88,6 +88,10 @@ A migration rollback is not guaranteed to reverse side effects in Auth, Storage,
 >
 > **Current decision: NOT APPROVED. No live migration has been applied.**
 
-## 6. Release recommendation
+## 6. Additional pending authentication migration
 
-Do not apply the candidate migration yet. The isolated migration job passes, but the broader release gate remains open because Storage Course Representative scoping, least-privilege grants, comprehensive table-by-table adversarial tests, audit coverage and the authentication design/implementation are not complete. The migration must be reviewed again if its contents change; approval must name the new exact file and commit.
+A subsequent feature-branch migration, `20261206160000_roster_claim_authentication.sql`, has now been added after the Course Representative/workspace migration. It introduces the student roster, one-time claim-code digest store, claim reservations, rate-limit buckets, Admin AAL2 policies and claim lifecycle functions. It is not in the live migration history and has not been applied to any production database. Its isolated pgTAP verification is pending. It is **not included** in the approval request in section 5. It requires a separate review, rollback plan and exact approval request after its CI tests pass. Do not interpret approval of the first candidate migration as approval of this second migration.
+
+## 7. Release recommendation
+
+Do not apply either candidate migration yet. The first migration passed isolated CI at the recorded 26-assertion baseline; the second authentication migration is pending isolated CI. The broader release gate remains open because Storage Course Representative scoping, least-privilege grants, comprehensive table-by-table adversarial tests, complete audit coverage, and the authentication UI/session integration are not complete. Each migration must be reviewed separately; approval must name the exact file(s), target project and commit.
