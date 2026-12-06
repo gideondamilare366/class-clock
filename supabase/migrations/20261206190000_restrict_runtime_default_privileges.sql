@@ -20,6 +20,13 @@ grant usage on schema private to authenticated, service_role;
 -- clients may read them under RLS but cannot forge, rewrite, or delete them.
 revoke insert, update, delete on public.audit_logs from authenticated;
 
+-- Trigger-only functions are not RPC entry points and must never be callable
+-- directly by anon/authenticated clients.
+revoke execute on function private.guard_course_rep_assignment_identity() from public, anon, authenticated;
+revoke execute on function private.guard_membership_identity_and_self_change() from public, anon, authenticated;
+revoke execute on function private.audit_course_rep_assignment() from public, anon, authenticated;
+revoke execute on function private.guard_matric_verification_fields() from public, anon, authenticated;
+
 -- Keep only the two authenticated RPC entry points needed by the approved
 -- Student onboarding and institution verification flows.
 grant execute on function public.register_student_membership(uuid, text) to authenticated;
