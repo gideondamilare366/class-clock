@@ -378,3 +378,135 @@ comment on column public.institution_memberships.academic_level is
 
 comment on column public.classes.academic_level is
   'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
