@@ -282,10 +282,11 @@ set search_path = ''
 as $function$
 declare
   actor_id uuid := (select auth.uid());
-  timetable_id uuid;
+  new_timetable_id uuid;
   entry jsonb;
-  course_id uuid;
-  class_id uuid;
+  resolved_course_id uuid;
+  existing_course_department_id uuid;
+  resolved_class_id uuid;
   course_code text;
   course_title text;
   existing_course_title text;
@@ -399,7 +400,7 @@ begin
     institution_id, title, academic_session_id, department_id, status, uploaded_by
   ) values (
     p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
+  ) returning id into new_timetable_id;
 
   for entry in select value from jsonb_array_elements(p_entries)
   loop
@@ -420,24 +421,24 @@ begin
       raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
     end if;
 
-    select c.id, c.department_id into course_id, class_id
+    select c.id, c.department_id into resolved_course_id, existing_course_department_id
     from public.courses c
     where c.institution_id = p_institution_id
       and c.code = course_code
     for update;
 
-    if course_id is not null and class_id is distinct from p_department_id then
+    if resolved_course_id is not null and existing_course_department_id is distinct from p_department_id then
       raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
     end if;
 
-    if course_id is null then
+    if resolved_course_id is null then
       insert into public.courses (institution_id, department_id, code, title)
       values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
+      returning id into resolved_course_id;
     else
       select c.title into existing_course_title
       from public.courses c
-      where c.id = course_id
+      where c.id = resolved_course_id
         and c.institution_id = p_institution_id;
 
       -- A draft must not mutate course metadata used by the currently
@@ -452,27 +453,27 @@ begin
       institution_id, course_id, academic_session_id, department_id,
       academic_level, name, lecturer_name, status, created_by
     ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
       level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
     )
     on conflict (institution_id, course_id, academic_session_id, name)
     do nothing
-    returning id into class_id;
+    returning id into resolved_class_id;
 
-    if class_id is null then
+    if resolved_class_id is null then
       -- Reuse the existing class row without mutating it. Draft lecturer/time
       -- details live only in the draft timetable_entries until publication.
-      select c.id into class_id
+      select c.id into resolved_class_id
       from public.classes c
       where c.institution_id = p_institution_id
-        and c.course_id = course_id
+        and c.course_id = resolved_course_id
         and c.academic_session_id = p_academic_session_id
         and c.department_id = p_department_id
         and c.academic_level = level_code
         and c.status = 'active'
         and c.name = course_code || ' - ' || level_code || ' Level';
 
-      if class_id is null then
+      if resolved_class_id is null then
         raise exception 'The class could not be resolved for %', course_code using errcode = '23503';
       end if;
     end if;
@@ -481,12 +482,12 @@ begin
       timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
       venue, lecturer_name
     ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      new_timetable_id, resolved_class_id, p_institution_id, day_code, start_time, end_time,
       venue_name, lecturer
     );
   end loop;
 
-  return timetable_id;
+  return new_timetable_id;
 end;
 $function$;
 
