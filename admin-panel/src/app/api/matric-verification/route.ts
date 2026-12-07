@@ -127,14 +127,16 @@ export async function POST(request: NextRequest) {
   const body = parsed.body as Record<string, unknown>;
   const departmentId = body.departmentId;
   const academicLevel = body.academicLevel;
+  const assignedDepartmentId = typeof departmentId === "string" ? departmentId : null;
+  const assignedAcademicLevel = typeof academicLevel === "string" ? academicLevel : null;
   if (!decision) {
     return NextResponse.json({ error: "Choose a valid membership and verification decision." }, { status: 400 });
   }
   if (decision.verified && (
-    !isUuid(departmentId) ||
+    !isUuid(assignedDepartmentId) ||
     !context.institutionIds.length ||
-    typeof academicLevel !== "string" ||
-    !["100", "200", "300", "400", "500", "600"].includes(academicLevel)
+    !assignedAcademicLevel ||
+    !["100", "200", "300", "400", "500", "600"].includes(assignedAcademicLevel)
   )) {
     return NextResponse.json({ error: "Choose the student's confirmed department and academic level before verification." }, { status: 400 });
   }
@@ -144,8 +146,8 @@ export async function POST(request: NextRequest) {
     p_verified: decision.verified,
     p_method: decision.method,
     p_evidence_reference: decision.evidenceReference,
-    p_department_id: decision.verified ? departmentId : null,
-    p_academic_level: decision.verified ? academicLevel : null,
+    p_department_id: decision.verified ? assignedDepartmentId : null,
+    p_academic_level: decision.verified ? assignedAcademicLevel : null,
   });
 
   if (error || data !== true) {
