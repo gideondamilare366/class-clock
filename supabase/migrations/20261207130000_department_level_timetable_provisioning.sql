@@ -437,7 +437,7 @@ comment on column public.classes.academic_level is
 -- Students may choose their department during onboarding. Academic level is
 -- deliberately not self-selectable: an Admin assigns it when matric identity
 -- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
+create or replace function private.student_select_department(p_department_id uuid)
 returns void
 language plpgsql
 security definer
@@ -486,13 +486,25 @@ begin
 end;
 $function$;
 
+revoke all on function private.student_select_department(uuid) from public, anon;
+grant execute on function private.student_select_department(uuid) to authenticated;
+
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.student_select_department(p_department_id);
+$function$;
+
 revoke all on function public.student_select_department(uuid) from public, anon;
 grant execute on function public.student_select_department(uuid) to authenticated;
 
 -- Matric verification and cohort assignment are atomic. The Admin confirms
 -- the department and assigns the academic level; a student cannot promote
 -- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
+create or replace function private.admin_verify_student_and_assign_cohort(
   p_membership_id uuid,
   p_verified boolean,
   p_method text,
@@ -560,6 +572,28 @@ begin
 
   return true;
 end;
+$function$;
+
+revoke all on function private.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+grant execute on function private.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
+
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.admin_verify_student_and_assign_cohort(
+    p_membership_id, p_verified, p_method, p_evidence_reference,
+    p_department_id, p_academic_level
+  );
 $function$;
 
 revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
