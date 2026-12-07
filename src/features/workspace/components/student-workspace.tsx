@@ -1223,7 +1223,7 @@ function AttendanceSection({
 
       <section className="panel attendance-today-panel">
         <div className="panel-heading">
-          <div><p className="eyebrow">ONE-TAP CHECK-IN</p><h2>Today's classes</h2></div>
+          <div><p className="eyebrow">ONE-TAP CHECK-IN</p><h2>Today&apos;s classes</h2></div>
           <span className="count-pill">{todaySessions.length} scheduled</span>
         </div>
         {todaySessions.length ? (
