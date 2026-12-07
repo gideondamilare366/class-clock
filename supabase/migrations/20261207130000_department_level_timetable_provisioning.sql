@@ -147,6 +147,60 @@ $function$;
 revoke all on function private.can_view_timetable_entry(uuid, uuid, uuid) from public, anon;
 grant execute on function private.can_view_timetable_entry(uuid, uuid, uuid) to authenticated;
 
+-- Timetable lifecycle changes are recorded server-side; clients cannot write
+-- audit rows directly.
+create or replace function private.audit_timetable_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := (select auth.uid());
+  event_name text;
+begin
+  if actor is null then
+    return coalesce(new, old);
+  end if;
+
+  if tg_op = 'INSERT' and new.status = 'draft' then
+    event_name := 'timetable.draft_created';
+  elsif tg_op = 'UPDATE' and old.status is distinct from new.status then
+    event_name := case new.status
+      when 'published' then 'timetable.published'
+      when 'archived' then 'timetable.archived'
+      else null
+    end;
+  end if;
+
+  if event_name is not null then
+    insert into public.audit_logs (
+      institution_id, actor_id, action, entity_type, entity_id, details
+    ) values (
+      new.institution_id,
+      actor,
+      event_name,
+      'timetable',
+      new.id::text,
+      jsonb_build_object(
+        'department_id', new.department_id,
+        'academic_session_id', new.academic_session_id,
+        'title', new.title,
+        'status', new.status
+      )
+    );
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.audit_timetable_mutation() from public, anon, authenticated;
+drop trigger if exists audit_timetable_mutation on public.timetables;
+create trigger audit_timetable_mutation
+after insert or update of status on public.timetables
+for each row execute function private.audit_timetable_mutation();
+
 drop policy if exists classes_read_member on public.classes;
 drop policy if exists classes_read_scoped on public.classes;
 drop policy if exists classes_read_scoped_timetable on public.classes;
