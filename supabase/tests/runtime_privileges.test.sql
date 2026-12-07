@@ -185,7 +185,8 @@ select ok(
   not has_function_privilege('authenticated', 'private.guard_course_rep_assignment_identity()', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.guard_membership_identity_and_self_change()', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.audit_course_rep_assignment()', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'private.guard_matric_verification_fields()', 'EXECUTE'),
+  and not has_function_privilege('authenticated', 'private.guard_matric_verification_fields()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.audit_timetable_mutation()', 'EXECUTE'),
   'authenticated cannot execute trigger-only private functions'
 );
 select ok(
