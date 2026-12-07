@@ -49,31 +49,34 @@ export function StudentLoginForm() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-5">
       <button type="button" onClick={() => void continueWithGoogle()} disabled={busy}
-        className="w-full rounded-xl border border-neutral-300 px-4 py-3 font-medium text-neutral-800 disabled:opacity-60">
+        className="min-h-12 w-full rounded-xl border border-[#3a4968] bg-[#182541] px-4 py-3 text-sm font-semibold text-[#edf2ff] transition-colors hover:border-[#8f83f5] hover:bg-[#222b4a] disabled:cursor-not-allowed disabled:opacity-60">
         {busy ? "Connecting…" : "Continue with Google"}
       </button>
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
-        <span className="h-px flex-1 bg-neutral-200" /><span>or use email</span><span className="h-px flex-1 bg-neutral-200" />
+      <div className="flex min-w-0 items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-[#8190ad]">
+        <span className="h-px min-w-0 flex-1 bg-[#293653]" /><span className="shrink-0">or use email</span><span className="h-px min-w-0 flex-1 bg-[#293653]" />
       </div>
-      <form className="space-y-3" onSubmit={submit}>
-        <label className="block text-sm font-medium" htmlFor="student-email">Email address</label>
-        <input id="student-email" type="email" autoComplete="email" required maxLength={254}
-          value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}
-          className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
-        <label className="block text-sm font-medium" htmlFor="student-password">Password</label>
-        <input id="student-password" type="password" autoComplete="current-password" required
-          maxLength={256} value={password}
-          onChange={(event) => setPassword(event.target.value)} disabled={busy}
-          className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
+      <form className="w-full min-w-0 space-y-4" onSubmit={submit}>
+        <div className="grid min-w-0 gap-2">
+          <label className="text-sm font-medium text-[#cbd5eb]" htmlFor="student-email">Email address</label>
+          <input id="student-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} required maxLength={254}
+            value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}
+            className="min-h-12 w-full min-w-0 rounded-xl border border-[#354361] bg-[#0b1426] px-4 py-3 text-base text-[#eef2ff] outline-none placeholder:text-[#71809d] focus:border-[#9c91ff] focus:ring-2 focus:ring-[#8276e8]/25 disabled:opacity-60" />
+        </div>
+        <div className="grid min-w-0 gap-2">
+          <label className="text-sm font-medium text-[#cbd5eb]" htmlFor="student-password">Password</label>
+          <input id="student-password" type="password" autoComplete="current-password" required maxLength={256}
+            value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy}
+            className="min-h-12 w-full min-w-0 rounded-xl border border-[#354361] bg-[#0b1426] px-4 py-3 text-base text-[#eef2ff] outline-none placeholder:text-[#71809d] focus:border-[#9c91ff] focus:ring-2 focus:ring-[#8276e8]/25 disabled:opacity-60" />
+        </div>
         <button type="submit" disabled={busy || !email.trim() || !password}
-          className="w-full rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white disabled:opacity-60">
+          className="min-h-12 w-full rounded-xl bg-gradient-to-r from-[#7568e8] to-[#4c8fe1] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_24px_rgba(94,104,224,.2)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60">
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      {error && <p role="alert" aria-live="polite" className="text-sm text-red-700">{error}</p>}
-      <p className="text-sm text-neutral-500">Matric number is not used as a password or initial login credential.</p>
+      {error && <p role="alert" aria-live="polite" className="break-words rounded-lg border border-[#663b53] bg-[#321d32] px-3 py-2 text-sm leading-5 text-[#ffabb8]">{error}</p>}
+      <p className="text-xs leading-5 text-[#8190ad]">Matric number is not used as a password or initial login credential.</p>
     </div>
   );
 }
