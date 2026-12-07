@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(32);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -81,6 +81,43 @@ select public.admin_verify_student_and_assign_cohort(
   '75000000-0000-4000-8000-000000000003', true, 'admin_roster_review',
   'Approved roster record TEST-200', '73000000-0000-4000-8000-000000000001', '200'
 );
+
+-- Diagnose the exact class INSERT authorization path before exercising the RPC.
+select ok(
+  private.is_institution_admin('72000000-0000-4000-8000-000000000001'),
+  'AAL2 Admin session passes the institution Admin predicate'
+);
+select ok(
+  has_table_privilege('authenticated', 'public.classes', 'INSERT'),
+  'authenticated has the SQL INSERT privilege on classes'
+);
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'classes'
+      and policyname = 'classes_insert_admin'
+      and cmd = 'INSERT'
+  ),
+  'classes_insert_admin RLS policy is installed'
+);
+select lives_ok(
+  $insert into public.classes (
+    institution_id, course_id, academic_session_id, department_id,
+    academic_level, name, status, created_by
+  ) values (
+    '72000000-0000-4000-8000-000000000001',
+    '76000000-0000-4000-8000-000000000001',
+    '74000000-0000-4000-8000-000000000001',
+    '73000000-0000-4000-8000-000000000001',
+    '600',
+    'RLS policy diagnostic class',
+    'active',
+    '71000000-0000-4000-8000-000000000001'
+  )$,
+  'AAL2 institution Admin can insert a class directly under RLS'
+);
+
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000002';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
