@@ -461,16 +461,55 @@ begin
       end if;
     end if;
 
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do nothing
-    returning id into resolved_class_id;
+    select c.id
+      into resolved_class_id
+    from public.classes c
+    where c.institution_id = p_institution_id
+      and c.course_id = resolved_course_id
+      and c.academic_session_id = p_academic_session_id
+      and c.department_id = p_department_id
+      and c.academic_level = level_code
+      and c.status = 'active'
+      and c.name = course_code || ' - ' || level_code || ' Level'
+    limit 1;
+
+    if resolved_class_id is null then
+      if actor_id is distinct from (select auth.uid()) then
+        raise exception 'Admin actor context changed during timetable draft creation'
+          using errcode = '42501';
+      end if;
+
+      raise notice 'Timetable class insert context: role=%, actor_id=%, auth_uid=%, admin=%, aal=%',
+        current_user,
+        actor_id,
+        (select auth.uid()),
+        private.is_institution_admin(p_institution_id),
+        (select auth.jwt() ->> 'aal');
+
+      insert into public.classes (
+        institution_id,
+        course_id,
+        academic_session_id,
+        department_id,
+        academic_level,
+        name,
+        lecturer_name,
+        status,
+        created_by
+      )
+      values (
+        p_institution_id,
+        resolved_course_id,
+        p_academic_session_id,
+        p_department_id,
+        level_code,
+        course_code || ' - ' || level_code || ' Level',
+        lecturer,
+        'active',
+        actor_id
+      )
+      returning id into resolved_class_id;
+    end if;
 
     if resolved_class_id is null then
       -- Reuse the existing class row without mutating it. Draft lecturer/time
