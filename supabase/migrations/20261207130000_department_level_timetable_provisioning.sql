@@ -84,6 +84,39 @@ $function$;
 revoke all on function private.can_view_class_for_timetable(uuid) from public, anon;
 grant execute on function private.can_view_class_for_timetable(uuid) to authenticated;
 
+-- This SECURITY DEFINER predicate breaks the timetable <-> entry RLS cycle.
+-- It checks the exact timetable/class pair while bypassing policy recursion.
+create or replace function private.can_view_timetable_entry(
+  target_timetable_id uuid,
+  target_class_id uuid,
+  target_institution_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.timetables t
+    join public.timetable_entries te
+      on te.timetable_id = t.id
+     and te.institution_id = t.institution_id
+    where t.id = target_timetable_id
+      and t.institution_id = target_institution_id
+      and te.class_id = target_class_id
+      and (
+        private.is_super_admin()
+        or private.is_institution_admin(target_institution_id)
+        or (t.status = 'published' and private.can_view_class_for_timetable(target_class_id))
+      )
+  );
+$function$;
+
+revoke all on function private.can_view_timetable_entry(uuid, uuid, uuid) from public, anon;
+grant execute on function private.can_view_timetable_entry(uuid, uuid, uuid) to authenticated;
+
 drop policy if exists classes_read_member on public.classes;
 drop policy if exists classes_read_scoped on public.classes;
 drop policy if exists classes_read_scoped_timetable on public.classes;
@@ -146,16 +179,7 @@ drop policy if exists timetable_entries_read_scoped_timetable on public.timetabl
 create policy timetable_entries_read_scoped_timetable
 on public.timetable_entries for select to authenticated
 using (
-  exists (
-    select 1 from public.timetables t
-    where t.id = timetable_entries.timetable_id
-      and t.institution_id = timetable_entries.institution_id
-      and (
-        private.is_super_admin()
-        or private.is_institution_admin(t.institution_id)
-        or (t.status = 'published' and private.can_view_class_for_timetable(timetable_entries.class_id))
-      )
-  )
+  private.can_view_timetable_entry(timetable_id, class_id, institution_id)
 );
 
 -- Draft creation is a single invoker-rights transaction. RLS and the existing
