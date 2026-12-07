@@ -1018,6 +1018,21 @@ export type Database = {
         Args: { p_timetable_id: string }
         Returns: undefined
       }
+      student_select_department: {
+        Args: { p_department_id: string }
+        Returns: undefined
+      }
+      admin_verify_student_and_assign_cohort: {
+        Args: {
+          p_membership_id: string
+          p_verified: boolean
+          p_method: string
+          p_evidence_reference: string
+          p_department_id: string | null
+          p_academic_level: string | null
+        }
+        Returns: boolean
+      }
     }
         Enums: {
       [_ in never]: never
