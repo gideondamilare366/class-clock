@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(25);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -142,6 +142,27 @@ select throws_ok(
   '42501',
   'A verified institution Admin session and complete timetable scope are required',
   'Institution Admin cannot create a timetable for another institution'
+);
+
+select lives_ok(
+  $$select public.admin_create_timetable_draft(
+    '72000000-0000-4000-8000-000000000001',
+    '73000000-0000-4000-8000-000000000001',
+    '74000000-0000-4000-8000-000000000001',
+    'Existing course draft',
+    '[{"course_code":"CSC101","course_title":"Introduction to Computing","academic_level":"100","day_of_week":4,"starts_at":"14:00","ends_at":"15:00","venue":"Hall 9","lecturer_name":"Draft Lecturer"}]'::jsonb
+  )$$,
+  'Admin can draft a timetable entry for an existing course'
+);
+select is(
+  (select lecturer_name from public.classes where id = '77000000-0000-4000-8000-000000000001'),
+  null,
+  'Creating a draft does not mutate the existing published class lecturer'
+);
+select is(
+  (select title from public.courses where id = '76000000-0000-4000-8000-000000000001'),
+  'Introduction to Computing',
+  'Creating a draft does not mutate the existing published course title'
 );
 
 select throws_ok(
