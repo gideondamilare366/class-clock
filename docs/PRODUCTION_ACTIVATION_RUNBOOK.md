@@ -1,0 +1,284 @@
+# Class Clock Production Backend Activation Runbook
+
+**Status:** Prepared for owner review. No production writes authorized by this document.  
+**Target project:** `mcpaofxjxtardiqiajvr` (Gideon's project, `eu-west-2`, PostgreSQL 17).  
+**Candidate branch:** `integration/student-backend-frontend`  
+**Candidate commit reviewed:** `a0b7ae62b5dbaebab5f7c2d9ac459eae9e57334c`  
+**Release PR:** https://github.com/gideondamilare366/class-clock/pull/18  
+**Last verified CI:** Student, Admin and Edge Function checks passed; database suite passed 120 assertions on the candidate head. Re-run all checks if the branch head changes.
+
+## 1. Current production baseline
+
+The live project is currently `ACTIVE_HEALTHY`. Its migration history contains exactly these six applied baseline migrations:
+
+1. `20261205204440_initial_class_clock_schema`
+2. `20261205204549_harden_rls_and_enable_realtime`
+3. `20261205204716_tighten_student_owned_writes`
+4. `20261205204759_index_foreign_keys_and_split_write_policies`
+5. `20261205204912_link_notifications_to_reminders`
+6. `20261205204921_enforce_unique_reminder_notification`
+
+The six candidate migrations below are not applied. The current live project has no institution records, Auth users, institution memberships, or reminders. Do not assume FUADSI or an initial administrator already exists.
+
+## 2. Release gates and ownership
+
+This runbook separates actions by authority:
+
+- **Repository maintainer:** review the exact candidate commit, run CI, and prepare a release tag/record.
+- **Supabase project owner (Gideon):** approve the target project and migration sequence, take/verify backups, configure Auth providers, provision the institution and privileged accounts, and perform the production migration.
+- **FUADSI authority:** approve the institution's official display name, matric-number normalization rule, and the evidence source/process used for matric verification.
+- **Application deploy owner:** configure the public publishable key and institution IDs in each app's hosting environment. Never place a secret/service-role key in a browser environment.
+
+Do not merge PR #18 to `main`, deploy a new application version, or apply production migrations merely because CI is green. CI validates the candidate in isolation; it does not approve production changes.
+
+## 3. Important correction: the supabase_admin default-ACL script
+
+The earlier readiness notes described `supabase/operations/restrict_supabase_admin_default_privileges.sql` as an owner-run operation. **Do not ask the project owner to log in as `supabase_admin`, grant that role to `postgres`, or attempt `SET ROLE supabase_admin`.**
+
+Supabase's current hosted-platform guidance says `supabase_admin` is an internal reserved role and its default privileges cannot be changed by the customer `postgres` role. The prepared script's role precondition therefore cannot be satisfied through the normal hosted project connection. This is a managed-platform limitation, not a missing password or a reason to weaken role boundaries.
+
+The actionable application control is migration `20261206190000_restrict_runtime_default_privileges.sql`: it restricts grants and default privileges for application objects created by `postgres`, which owns the Class Clock application tables. Keep application objects owned/created by `postgres`, do not create app objects as `supabase_admin`, and do not install extensions into exposed schemas without a separate review of their ownership and grants. Re-audit actual object ownership and effective grants after migration. If the team still believes a specific `supabase_admin`-owned application object is exposed, open a Supabase support case with the exact object and grants rather than trying to assume the reserved role.
+
+The existing operation SQL is retained as an audit artifact, but it is **not a production release gate for this hosted project** unless Supabase provides a supported, project-specific procedure that changes this conclusion.
+
+## 4. Pre-migration checks
+
+The owner should complete all of these before applying anything:
+
+1. Confirm the dashboard project reference is exactly `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Stop if it differs.
+2. Freeze schema changes from other contributors during the release window. Only one operator should push migrations.
+3. Confirm PR #18's head is still the reviewed commit above. If it moved, rerun all CI and review the changed migrations.
+4. Confirm the remote migration history still contains only the six baseline versions listed in Section 1. Stop on drift or any unexpected migration.
+5. Take a database backup and confirm that the owner knows how to restore it. Include schema, data, and role information as appropriate; separately record that Storage object bytes, Auth provider settings, Edge Functions, and other project settings may require separate backup/configuration steps.
+6. Review the exact six migration files in Section 5. Do not use an unreviewed local directory or another branch.
+7. Confirm FUADSI has approved:
+   - Its official institution display name and `fuadsi` slug.
+   - Whether uppercase(trimmed) is the correct matric-number normalization rule. It is provisional in the candidate migration.
+   - The authoritative source and accountable reviewer for matric verification. A student's own declaration or email confirmation is not evidence of matric ownership.
+8. Confirm the application release version will not expose protected academic data before a student's matric status is verified.
+
+**Backup note:** use Supabase's current Backup and Restore guide and the project's supported backup method. A backup is not verified until restore/recovery has been rehearsed or the owner has a documented tested restore path.
+
+## 5. Exact candidate migration order
+
+Apply these six migrations in timestamp order, after the six existing baseline migrations:
+
+| Order | Migration | Purpose |
+|---:|---|---|
+| 1 | `20261206150000_scope_course_representatives_and_cloud_workspace.sql` | Explicit class-scoped Course Representative assignments, immutable/revocable assignment history, and per-user cloud workspace storage |
+| 2 | `20261206160000_email_first_student_identity.sql` | Email-first Auth UUID identity, optional matric onboarding, pending/verified/rejected states, trusted registration and AAL2 verification RPCs |
+| 3 | `20261206170000_require_mfa_for_privileged_rls.sql` | AAL2 enforcement for Admin and Super Admin database authorization |
+| 4 | `20261206180000_require_verified_matric_and_class_storage_scope.sql` | Verified-matric gate for Student academic access and class-scoped private Storage policies |
+| 5 | `20261206190000_restrict_runtime_default_privileges.sql` | Least-privilege runtime grants, audit-log write protection, and restricted defaults for `postgres`-owned application objects |
+| 6 | `20261206200000_restrict_storage_bucket_upload_types.sql` | Private bucket enforcement, MIME allowlists, and existing 5/10/20 MiB size caps |
+
+Use the reviewed repository branch and the current Supabase CLI. Before pushing, inspect `supabase db push --help` for the installed CLI version and use its supported dry-run option if available. Link only to the target project. Then run the migration push once, from one operator, and immediately compare the remote migration history with the expected twelve versions. Do not manually paste migration SQL into the SQL Editor; that bypasses migration history.
+
+If a migration fails, stop. Capture the complete error, inspect the actual migration history and schema state, and prepare a reviewed forward repair. Do not blindly rerun, mark a migration applied, or reset production.
+
+## 6. Post-migration database verification
+
+After the migration push, verify all of the following before provisioning accounts:
+
+- The remote migration history contains the six baseline versions plus all six candidate versions, with no missing or duplicate versions.
+- All application tables remain RLS-enabled and FORCE RLS remains enabled where required.
+- `anon` has no direct application-table privileges.
+- `authenticated` no longer has TRUNCATE, REFERENCES, TRIGGER, or MAINTAIN on application tables, nor broad sequence privileges.
+- Authenticated clients cannot directly insert, update, or delete audit records.
+- Only the two approved onboarding/verification RPCs are executable as authenticated public RPCs; internal trigger-only functions are not client-callable.
+- Default privileges for future `postgres`-owned application objects are restricted.
+- Storage buckets `avatars`, `timetable-files`, and `keynote-attachments` remain private with their intended 5 MiB, 10 MiB, and 20 MiB limits and allowlists.
+- The Supabase Security Advisor and manual grants/RLS/Storage review show no unresolved critical findings.
+
+Do not treat a clean Security Advisor result as a substitute for checking effective grants, object ownership, RLS policies, Storage policies, and application authorization.
+
+## 7. Supabase Auth configuration
+
+Configure Auth in the owner-controlled dashboard only after confirming the app release URLs:
+
+### Email/password
+
+- Enable email/password sign-in.
+- Turn **Confirm email** on. Unconfirmed email must not be treated as institution identity.
+- Set the server-side minimum password length to **12 characters**, matching the candidate application requirement.
+- Verify the confirmation and password-recovery email templates send users back to the intended app routes.
+- Test signup, confirmation, login, generic password-recovery response, and password update end to end.
+
+### Google OAuth
+
+- Create/verify the Google OAuth client in the owner-controlled Google Cloud project.
+- In Google Cloud's OAuth client, set the authorized redirect URI to the Supabase callback:
+  `https://mcpaofxjxtardiqiajvr.supabase.co/auth/v1/callback`
+- Add the Google Client ID and Client Secret to Supabase Auth's Google provider configuration. Keep the secret in Supabase's provider settings; never add it to the repository, a browser bundle, or a `NEXT_PUBLIC_*` variable.
+- Configure the Supabase Auth Site URL to the selected production application URL.
+- Add only exact, known application callback URLs to the Supabase Redirect URL allowlist. The student candidate callback route is `/auth/callback`; the deployed Admin callback URL must be confirmed from its actual route and hosting domain before adding it. Do not use broad production wildcards.
+- Test OAuth state handling, callback exchange, redirect allowlisting, and identity linking. Do not merge accounts merely because two client-supplied email strings match.
+
+### MFA
+
+- Ensure TOTP MFA is available for privileged users.
+- The initial Super Admin and every institution Admin must enroll and reach AAL2 before using privileged Admin/Super Admin operations.
+- Test that AAL1 sessions are denied privileged mutations and AAL2 sessions succeed.
+- Do not require MFA for ordinary Student accounts unless a separate product decision approves it.
+
+Supabase Auth settings and provider secrets have not been configured by this runbook.
+
+## 8. Institution and privileged-account bootstrap
+
+Do this only after the six migrations have applied and the owner has approved the actual people and institution identity. Do not invent an administrator email, Auth UUID, official institution name, matric record, or roster.
+
+### 8.1 Create the initial Super Admin Auth user
+
+1. The owner invites or creates the named Super Admin through the Supabase Auth dashboard using the owner's verified email address.
+2. The person accepts the invitation/confirms the email and signs in.
+3. They enroll TOTP MFA and verify that their session reaches AAL2.
+4. The owner obtains the resulting Auth user UUID from the Auth dashboard. Never use the email as the database key.
+
+Then, using the trusted SQL Editor as the normal project database owner, bootstrap the first platform role. Replace the UUID placeholder with the verified Auth UUID:
+
+```sql
+insert into public.platform_roles (user_id, role)
+values ('<VERIFIED_SUPER_ADMIN_AUTH_UUID>'::uuid, 'super_admin')
+on conflict (user_id, role) do nothing;
+```
+
+The first platform role is a controlled owner bootstrap. Do not expose this operation through public registration or an application API. Verify exactly one active `super_admin` row exists for the intended Auth UUID and that no other account received the role.
+
+### 8.2 Create FUADSI and Computer Science
+
+Use the institution's owner-approved official display name. Do not guess its legal name. First check whether the slug already exists:
+
+```sql
+select id, name, slug, country_code, status
+from public.institutions
+where slug = 'fuadsi';
+```
+
+If no row exists, insert the approved institution:
+
+```sql
+insert into public.institutions (name, slug, country_code, status)
+values ('<FUADSI_APPROVED_DISPLAY_NAME>', 'fuadsi', 'NG', 'active')
+returning id, name, slug;
+```
+
+Capture the returned institution UUID. Check whether the Computer Science department already exists under that institution. If not, create it:
+
+```sql
+insert into public.departments (institution_id, name, code, status)
+values ('<FUADSI_INSTITUTION_UUID>'::uuid, 'Computer Science', '<OWNER_APPROVED_DEPARTMENT_CODE>', 'active')
+returning id, institution_id, name;
+```
+
+Capture the department UUID. Do not guess the department code; it can be left NULL if the institution has not assigned one.
+
+### 8.3 Provision the institution Admin separately
+
+The Admin must first exist as a confirmed Supabase Auth user. Use the exact owner-approved person and Auth UUID. Then create only the institution-scoped Admin membership:
+
+```sql
+insert into public.institution_memberships
+  (institution_id, user_id, department_id, role, status)
+values
+  (
+    '<FUADSI_INSTITUTION_UUID>'::uuid,
+    '<CONFIRMED_ADMIN_AUTH_UUID>'::uuid,
+    '<COMPUTER_SCIENCE_DEPARTMENT_UUID>'::uuid,
+    'admin',
+    'active'
+  );
+```
+
+If that Admin is not assigned to Computer Science, use NULL for `department_id`. Do not give this user the platform `super_admin` role. The Admin must enroll MFA and reach AAL2 before privileged operations.
+
+The Super Admin and institution Admin are distinct authorization concepts. Provision only the people explicitly approved by the project owner.
+
+### 8.4 Verify bootstrap
+
+Run read-only checks and confirm:
+
+- Exactly one intended FUADSI institution exists with active status.
+- The Computer Science department belongs to that institution.
+- The intended Super Admin Auth UUID has an active `platform_roles.super_admin` row.
+- The intended Admin has exactly one active `admin` membership in the FUADSI institution.
+- No student or Course Representative membership was fabricated.
+- No matric number was marked verified during bootstrap.
+- Audit and RLS behaviour remains correct.
+
+Do not create courses, classes, enrollments, student memberships, or matric verification records until the institution supplies approved source data and an accountable owner.
+
+## 9. Application environment configuration
+
+Only after institution provisioning succeeds, the application deploy owner should set:
+
+**Student app**
+- `NEXT_PUBLIC_SUPABASE_URL=https://mcpaofxjxtardiqiajvr.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<current publishable key>`
+- `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID=<FUADSI institution UUID>`
+
+**Admin app**
+- `NEXT_PUBLIC_SUPABASE_URL=https://mcpaofxjxtardiqiajvr.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<current publishable key>`
+- `CLASS_CLOCK_PILOT_INSTITUTION_ID=<FUADSI institution UUID>`
+- `CLASS_CLOCK_PILOT_DEPARTMENT_ID=<Computer Science department UUID>`
+
+The publishable key is public by design. Never use a Supabase secret key or legacy `service_role` key in a browser-facing variable, source file, build artifact, or client-side request. Keep the Admin pilot IDs server-side. The repository's current engineering rules prohibit this runbook from operating Vercel; the authorized deploy owner must configure the hosting environment separately.
+
+## 10. Controlled end-to-end verification
+
+Use dedicated test accounts and synthetic test records. Do not test with real student records until the institution approves the data and process.
+
+1. Email signup with no matric number: account creation and email confirmation work; academic data remains blocked.
+2. Email signup with a matric number: it remains pending; student cannot self-verify or access protected academic data.
+3. Google signup: callback works and creates one Auth identity/profile; test verified identity linking without duplicate accounts.
+4. Student onboarding calls the trusted registration RPC only after email confirmation.
+5. AAL1 Admin cannot verify matric or perform privileged operations; AAL2 Admin can only review students within the assigned institution.
+6. Self-verification, cross-institution verification, duplicate matric, forged role, and client-side verification metadata are denied.
+7. A student with pending/rejected/unprovided matric cannot access courses, classes, enrollment, timetable, attendance, exams, or protected academic records.
+8. A verified test student can access only the records permitted by their active institution membership and exact class enrollment.
+9. Course Representative reads are limited to explicitly assigned active classes; revocation and suspension remove access; assignment deletion remains denied.
+10. Storage denies anonymous access and cross-institution/cross-class reads; Admin writes require AAL2 and valid object paths.
+11. Student workspace changes persist to Supabase across a fresh browser session/device, not only browser local storage.
+12. Password recovery, session refresh, sign-out, account suspension, and stale-session denial work as expected.
+
+Do not declare production launch while the FUADSI matric source and review process are unresolved. Basic account creation can be tested, but protected academic access must remain closed.
+
+## 11. Reminders and Edge Functions
+
+The reminder dispatcher is not part of the Student login flow. Before enabling scheduled delivery:
+
+- Review the deployed function source and its authentication/authorization model.
+- Configure only the required secrets through Supabase's function secrets mechanism.
+- Use a least-privilege scheduler credential; do not put service-role or secret keys in the browser.
+- Confirm the function is deployed, schedule is configured, retries are bounded, duplicate delivery is prevented, and logs contain no secrets or unnecessary student data.
+- Run a synthetic reminder delivery test and verify the resulting notification state.
+
+No reminder scheduling or production function secret is configured by this runbook.
+
+## 12. Go / no-go checklist
+
+A release is **GO** only when all are true:
+
+- [ ] Exact candidate commit reviewed and all CI checks green.
+- [ ] Remote migration history matches the six baseline plus six candidate migrations.
+- [ ] Backup/restore path documented and verified.
+- [ ] Production grants, RLS, Storage, and Supabase advisors manually rechecked.
+- [ ] FUADSI name, slug, matric normalization and verification evidence process approved.
+- [ ] Email confirmation, 12-character password minimum, Google OAuth, exact redirects and recovery flow tested.
+- [ ] Super Admin and institution Admin provisioned from real owner-approved identities; privileged users reach AAL2.
+- [ ] Student and Admin environment variables set by the authorized deploy owner.
+- [ ] Synthetic end-to-end isolation and cloud persistence tests pass.
+- [ ] Reminder workflow is either explicitly disabled or separately configured and tested.
+- [ ] Gideon approves the exact project reference, commit SHA, and six migration filenames before production writes.
+
+Any unchecked item means **NO-GO** for production launch. No merge to `main`, production migration, Auth setting change, account bootstrap, or deployment is implied by this document.
+
+## References
+
+- Supabase [Deploy database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
+- Supabase [Backup and Restore using the CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+- Supabase [Password-based Auth](https://supabase.com/docs/guides/auth/passwords)
+- Supabase [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+- Supabase [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+- Supabase [Can't change the default privileges of supabase_admin](https://supabase.com/kb/troubleshooting/cant-change-the-default-privileges-of-supabase_admin-in-the-public-schema-448af9)
+- Supabase [Postgres roles](https://supabase.com/docs/guides/database/postgres/roles)
