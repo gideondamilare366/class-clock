@@ -243,6 +243,30 @@ begin
     raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
   end if;
 
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
   insert into public.timetables (
     institution_id, title, academic_session_id, department_id, status, uploaded_by
   ) values (
