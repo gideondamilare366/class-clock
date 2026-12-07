@@ -279,3 +279,6 @@ a:focus-visible, button:focus-visible { outline-color: #9c91ff; }
 .magnetic-button { will-change: translate; transform: translateZ(0); }
 @media (hover: none), (pointer: coarse) { .magnetic-button { will-change: auto; } }
 @media (prefers-reduced-motion: reduce) { .magnetic-button { translate: none !important; transition: none !important; } }
+
+/* Ensure assignment identities remain legible on the dark roster surfaces. */
+.rep-assignment-row strong { color: #edf2ff; }
