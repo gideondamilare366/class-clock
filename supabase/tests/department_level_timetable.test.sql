@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(28);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -164,6 +164,14 @@ select is(
   'Introduction to Computing',
   'Creating a draft does not mutate the existing published course title'
 );
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'timetable.draft_created'
+      and actor_id = '71000000-0000-4000-8000-000000000001'
+      and entity_id = (select id::text from public.timetables where title = 'Existing course draft')),
+  1,
+  'Timetable draft creation is audit-logged with the authenticated Admin actor'
+);
 
 select throws_ok(
   $$select public.admin_create_timetable_draft(
@@ -235,6 +243,22 @@ select is(
   (select status from public.timetables where title = 'Valid test draft' limit 1),
   'published',
   'New timetable becomes the published version'
+);
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'timetable.published'
+      and actor_id = '71000000-0000-4000-8000-000000000001'
+      and entity_id = (select id::text from public.timetables where title = 'Valid test draft')),
+  1,
+  'Timetable publication is audit-logged with the authenticated Admin actor'
+);
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'timetable.archived'
+      and actor_id = '71000000-0000-4000-8000-000000000001'
+      and entity_id = '78000000-0000-4000-8000-000000000001'),
+  1,
+  'Replacing a published timetable records the archived version in the audit log'
 );
 
 select * from finish();
