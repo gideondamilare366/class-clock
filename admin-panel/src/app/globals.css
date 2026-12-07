@@ -179,3 +179,39 @@ a:focus-visible,button:focus-visible{outline:3px solid #8eae3e;outline-offset:3p
 .claim-code-panel>p{color:var(--muted);font-size:11px}
 .roster-workspace button:focus-visible,.roster-workspace select:focus-visible,.roster-workspace input:focus-visible{outline:3px solid #4b8f68;outline-offset:2px}
 @media(max-width:700px){.roster-header{display:grid}.roster-select-grid{grid-template-columns:1fr}.roster-panel,.claim-code-panel{padding:16px}.roster-table-scroll td{min-width:110px}.roster-row-actions{min-width:135px}}
+
+
+/* Department and level timetable workspace */
+.timetable-workspace{display:grid;gap:16px}
+.timetable-workspace .surface-panel{min-width:0}
+.timetable-form{display:grid;gap:18px}
+.timetable-form label{display:grid;gap:7px;color:#aab7ce;font-size:10px;font-weight:700}
+.timetable-form input,.timetable-form select{width:100%;min-height:40px;padding:9px 11px;border:1px solid #33415c;border-radius:5px;background:#0c1628;color:#edf2ff;font:inherit;font-size:12px;outline:none}
+.timetable-form input:focus,.timetable-form select:focus{border-color:#9c91ff;box-shadow:0 0 0 3px rgb(156 145 255 / 13%)}
+.timetable-form input::placeholder{color:#687995}
+.timetable-form .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.timetable-entry-heading{margin-top:8px}
+.timetable-entry{min-width:0;margin:0;padding:14px;border:1px solid #2d3b55;border-radius:7px}
+.timetable-entry legend{padding:0 7px;color:#dce5f8;font-size:10px;font-weight:800;letter-spacing:.6px}
+.timetable-entry .form-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.timetable-submit-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:8px}
+.timetable-submit-row p{max-width:480px;margin:0;color:#8494b0;font-size:9px;line-height:1.6}
+.primary-button,.secondary-button{min-height:36px;padding:9px 14px;border:1px solid #7166c8;border-radius:5px;background:#5c50ad;color:#fff;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+.secondary-button{border-color:#455473;background:#17243a;color:#dce6fb}
+.primary-button:disabled,.secondary-button:disabled{opacity:.55;cursor:not-allowed}
+.text-button{padding:8px 0;border:0;background:transparent;color:#aeb9cf;font:inherit;font-size:9px;cursor:pointer}
+.danger-text{color:#f09b9b}
+.form-success,.form-error{padding:11px 13px;border-radius:5px;font-size:10px;line-height:1.5}
+.form-success{border:1px solid #285c50;background:#102a29;color:#a9e7d4}
+.form-error{border:1px solid #75414a;background:#321d2a;color:#ffc1c1}
+.timetable-list{display:grid}
+.timetable-list-item{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:13px 0;border-top:1px solid #293650}
+.timetable-list-item:first-child{border-top:0}
+.timetable-list-item strong{color:#e7edfb;font-size:11px}
+.timetable-list-item p{margin:5px 0;color:#98a8c2;font-size:9px}
+.timetable-list-item small{color:#71829f;font-size:8px}
+.timetable-list-action{display:flex;align-items:center;gap:10px}
+.status-pill{padding:5px 8px;border:1px solid #705a38;border-radius:20px;color:#e9c78d;font-size:8px;font-weight:800;text-transform:uppercase}
+.status-pill.published{border-color:#2c685a;color:#9de2ca}
+@media(max-width:900px){.timetable-entry .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.timetable-form .form-grid,.timetable-entry .form-grid{grid-template-columns:1fr}.timetable-submit-row,.timetable-list-item{align-items:stretch;flex-direction:column}.timetable-list-action{justify-content:space-between}.timetable-entry{padding:11px}}

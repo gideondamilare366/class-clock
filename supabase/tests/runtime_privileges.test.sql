@@ -147,14 +147,22 @@ select ok(
 
 select ok(
   has_function_privilege('authenticated', 'public.register_student_membership(uuid,text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.verify_student_matric_number(uuid,boolean,text,text)', 'EXECUTE'),
-  'authenticated can execute only the explicit Student onboarding and Admin verification RPCs'
+  and has_function_privilege('authenticated', 'public.verify_student_matric_number(uuid,boolean,text,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.admin_verify_student_and_assign_cohort(uuid,boolean,text,text,uuid,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.admin_create_timetable_draft(uuid,uuid,uuid,text,jsonb)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.admin_publish_timetable(uuid)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.student_select_department(uuid)', 'EXECUTE'),
+  'authenticated can execute only the approved Student, Admin and timetable RPCs'
 );
 
 select ok(
   not has_function_privilege('anon', 'public.register_student_membership(uuid,text)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.verify_student_matric_number(uuid,boolean,text,text)', 'EXECUTE'),
-  'anon cannot execute Student onboarding or Admin verification RPCs'
+  and not has_function_privilege('anon', 'public.verify_student_matric_number(uuid,boolean,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.admin_verify_student_and_assign_cohort(uuid,boolean,text,text,uuid,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.admin_create_timetable_draft(uuid,uuid,uuid,text,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.admin_publish_timetable(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.student_select_department(uuid)', 'EXECUTE'),
+  'anon cannot execute onboarding, verification or timetable RPCs'
 );
 
 select ok(
@@ -168,7 +176,7 @@ select ok(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and p.proname not in ('register_student_membership', 'verify_student_matric_number')
+      and p.proname not in ('register_student_membership', 'verify_student_matric_number', 'admin_verify_student_and_assign_cohort', 'admin_create_timetable_draft', 'admin_publish_timetable', 'student_select_department')
   ),
   'authenticated can execute no unapproved public function'
 );
