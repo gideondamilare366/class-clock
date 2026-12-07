@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(15);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -74,6 +74,10 @@ select is((select count(*)::int from public.timetable_entries), 1, '200 Level st
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
 select is((select count(*)::int from public.classes), 0, 'Unverified student cannot see timetable classes');
+select lives_ok(
+  $select public.student_select_department('73000000-0000-4000-8000-000000000001')$,
+  'Pending student can select an active department during onboarding'
+);
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
@@ -95,7 +99,24 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$select public.admin_create_timetable_draft(
+  $select public.admin_verify_student_and_assign_cohort(
+    '75000000-0000-4000-8000-000000000004',
+    true,
+    'admin_roster_review',
+    'Approved roster record TEST-2026-001',
+    '73000000-0000-4000-8000-000000000001',
+    '100'
+  )$,
+  'Admin verifies matric identity and assigns the cohort atomically'
+);
+select is(
+  (select academic_level from public.institution_memberships where id = '75000000-0000-4000-8000-000000000004'),
+  '100',
+  'Verified student receives the Admin-assigned academic level'
+);
+
+select lives_ok(
+  $select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
     '74000000-0000-4000-8000-000000000001',
