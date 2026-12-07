@@ -21,6 +21,8 @@ insert into public.departments (id, institution_id, name, code) values
   ('73000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000002', 'Mathematics', 'MAT'),
   ('73000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000001', 'Biology', 'BIO');
 
+update public.departments set status = 'archived' where id = '73000000-0000-4000-8000-000000000003';
+
 insert into public.academic_sessions (id, institution_id, name, is_current) values
   ('74000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '2026/2027', true),
   ('74000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000002', '2026/2027', true);
