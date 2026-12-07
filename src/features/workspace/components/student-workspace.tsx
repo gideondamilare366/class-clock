@@ -21,7 +21,7 @@ import { calculateAttendanceSummary } from "../lib/attendance";
 import { PublishedTimetableSection } from "./published-timetable-section";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
-import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
+import { formatTime, sortSessions, toWeekday } from "../lib/schedule";
 import { readWorkspace, isWorkspaceData, WORKSPACE_STORAGE_KEY, LEGACY_V2_STORAGE_KEY, LEGACY_WORKSPACE_STORAGE_KEY } from "../lib/workspace-storage";
 
 const NAVIGATION: ReadonlyArray<{
@@ -99,7 +99,7 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
   const [notice, setNotice] = useState("");
   const noticeTimeoutRef = useRef<number | null>(null);
-  const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(false);
+  const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(previewMode);
   const [workspaceLoadFailed, setWorkspaceLoadFailed] = useState(false);
   const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(false);
   const [isWorkspaceSaving, setIsWorkspaceSaving] = useState(false);
@@ -129,9 +129,6 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
   useEffect(() => {
     if (previewMode) {
       replaceWorkspace(EMPTY_WORKSPACE);
-      setWorkspaceLoadFailed(false);
-      setIsWorkspaceLoaded(true);
-      setIsWorkspaceSaved(false);
       return;
     }
 
@@ -286,23 +283,6 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
       ...current,
       courses: [...current.courses, { ...course, id: createId() }],
     }), "Course added to your workspace.");
-  }
-
-  function addSession(session: Omit<ClassSession, "id">): boolean {
-    if (hasTimeConflict(workspace.sessions, session)) return false;
-
-    saveWorkspaceChange((current) => ({
-      ...current,
-      sessions: [...current.sessions, { ...session, id: createId() }],
-    }), "Class added to your timetable.");
-    return true;
-  }
-
-  function removeSession(sessionId: string) {
-    saveWorkspaceChange((current) => ({
-      ...current,
-      sessions: current.sessions.filter((session) => session.id !== sessionId),
-    }), "Class removed.");
   }
 
   function saveAttendance(record: Omit<AttendanceRecord, "id">) {
@@ -735,128 +715,6 @@ function EmptyState({
       <p>{description}</p>
       <button className="text-button" type="button" onClick={onAction}>{action} ↗</button>
     </div>
-  );
-}
-
-function TimetableSection({
-  sessions,
-  courses,
-  onAddSession,
-  onRemoveSession,
-}: {
-  sessions: ClassSession[];
-  courses: Course[];
-  onAddSession: (session: Omit<ClassSession, "id">) => boolean;
-  onRemoveSession: (sessionId: string) => void;
-}) {
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
-  const [courseId, setCourseId] = useState("");
-  const [weekday, setWeekday] = useState<Weekday>(1);
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("10:00");
-  const [room, setRoom] = useState("");
-  const [error, setError] = useState("");
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    if (!courseId) {
-      setError("Add a course before scheduling a class.");
-      return;
-    }
-
-    if (endTime <= startTime) {
-      setError("The end time must be later than the start time.");
-      return;
-    }
-
-    const saved = onAddSession({ courseId, weekday, startTime, endTime, room: room.trim() });
-    if (!saved) {
-      setError("This time overlaps another class on the selected day.");
-      return;
-    }
-
-    setIsFormOpen(false);
-    setRoom("");
-  }
-
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">MAKE TIME FOR WHAT MATTERS</p>
-          <h1>Your timetable<span>.</span></h1>
-          <p className="heading-subtitle">Build a weekly view that works around your classes.</p>
-        </div>
-        <MagneticButton className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}>
-          <span aria-hidden="true">＋</span> Add class
-        </MagneticButton>
-      </div>
-
-      {isFormOpen ? (
-        <form className="form-panel" onSubmit={handleSubmit}>
-          <div className="form-heading"><div><p className="eyebrow">NEW TIMETABLE ENTRY</p><h2>Add a class</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
-          {courses.length ? (
-            <div className="form-grid">
-              <label>Course<select required value={courseId} onChange={(event) => setCourseId(event.target.value)}><option value="">Choose a course</option>{courses.map((course) => <option value={course.id} key={course.id}>{course.code} — {course.title}</option>)}</select></label>
-              <label>Day<select value={weekday} onChange={(event) => setWeekday(Number(event.target.value) as Weekday)}>{WEEKDAYS.map((day) => <option value={day.value} key={day.value}>{day.full}</option>)}</select></label>
-              <label>Starts<input required type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} /></label>
-              <label>Ends<input required type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></label>
-              <label className="field-wide">Room or venue<input maxLength={80} value={room} onChange={(event) => setRoom(event.target.value)} placeholder="e.g. Lecture hall 2" /></label>
-            </div>
-          ) : (
-            <p className="form-hint">You need to add a course before creating a timetable entry. Open My courses to add one.</p>
-          )}
-          {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><MagneticButton className="button button-primary" type="submit" disabled={!courses.length}>Save class</MagneticButton></div>
-        </form>
-      ) : null}
-
-      <div className="timetable-list">
-        {WEEKDAYS.map((day) => {
-          const daySessions = sortSessions(sessions).filter((session) => session.weekday === day.value);
-          return (
-            <section className="day-card" key={day.value}>
-              <div className="day-heading"><span>{day.short}</span><small>{daySessions.length} {daySessions.length === 1 ? "class" : "classes"}</small></div>
-              {daySessions.length ? (
-                <div className="day-entries">
-                  {daySessions.map((session) => {
-                    const course = courses.find((item) => item.id === session.courseId);
-                    const isExpanded = expandedSessionId === session.id;
-                    const [startHour, startMinute] = session.startTime.split(":").map(Number);
-                    const [endHour, endMinute] = session.endTime.split(":").map(Number);
-                    const durationMinutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
-                    return (
-                      <article className={`timetable-entry${isExpanded ? " is-expanded" : ""}`} key={session.id}>
-                        <button
-                          className="entry-expand"
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-controls={`session-details-${session.id}`}
-                          onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}
-                        >
-                          <span className="entry-time"><strong>{formatTime(session.startTime)}</strong><span>{formatTime(session.endTime)}</span></span>
-                          <span className="entry-main"><strong>{course?.code ?? "Course removed"}</strong><span>{course?.title ?? "Update this timetable entry"}</span><small>{session.room || "Venue not set"}</small></span>
-                          <span className="entry-expand-mark" aria-hidden="true">{isExpanded ? "−" : "+"}</span>
-                        </button>
-                        <button className="icon-button delete-entry" type="button" onClick={() => onRemoveSession(session.id)} aria-label={`Remove ${course?.code ?? "class"} on ${day.full}`}>×</button>
-                        <div className="entry-details" id={`session-details-${session.id}`} hidden={!isExpanded}>
-                          <span><small>DAY</small><strong>{day.full}</strong></span>
-                          <span><small>DURATION</small><strong>{durationMinutes} minutes</strong></span>
-                          <span><small>VENUE</small><strong>{session.room || "Not set"}</strong></span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : <p className="day-empty">No classes planned</p>}
-            </section>
-          );
-        })}
-      </div>
-    </>
   );
 }
 
