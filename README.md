@@ -19,6 +19,7 @@ The applications have separate route trees, build pipelines and access boundarie
 - [Architecture and security](#architecture-and-security)
 - [Authentication design](docs/AUTH_DESIGN.md)
 - [Migration readiness](docs/MIGRATION_READINESS.md)
+- [Production backend activation runbook](docs/PRODUCTION_ACTIVATION_RUNBOOK.md)
 - [Delivery progress report](docs/PROGRESS_REPORT.md)
 - [Getting started](#getting-started)
 - [Environment configuration](#environment-configuration)
@@ -124,7 +125,7 @@ The candidate migration sequence implements the approved email/password + Google
 5. `supabase/migrations/20261206190000_restrict_runtime_default_privileges.sql`
 6. `supabase/migrations/20261206200000_restrict_storage_bucket_upload_types.sql`
 
-None has been applied to the live project. The exact current-head isolated migration/pgTAP run and all Student/Admin quality checks are still required. Production application requires explicit approval naming the target project and exact migration sequence.
+None has been applied to the live project. The latest application candidate head `a0b7ae62b5dbaebab5f7c2d9ac459eae9e57334c` passed the isolated migration/pgTAP suite (120 assertions) and the Student, Admin, Edge Function, dependency and secret-scan workflows. Documentation-only commits were subsequently added to the integration branch; rerun CI if application or migration files change. Production application requires explicit approval naming the target project and exact migration sequence.
 
 Read [Supabase Architecture](docs/SUPABASE_ARCHITECTURE.md) and [Architecture](docs/ARCHITECTURE.md) for the detailed design and rollout notes.
 
@@ -258,7 +259,7 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Student and Admin CI checks | Earlier heads passed; exact current head must pass all quality gates again |
 | Frontend secret scanning | Included in both application CI workflows |
 | Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
-| Production RBAC/auth migrations | Not applied; five-migration approval gate required |
+| Production RBAC/auth migrations | Six candidate migrations not applied; owner approval required |
 | Production launch | Not declared ready |
 
 For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
@@ -301,4 +302,4 @@ Core rules:
 Do not claim a feature, integration, test, deployment or production change is complete unless it has actually been verified.
 
 
-**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. The candidate least-privilege migration and class-scoped Storage policies are now in `feat/class-clock-rbac` with pgTAP coverage. The postgres defaults are restricted in the candidate migration. The separate supabase_admin defaults require an owner-level operation in `supabase/operations/restrict_supabase_admin_default_privileges.sql`; it has not been executed. No production changes have been made.
+**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. The candidate least-privilege migration and class-scoped Storage policies are now in `feat/class-clock-rbac` with pgTAP coverage. The postgres defaults are restricted in the candidate migration. Supabase's hosted platform reserves `supabase_admin`; its default privileges cannot be changed by the customer `postgres` role. Do not attempt to grant or assume that role. The prepared operation SQL remains an audit artifact, not a production release step. The candidate migration hardens defaults for Class Clock application objects created by `postgres`. No production changes have been made.
