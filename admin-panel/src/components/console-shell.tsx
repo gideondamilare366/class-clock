@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import { Fragment } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,12 +27,15 @@ export function ConsoleShell({ scope, children }: ConsoleShellProps) {
         <div className="workspace-label">{title}</div>
         <nav className="primary-nav" aria-label={title + " navigation"}>
           {items.map((item, index) => {
-            const active = pathname === item.href;
+            const active = pathname === item.href || (item.href !== "/super-admin" && item.href !== "/admin" && pathname.startsWith(item.href + "/"));
             return (
-              <Link className={active ? "nav-link active" : "nav-link"} href={item.href} key={item.href} aria-current={active ? "page" : undefined}>
-                <span className="nav-index">{String(index + 1).padStart(2, "0")}</span>
-                <span>{item.label}</span>
-              </Link>
+              <Fragment key={item.href}>
+                {isSuperAdmin && item.group && (index === 0 || items[index - 1]?.group !== item.group) ? <div className="nav-group-label">{item.group}</div> : null}
+                <Link className={active ? "nav-link active" : "nav-link"} href={item.href} aria-current={active ? "page" : undefined}>
+                  <span className="nav-index">{String(index + 1).padStart(2, "0")}</span>
+                  <span>{item.label}</span>
+                </Link>
+              </Fragment>
             );
           })}
         </nav>
@@ -50,7 +54,7 @@ export function ConsoleShell({ scope, children }: ConsoleShellProps) {
       <div className="main-column">
         <header className="topbar">
           <div className="topbar-context"><span>CLASS CLOCK</span><span className="context-divider">/</span><strong>{title}</strong></div>
-          <div className="topbar-state"><span className="state-dot" /> RBAC protected <span className="topbar-divider" /> Data workflows pending</div>
+          <div className="topbar-state"><span className="state-dot" /> RBAC protected <span className="topbar-divider" /> {isSuperAdmin ? "Monitoring not connected" : "Data workflows pending"}</div>
         </header>
         <main className="content">{children}</main>
         <footer className="footer"><span>CLASS CLOCK</span><span>Administration workspace · Foundation build</span></footer>
