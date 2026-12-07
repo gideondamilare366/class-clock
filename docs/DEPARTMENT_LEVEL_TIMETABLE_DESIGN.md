@@ -38,7 +38,7 @@ No parallel timetable tables or student-side course copies are introduced.
 
 - Admin Panel: structured draft builder with institution, department, academic session, level, course, time and venue fields; review list; publish action.
 - Student Panel: the existing Timetable section renders the published departmental timetable instead of asking students to manually add every official class.
-- Student onboarding: department selection is available in the timetable section. The level remains pending until an Admin verifies matric identity and assigns it.
+- Student onboarding and the Admin timetable builder list active departments only. For the initial rollout, keep Computer Science active and leave other departments archived; activating a department later is the explicit expansion control. The level remains pending until an Admin verifies matric identity and assigns it.
 - The current Admin builder is structured manual entry. It does not extract course rows from PDF files or perform OCR. The supplied official timetable image/PDF has not been imported as production data.
 - No Computer Science course catalogue or timetable rows are seeded. The course-code list and exact approved mapping are still required.
 - The student root route remains in its existing preview mode until the separate authentication integration is completed. The timetable endpoint itself requires an authenticated Supabase user.
