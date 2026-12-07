@@ -116,7 +116,7 @@ Security is enforced at more than the UI layer:
 
 **Supabase project:** Gideon's Class Clock project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Use this project only. Do not substitute a personal Supabase project.
 
-The candidate migration sequence implements the approved email/password + Google design, verified matric access gate, class-scoped Storage rules, private-bucket MIME/size limits, and runtime privilege restrictions. It remains unapproved for production pending CI, owner-level ACL hardening, Auth configuration, and institution verification evidence. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The candidate migration sequence is:
+The candidate migration sequence implements the approved email/password + Google design, verified matric access gate, class-scoped Storage rules, private-bucket MIME/size limits, and runtime privilege restrictions. The application candidate passed its latest full CI run, including 120 database assertions and Student/Admin/Edge Function quality checks. Production is still blocked on Auth configuration, approved FUADSI identity and matric-verification procedures, owner-approved account provisioning, backup/restore readiness, and explicit release approval. Supabase's hosted `supabase_admin` default ACL is not a customer-runnable release step. See [Authentication Design](docs/AUTH_DESIGN.md), [Migration Readiness](docs/MIGRATION_READINESS.md), and the [Production Activation Runbook](docs/PRODUCTION_ACTIVATION_RUNBOOK.md). The candidate migration sequence is:
 
 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
 2. `supabase/migrations/20261206160000_email_first_student_identity.sql`
@@ -255,8 +255,8 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Server-side role and route protection | Implemented in the current RBAC branch |
 | Course Representative assign/revoke workflow | Implemented in the current RBAC branch; awaits live migration |
 | Student workspace cloud persistence | Implemented in the current RBAC branch; awaits live migration |
-| RBAC, auth, Storage and privilege tests | 120 pgTAP assertions declared; exact current-head rerun pending |
-| Student and Admin CI checks | Earlier heads passed; exact current head must pass all quality gates again |
+| RBAC, auth, Storage and privilege tests | 120 pgTAP assertions passed on application candidate `a0b7ae6` |
+| Student and Admin CI checks | Student, Admin and Edge Function workflows passed on application candidate `a0b7ae6`; rerun after source/migration changes |
 | Frontend secret scanning | Included in both application CI workflows |
 | Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
 | Production RBAC/auth migrations | Six candidate migrations not applied; owner approval required |
