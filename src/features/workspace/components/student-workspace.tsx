@@ -453,7 +453,30 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
           </div>
         </header>
 
-        <div className="content-area">
+        <div
+          className="content-area page-reacts"
+          onPointerMove={(event) => {
+            if (
+              event.pointerType === "touch" ||
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+              !window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 721px)").matches
+            ) return;
+
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const x = ((event.clientX - bounds.left) / bounds.width) * 100;
+            const y = ((event.clientY - bounds.top) / bounds.height) * 100;
+            event.currentTarget.style.setProperty("--page-pointer-x", `${x.toFixed(1)}%`);
+            event.currentTarget.style.setProperty("--page-pointer-y", `${y.toFixed(1)}%`);
+          }}
+          onPointerLeave={(event) => {
+            event.currentTarget.style.setProperty("--page-pointer-x", "50%");
+            event.currentTarget.style.setProperty("--page-pointer-y", "0%");
+          }}
+          onPointerCancel={(event) => {
+            event.currentTarget.style.setProperty("--page-pointer-x", "50%");
+            event.currentTarget.style.setProperty("--page-pointer-y", "0%");
+          }}
+        >
           {!isWorkspaceLoaded ? (
             <div className="workspace-loading" role="status">{workspaceLoadFailed ? "Your secure workspace could not be reached. Retry the connection to continue." : "Connecting to your secure workspace…"}</div>
           ) : (
@@ -833,7 +856,7 @@ function TimetableSection({
                     const [endHour, endMinute] = session.endTime.split(":").map(Number);
                     const durationMinutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
                     return (
-                      <article className={`timetable-entry${isExpanded ? " is-expanded" : ""}`} key={session.id}>
+                      <article className={`timetable-entry${isExpanded ? " is-expanded" : ""}`} data-exploded={isExpanded} key={session.id}>
                         <button
                           className="entry-expand"
                           type="button"
