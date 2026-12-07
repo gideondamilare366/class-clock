@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(18);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -82,8 +82,24 @@ select lives_ok(
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 select throws_ok(
-  $$ public.admin_create_timetable_draft(
+  $$select public.admin_verify_student_and_assign_cohort(
+    '75000000-0000-4000-8000-000000000004',
+    true,
+    'admin_roster_review',
+    'Approved roster record TEST-2026-001',
+    '73000000-0000-4000-8000-000000000001',
+    '100'
+  )$$,
+  '42501',
+  'Administrator MFA is required',
+  'Admin cohort assignment is denied without AAL2'
+);
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+
+select throws_ok(
+  $$select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
     '74000000-0000-4000-8000-000000000001',
@@ -138,6 +154,20 @@ select lives_ok(
     ]'::jsonb
   )$$,
   'Admin can create a draft using the approved department, level and session'
+);
+select lives_ok(
+  $$select public.admin_publish_timetable((select id from public.timetables where title = 'Valid test draft' limit 1))$$,
+  'Admin can publish the reviewed draft'
+);
+select is(
+  (select status from public.timetables where id = '78000000-0000-4000-8000-000000000001'),
+  'archived',
+  'Publishing a replacement archives the previous published timetable'
+);
+select is(
+  (select status from public.timetables where title = 'Valid test draft' limit 1),
+  'published',
+  'New timetable becomes the published version'
 );
 
 select * from finish();
