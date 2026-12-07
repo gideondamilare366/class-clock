@@ -1,16 +1,12 @@
 export type ConsoleScope = "admin" | "super-admin";
-
-export type NavigationItem = {
-  label: string;
-  href: string;
-  description: string;
-};
+export type NavigationItem = { label: string; href: string; description: string };
 
 export const adminNavigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", description: "Operational summary" },
-  { label: "Students", href: "/admin/students", description: "Student directory and status" },
+  { label: "Matric verification", href: "/admin/students", description: "Review and verify student identity" },
   { label: "Departments", href: "/admin/departments", description: "Department structure" },
   { label: "Courses", href: "/admin/courses", description: "Course catalogue and assignments" },
+  { label: "Course Representatives", href: "/admin/course-representatives", description: "Assign and revoke class representatives" },
   { label: "Timetables", href: "/admin/timetables", description: "Class schedule administration" },
   { label: "Examinations", href: "/admin/examinations", description: "Examination scheduling" },
   { label: "Opportunities", href: "/admin/opportunities", description: "Student opportunity moderation and publishing" },
