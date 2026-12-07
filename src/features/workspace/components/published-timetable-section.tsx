@@ -117,6 +117,7 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
         {payload?.academicLevel ? <span className="timetable-level">{payload.academicLevel} LEVEL</span> : null}
       </div>
 
+      {error ? <div className="timetable-state timetable-state-error" role="alert"><strong>Action not completed</strong><p>{error}</p></div> : null}
       {previewMode ? (
         <div className="timetable-state"><strong>Official timetable preview</strong><p>Published class schedules appear here after student authentication and academic profile setup are connected.</p></div>
       ) : loading ? (
