@@ -365,3 +365,7 @@ a:focus-visible, button:focus-visible { outline-color: #9c91ff; }
 @media(max-width:1100px){.sa-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-main-grid{grid-template-columns:1fr}.sa-bottom-grid{grid-template-columns:1fr}}
 @media(max-width:720px){.sa-heading{align-items:flex-start;flex-direction:column;gap:12px}.sa-heading h1{font-size:29px}.sa-subtitle{font-size:11px}.sa-metrics{gap:8px}.sa-metric{padding:12px}.sa-metric>strong{font-size:25px}.sa-metric-foot{font-size:7px}.sa-panel{padding:13px}.sa-services-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-governance-link{grid-template-columns:20px minmax(0,1fr)}.sa-governance-action{grid-column:2}.sa-chart-empty{min-height:190px}}
 @media(prefers-reduced-motion:no-preference){.sa-metric,.sa-service-card,.sa-panel{transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}.sa-metric:hover,.sa-service-card:hover{transform:translateY(-2px);border-color:#5c5891;box-shadow:0 12px 28px rgb(0 0 0 / 22%)}}
+
+.nav-group-label{margin:20px 10px 6px;color:#7383a1;font-size:8px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase}
+.nav-group-label:first-child{margin-top:8px}
+@media(max-width:720px){.nav-group-label{display:none}}
