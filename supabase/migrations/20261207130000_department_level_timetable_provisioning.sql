@@ -212,9 +212,6 @@ begin
   if exists (
     select 1
     from jsonb_array_elements(p_entries) item(value)
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) item(value)
     where jsonb_typeof(value) is distinct from 'object'
        or coalesce(value->>'course_code', '') !~ '^.{2,24}$'
        or coalesce(value->>'course_title', '') !~ '^.{2,160}$'
@@ -228,6 +225,7 @@ begin
     raise exception 'One or more timetable entries contain invalid fields' using errcode = '22023';
   end if;
 
+  if not exists (
     select 1 from public.departments d
     where d.id = p_department_id
       and d.institution_id = p_institution_id
