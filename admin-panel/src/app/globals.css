@@ -273,3 +273,9 @@ a:focus-visible, button:focus-visible { outline-color: #9c91ff; }
 .roster-error { border-color: #68404e; background: #332334; color: #ffadb5; }
 .claim-code-panel { border-color: #66563a; background: #242338; }
 .claim-code-panel>code { border-color: #665b8a; background: #0d1729; color: #f0eaff; }
+
+
+/* Magnetic action response mirrors the Student workspace and respects accessibility settings. */
+.magnetic-button { will-change: translate; transform: translateZ(0); }
+@media (hover: none), (pointer: coarse) { .magnetic-button { will-change: auto; } }
+@media (prefers-reduced-motion: reduce) { .magnetic-button { translate: none !important; transition: none !important; } }
