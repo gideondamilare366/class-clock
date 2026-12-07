@@ -645,6 +645,7 @@ function TimetableSection({
   onRemoveSession: (sessionId: string) => void;
 }) {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
   const [courseId, setCourseId] = useState("");
   const [weekday, setWeekday] = useState<Weekday>(1);
   const [startTime, setStartTime] = useState("09:00");
@@ -718,11 +719,29 @@ function TimetableSection({
                 <div className="day-entries">
                   {daySessions.map((session) => {
                     const course = courses.find((item) => item.id === session.courseId);
+                    const isExpanded = expandedSessionId === session.id;
+                    const [startHour, startMinute] = session.startTime.split(":").map(Number);
+                    const [endHour, endMinute] = session.endTime.split(":").map(Number);
+                    const durationMinutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
                     return (
-                      <article className="timetable-entry" key={session.id}>
-                        <div className="entry-time"><strong>{formatTime(session.startTime)}</strong><span>{formatTime(session.endTime)}</span></div>
-                        <div className="entry-main"><strong>{course?.code ?? "Course removed"}</strong><span>{course?.title ?? "Update this timetable entry"}</span><small>{session.room || "Venue not set"}</small></div>
+                      <article className={`timetable-entry${isExpanded ? " is-expanded" : ""}`} key={session.id}>
+                        <button
+                          className="entry-expand"
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={`session-details-${session.id}`}
+                          onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}
+                        >
+                          <span className="entry-time"><strong>{formatTime(session.startTime)}</strong><span>{formatTime(session.endTime)}</span></span>
+                          <span className="entry-main"><strong>{course?.code ?? "Course removed"}</strong><span>{course?.title ?? "Update this timetable entry"}</span><small>{session.room || "Venue not set"}</small></span>
+                          <span className="entry-expand-mark" aria-hidden="true">{isExpanded ? "−" : "+"}</span>
+                        </button>
                         <button className="icon-button delete-entry" type="button" onClick={() => onRemoveSession(session.id)} aria-label={`Remove ${course?.code ?? "class"} on ${day.full}`}>×</button>
+                        <div className="entry-details" id={`session-details-${session.id}`} hidden={!isExpanded}>
+                          <span><small>DAY</small><strong>{day.full}</strong></span>
+                          <span><small>DURATION</small><strong>{durationMinutes} minutes</strong></span>
+                          <span><small>VENUE</small><strong>{session.room || "Not set"}</strong></span>
+                        </div>
                       </article>
                     );
                   })}

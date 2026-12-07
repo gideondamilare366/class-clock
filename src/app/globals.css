@@ -543,3 +543,146 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .focus-settings-panel { gap: 15px; }
 }
 
+
+
+/* Purposeful workspace motion: restrained on touch devices and disabled for reduced motion. */
+@keyframes workspace-arrive {
+  from { opacity: 0; transform: translate3d(0, 9px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes orbit-drift {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.page-heading,
+.welcome-banner,
+.stat-card,
+.overview-grid > .panel,
+.day-card,
+.course-card,
+.form-panel {
+  animation: workspace-arrive 420ms cubic-bezier(.2,.75,.25,1) both;
+}
+.stat-card:nth-child(2) { animation-delay: 45ms; }
+.stat-card:nth-child(3) { animation-delay: 90ms; }
+.stat-card:nth-child(4) { animation-delay: 135ms; }
+.welcome-banner { transform-origin: 50% 20%; }
+.art-circle-one { animation: orbit-drift 34s linear infinite; }
+.art-circle-two { animation: orbit-drift 26s linear infinite reverse; }
+.stat-card,
+.panel,
+.day-card,
+.course-card {
+  transition: transform 190ms ease, box-shadow 190ms ease, border-color 190ms ease;
+}
+.timetable-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  transition: background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.entry-expand {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.entry-expand:focus-visible {
+  outline: 2px solid #8eae3e;
+  outline-offset: 4px;
+  border-radius: 5px;
+}
+.entry-expand-mark {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dce7d8;
+  border-radius: 50%;
+  color: var(--green);
+  font-size: 16px;
+  transition: transform 180ms ease, background 180ms ease;
+}
+.timetable-entry.is-expanded {
+  background: #eef5eb;
+  box-shadow: inset 0 0 0 1px #dbe8d6;
+}
+.timetable-entry.is-expanded .entry-expand-mark {
+  transform: rotate(180deg);
+  background: white;
+}
+.entry-details {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px 4px 2px;
+  margin-top: 10px;
+  border-top: 1px solid #dce7d8;
+  animation: workspace-arrive 220ms ease both;
+}
+.entry-details[hidden] { display: none; }
+.entry-details span { min-width: 0; display: grid; gap: 4px; }
+.entry-details small {
+  color: #829087;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.entry-details strong {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 721px) {
+  .stat-card:hover,
+  .panel:hover,
+  .day-card:hover,
+  .course-card:hover {
+    transform: translateY(-3px);
+    border-color: #d4e0d2;
+    box-shadow: 0 12px 28px rgb(18 45 35 / 7%);
+  }
+  .timetable-entry:hover {
+    transform: translateX(3px);
+    box-shadow: 0 5px 14px rgb(18 45 35 / 6%);
+  }
+  .welcome-banner:hover .art-circle-one { animation-duration: 18s; }
+}
+@media (max-width: 720px) {
+  .stat-card,
+  .panel,
+  .day-card,
+  .course-card { transition: none; }
+  .entry-expand { gap: 9px; }
+  .entry-time { width: 67px; }
+  .entry-details { gap: 7px; }
+  .entry-details strong { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-heading,
+  .welcome-banner,
+  .stat-card,
+  .overview-grid > .panel,
+  .day-card,
+  .course-card,
+  .form-panel,
+  .art-circle-one,
+  .art-circle-two,
+  .entry-details {
+    animation: none !important;
+  }
+  .stat-card,
+  .panel,
+  .day-card,
+  .course-card,
+  .timetable-entry,
+  .entry-expand-mark { transition: none !important; }
+}
