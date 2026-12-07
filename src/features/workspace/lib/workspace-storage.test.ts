@@ -62,6 +62,8 @@ const v3Workspace = {
     createdAt: "2026-12-01T09:00:00.000Z",
     completedDates: ["2026-12-01"],
   }],
+  attendanceTarget: 80,
+  courseAttendanceTargets: { c1: 85 },
 };
 
 describe("workspace storage", () => {
@@ -83,6 +85,8 @@ describe("workspace storage", () => {
 
     expect(readWorkspace(storage)).toEqual({
       ...v2Workspace,
+      attendanceTarget: 75,
+      courseAttendanceTargets: {},
       exams: [],
       habits: [],
     });
@@ -96,6 +100,8 @@ describe("workspace storage", () => {
     expect(readWorkspace(storage)).toEqual({
       ...legacyWorkspace,
       attendance: [],
+      attendanceTarget: 75,
+      courseAttendanceTargets: {},
       exams: [],
       habits: [],
     });
@@ -121,6 +127,8 @@ describe("workspace storage", () => {
 
     expect(readWorkspace(storage)).toEqual({
       ...v2Workspace,
+      attendanceTarget: 75,
+      courseAttendanceTargets: {},
       exams: [],
       habits: [],
     });
@@ -136,6 +144,8 @@ describe("workspace storage", () => {
     expect(readWorkspace(storage)).toEqual({
       ...legacyWorkspace,
       attendance: [],
+      attendanceTarget: 75,
+      courseAttendanceTargets: {},
       exams: [],
       habits: [],
     });
@@ -184,6 +194,40 @@ describe("workspace storage", () => {
     });
     const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+  });
+
+
+  it("rejects attendance targets outside the supported range", () => {
+    const invalid = JSON.stringify({ ...v3Workspace, attendanceTarget: 150 });
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
+    expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+  });
+
+  it("rejects malformed per-course attendance target maps", () => {
+    const invalid = JSON.stringify({
+      ...v3Workspace,
+      courseAttendanceTargets: { c1: "eighty" },
+    });
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: invalid });
+    expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
+  });
+
+  it("preserves official timetable attendance identity metadata", () => {
+    const officialWorkspace = {
+      ...v3Workspace,
+      attendance: [{
+        ...v2Workspace.attendance[0],
+        classId: "class-1",
+        source: "official",
+        occurrenceKey: "class-1:1:09:00",
+      }],
+    };
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: JSON.stringify(officialWorkspace) });
+    expect(readWorkspace(storage).attendance[0]).toMatchObject({
+      classId: "class-1",
+      source: "official",
+      occurrenceKey: "class-1:1:09:00",
+    });
   });
 
   it("uses versioned storage keys", () => {
