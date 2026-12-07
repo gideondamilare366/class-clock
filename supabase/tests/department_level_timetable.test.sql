@@ -22,14 +22,12 @@ insert into public.academic_sessions (id, institution_id, name, is_current)
 values ('74000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '2026/2027', true);
 
 insert into public.institution_memberships (
-  id, institution_id, user_id, role, status, department_id, academic_level,
-  matric_number, matric_number_normalized, matric_verification_status,
-  matric_verified_at, matric_verified_by, matric_verification_method
+  id, institution_id, user_id, role, status, matric_number
 ) values
-  ('75000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000001', 'admin', 'active', null, null, null, null, 'not_provided', null, null, null),
-  ('75000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000002', 'student', 'active', '73000000-0000-4000-8000-000000000001', '100', 'TEST-100', 'TEST-100', 'verified', now(), '71000000-0000-4000-8000-000000000001', 'admin_roster_review'),
-  ('75000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000003', 'student', 'active', '73000000-0000-4000-8000-000000000001', '200', 'TEST-200', 'TEST-200', 'verified', now(), '71000000-0000-4000-8000-000000000001', 'admin_roster_review'),
-  ('75000000-0000-4000-8000-000000000004', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000004', 'student', 'active', '73000000-0000-4000-8000-000000000001', '100', 'TEST-PENDING', 'TEST-PENDING', 'pending_verification', null, null, null);
+  ('75000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000001', 'admin', 'active', null),
+  ('75000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000002', 'student', 'active', 'TEST-100'),
+  ('75000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000003', 'student', 'active', 'TEST-200'),
+  ('75000000-0000-4000-8000-000000000004', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000004', 'student', 'active', 'TEST-PENDING');
 
 insert into public.courses (id, institution_id, department_id, code, title)
 values
@@ -41,6 +39,9 @@ insert into public.classes (
 ) values
   ('77000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '76000000-0000-4000-8000-000000000001', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', '100', 'CSC101 - 100 Level'),
   ('77000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '76000000-0000-4000-8000-000000000002', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', '200', 'CSC201 - 200 Level');
+
+insert into public.enrollments (institution_id, class_id, student_id, status)
+values ('72000000-0000-4000-8000-000000000001', '77000000-0000-4000-8000-000000000002', '71000000-0000-4000-8000-000000000002', 'active');
 
 insert into public.timetables (
   id, institution_id, title, academic_session_id, department_id, status, uploaded_by, published_by, published_at
@@ -56,6 +57,17 @@ insert into public.timetable_entries (
   ('78000000-0000-4000-8000-000000000002', '77000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 2, '08:00', '09:00', 'Hall 1');
 
 set local role authenticated;
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select public.admin_verify_student_and_assign_cohort(
+  '75000000-0000-4000-8000-000000000002', true, 'admin_roster_review',
+  'Approved roster record TEST-100', '73000000-0000-4000-8000-000000000001', '100'
+);
+select public.admin_verify_student_and_assign_cohort(
+  '75000000-0000-4000-8000-000000000003', true, 'admin_roster_review',
+  'Approved roster record TEST-200', '73000000-0000-4000-8000-000000000001', '200'
+);
+
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000002';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
 
