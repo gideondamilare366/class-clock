@@ -107,6 +107,8 @@ export async function GET() {
     if (classRecord.academic_level !== membership.academic_level) return [];
     return [{
       id: entry.id,
+      classId: classRecord.id,
+      courseId: course.id,
       courseCode: course.code,
       courseTitle: course.title,
       academicLevel: classRecord.academic_level,
