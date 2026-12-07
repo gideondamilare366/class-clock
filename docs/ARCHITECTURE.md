@@ -1,5 +1,5 @@
-# Supabase architecture decision (current)
-The product owner has selected the existing Gideon-owned Supabase project as the shared backend. This decision supersedes any earlier Cloudflare Workers, Hono, Hyperdrive or Neon selection in this document. The student frontend and the separate Admin/Super Admin frontend connect to the same Supabase project using Supabase Auth, PostgreSQL with RLS, Realtime, Storage and Edge Functions. See [SUPABASE_ARCHITECTURE.md](./SUPABASE_ARCHITECTURE.md) for the authoritative schema, integration and rollout status.
+# Class Clock architecture (current)
+Supabase is the sole backend for the Student, Admin and Super Admin applications. All three use the same Supabase project through Supabase Auth, PostgreSQL with Row Level Security (RLS), Realtime, Storage and Edge Functions. See [SUPABASE_ARCHITECTURE.md](./SUPABASE_ARCHITECTURE.md) for the authoritative schema, integration and rollout status.
 
 # Student Application — Architecture Baseline
 
@@ -25,7 +25,7 @@ The App Router is selected because its file-system routing and Server/Client Com
 Create these directories when the first feature needs them; avoid empty abstractions.
 
 ## Data and authentication decision
-Supabase is the selected shared backend. The student frontend and separate Admin/Super Admin frontend use Supabase Auth, PostgreSQL with Row Level Security (RLS), Realtime, Storage and Edge Functions. The active schema and rollout status are documented in [SUPABASE_ARCHITECTURE.md](./SUPABASE_ARCHITECTURE.md). The older Cloudflare Workers/Hono/Neon design is legacy and must not be extended or deployed for this product.
+Supabase is the selected and only approved shared backend. The student frontend and separate Admin/Super Admin frontend use Supabase Auth, PostgreSQL with Row Level Security (RLS), Realtime, Storage and Edge Functions. The active schema and rollout status are documented in [SUPABASE_ARCHITECTURE.md](./SUPABASE_ARCHITECTURE.md).
 
 ## Security principles
 - Enforce ownership and authorization on the server/database, never only by hiding UI.

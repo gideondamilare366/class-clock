@@ -1,7 +1,0 @@
-node_modules/
-.cloudflare/
-.wrangler/
-.dev.vars*
-.env*
-dist/
-coverage/
