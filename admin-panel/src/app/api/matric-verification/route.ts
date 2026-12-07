@@ -82,10 +82,9 @@ export async function GET() {
 
   const rows = membershipsResult.data ?? [];
   const userIds = [...new Set(rows.map((row) => row.user_id))];
-  const departmentIds = [...new Set(rows.map((row) => row.department_id).filter((id): id is string => id !== null))];
   const [profilesResult, departmentsResult] = await Promise.all([
     userIds.length ? context.supabase.from("profiles").select("id,full_name").in("id", userIds) : Promise.resolve({ data: [], error: null }),
-    departmentIds.length ? context.supabase.from("departments").select("id,name").in("id", departmentIds) : Promise.resolve({ data: [], error: null }),
+    context.supabase.from("departments").select("id,institution_id,name").in("institution_id", context.institutionIds).eq("status", "active").order("name"),
   ]);
 
   if (profilesResult.error || departmentsResult.error) {
@@ -100,13 +99,15 @@ export async function GET() {
 
   return NextResponse.json({
     institutions: institutionsResult.data ?? [],
+    departments: departmentsResult.data ?? [],
     pending: rows.map((row) => ({
       id: row.id,
       institutionId: row.institution_id,
       institutionName: institutionNames.get(row.institution_id) ?? "Institution",
       userId: row.user_id,
       fullName: profileNames.get(row.user_id)?.trim() || "Name unavailable",
-      departmentName: row.department_id ? departmentNames.get(row.department_id) ?? "Department unavailable" : "No department",
+      departmentId: row.department_id,
+      departmentName: row.department_id ? departmentNames.get(row.department_id) ?? "Department unavailable" : "No department selected",
       matricNumber: row.matric_number,
       submittedAt: row.created_at,
     })),
@@ -123,15 +124,28 @@ export async function POST(request: NextRequest) {
   if (!parsed.body || typeof parsed.body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 
   const decision = parseMatricVerificationDecision(parsed.body);
+  const body = parsed.body as Record<string, unknown>;
+  const departmentId = body.departmentId;
+  const academicLevel = body.academicLevel;
   if (!decision) {
     return NextResponse.json({ error: "Choose a valid membership and verification decision." }, { status: 400 });
   }
+  if (decision.verified && (
+    !isUuid(departmentId) ||
+    !context.institutionIds.length ||
+    typeof academicLevel !== "string" ||
+    !["100", "200", "300", "400", "500", "600"].includes(academicLevel)
+  )) {
+    return NextResponse.json({ error: "Choose the student's confirmed department and academic level before verification." }, { status: 400 });
+  }
 
-  const { data, error } = await context.supabase.rpc("verify_student_matric_number", {
+  const { data, error } = await context.supabase.rpc("admin_verify_student_and_assign_cohort", {
     p_membership_id: decision.membershipId,
     p_verified: decision.verified,
     p_method: decision.method,
     p_evidence_reference: decision.evidenceReference,
+    p_department_id: decision.verified ? departmentId : null,
+    p_academic_level: decision.verified ? academicLevel : null,
   });
 
   if (error || data !== true) {
