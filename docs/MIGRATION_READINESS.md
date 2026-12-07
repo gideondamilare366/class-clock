@@ -231,3 +231,10 @@ Release conditions:
 5. Storage upload clients conform to class-scoped paths.
 6. Backup/restore and forward-repair plans are reviewed.
 7. Gideon explicitly approves the exact project, commit, and migration files before any production write.
+
+
+## 11. Hosted Supabase managed-role clarification (7 December 2026)
+
+The earlier Section 4 and Release Condition 2 describe the `supabase_admin` default-ACL script as an owner-run operation. This instruction is superseded for the hosted Supabase project. Supabase's current managed-platform guidance states that `supabase_admin` is reserved for Supabase and its default privileges cannot be changed by the customer `postgres` role; role membership and `SET ROLE` are not supported workarounds. Do not ask an owner to sign in as `supabase_admin`, grant that role to `postgres`, or attempt to bypass the reserved-role boundary. The prepared SQL file remains an audit artifact, not an executable production step.
+
+The Class Clock application control is migration `20261206190000_restrict_runtime_default_privileges.sql`, which hardens grants and defaults for application objects created by `postgres`. After deployment, verify actual object ownership, direct grants, effective privileges, RLS, and schema exposure. Keep application objects owned by `postgres`; do not create application objects as `supabase_admin`. If a specific Supabase-managed object remains concerning, request a supported resolution from Supabase rather than attempting privileged role access. This correction removes the `supabase_admin` operation as a release gate, but does not waive any other production gate in this document or in `docs/PRODUCTION_ACTIVATION_RUNBOOK.md`.
