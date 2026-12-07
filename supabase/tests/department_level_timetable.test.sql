@@ -114,7 +114,7 @@ select lives_ok(
     'RLS policy diagnostic class',
     'active',
     '71000000-0000-4000-8000-000000000001'
-  )$class_insert$,
+  ) returning id$class_insert$,
   'AAL2 institution Admin can insert a class directly under RLS'
 );
 delete from public.classes

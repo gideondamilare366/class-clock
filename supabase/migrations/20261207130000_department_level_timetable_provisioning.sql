@@ -206,7 +206,11 @@ drop policy if exists classes_read_scoped on public.classes;
 drop policy if exists classes_read_scoped_timetable on public.classes;
 create policy classes_read_scoped_timetable
 on public.classes for select to authenticated
-using (private.can_view_class_for_timetable(id));
+using (
+  private.is_super_admin()
+  or private.is_institution_admin(institution_id)
+  or private.can_view_class_for_timetable(id)
+);
 
 -- Reassert the Admin class-creation boundary after the later membership/MFA hardening.
 -- The RPC remains SECURITY INVOKER; this policy does not bypass RLS.
@@ -215,7 +219,7 @@ create policy classes_insert_admin
   on public.classes
   for insert to authenticated
   with check (
-    private.is_institution_admin(institution_id)
+    (private.is_institution_admin(institution_id) or private.is_super_admin())
     and created_by = (select auth.uid())
   );
 
@@ -478,13 +482,6 @@ begin
         raise exception 'Admin actor context changed during timetable draft creation'
           using errcode = '42501';
       end if;
-
-      raise notice 'Timetable class insert context: role=%, actor_id=%, auth_uid=%, admin=%, aal=%',
-        current_user,
-        actor_id,
-        (select auth.uid()),
-        private.is_institution_admin(p_institution_id),
-        (select auth.jwt() ->> 'aal');
 
       insert into public.classes (
         institution_id,
