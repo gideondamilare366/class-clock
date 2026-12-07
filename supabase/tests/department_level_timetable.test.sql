@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -12,14 +12,17 @@ insert into auth.users (
   ('71000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'student-200@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('71000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-unverified@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
-insert into public.institutions (id, name, slug)
-values ('72000000-0000-4000-8000-000000000001', 'Timetable Test Institution', 'timetable-test');
+insert into public.institutions (id, name, slug) values
+  ('72000000-0000-4000-8000-000000000001', 'Timetable Test Institution', 'timetable-test'),
+  ('72000000-0000-4000-8000-000000000002', 'Other Test Institution', 'other-timetable-test');
 
-insert into public.departments (id, institution_id, name, code)
-values ('73000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 'Computer Science', 'CSC');
+insert into public.departments (id, institution_id, name, code) values
+  ('73000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 'Computer Science', 'CSC'),
+  ('73000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000002', 'Mathematics', 'MAT');
 
-insert into public.academic_sessions (id, institution_id, name, is_current)
-values ('74000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '2026/2027', true);
+insert into public.academic_sessions (id, institution_id, name, is_current) values
+  ('74000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '2026/2027', true),
+  ('74000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000002', '2026/2027', true);
 
 insert into public.institution_memberships (
   id, institution_id, user_id, role, status, matric_number
@@ -32,13 +35,15 @@ insert into public.institution_memberships (
 insert into public.courses (id, institution_id, department_id, code, title)
 values
   ('76000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', 'CSC101', 'Introduction to Computing'),
-  ('76000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', 'CSC201', 'Data Structures');
+  ('76000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', 'CSC201', 'Data Structures'),
+  ('76000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000002', '73000000-0000-4000-8000-000000000002', 'MAT101', 'Foundation Mathematics');
 
 insert into public.classes (
   id, institution_id, course_id, academic_session_id, department_id, academic_level, name
 ) values
   ('77000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '76000000-0000-4000-8000-000000000001', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', '100', 'CSC101 - 100 Level'),
-  ('77000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '76000000-0000-4000-8000-000000000002', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', '200', 'CSC201 - 200 Level');
+  ('77000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '76000000-0000-4000-8000-000000000002', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', '200', 'CSC201 - 200 Level'),
+  ('77000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000002', '76000000-0000-4000-8000-000000000003', '74000000-0000-4000-8000-000000000002', '73000000-0000-4000-8000-000000000002', '100', 'MAT101 - 100 Level');
 
 insert into public.enrollments (institution_id, class_id, student_id, status)
 values ('72000000-0000-4000-8000-000000000001', '77000000-0000-4000-8000-000000000002', '71000000-0000-4000-8000-000000000002', 'active');
@@ -47,14 +52,16 @@ insert into public.timetables (
   id, institution_id, title, academic_session_id, department_id, status, uploaded_by, published_by, published_at
 ) values
   ('78000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 'Computer Science 2026/2027', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', 'published', '71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000001', now()),
-  ('78000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', 'Draft update', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', 'draft', '71000000-0000-4000-8000-000000000001', null, null);
+  ('78000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', 'Draft update', '74000000-0000-4000-8000-000000000001', '73000000-0000-4000-8000-000000000001', 'draft', '71000000-0000-4000-8000-000000000001', null, null),
+  ('78000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000002', 'Other institution timetable', '74000000-0000-4000-8000-000000000002', '73000000-0000-4000-8000-000000000002', 'published', '71000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000001', now());
 
 insert into public.timetable_entries (
   timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at, venue
 ) values
   ('78000000-0000-4000-8000-000000000001', '77000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 1, '08:00', '09:00', 'Hall 1'),
   ('78000000-0000-4000-8000-000000000001', '77000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', 1, '09:00', '10:00', 'Hall 2'),
-  ('78000000-0000-4000-8000-000000000002', '77000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 2, '08:00', '09:00', 'Hall 1');
+  ('78000000-0000-4000-8000-000000000002', '77000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', 2, '08:00', '09:00', 'Hall 1'),
+  ('78000000-0000-4000-8000-000000000003', '77000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000002', 1, '10:00', '11:00', 'Hall 7');
 
 set local role authenticated;
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
@@ -76,6 +83,7 @@ select is((select count(*)::int from public.classes where id = '77000000-0000-40
 select is((select count(*)::int from public.courses), 1, '100 Level student sees only their level course');
 select is((select count(*)::int from public.timetable_entries), 1, '100 Level student sees only their published timetable entry');
 select is((select count(*)::int from public.timetables), 1, '100 Level student sees the matching published timetable only');
+select is((select count(*)::int from public.timetables where id = '78000000-0000-4000-8000-000000000003'), 0, 'Student cannot read another institution timetable');
 select is((select count(*)::int from public.timetable_entries where timetable_id = '78000000-0000-4000-8000-000000000002'), 0, 'Draft timetable entries remain invisible to students');
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000003';
@@ -109,6 +117,19 @@ select throws_ok(
   'Admin cohort assignment is denied without AAL2'
 );
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+
+select throws_ok(
+  $$select public.admin_create_timetable_draft(
+    '72000000-0000-4000-8000-000000000002',
+    '73000000-0000-4000-8000-000000000002',
+    '74000000-0000-4000-8000-000000000002',
+    'Cross institution draft',
+    '[{"course_code":"MAT102","course_title":"Calculus","academic_level":"100","day_of_week":4,"starts_at":"10:00","ends_at":"11:00"}]'::jsonb
+  )$$,
+  '42501',
+  'A verified institution Admin session and complete timetable scope are required',
+  'Institution Admin cannot create a timetable for another institution'
+);
 
 select throws_ok(
   $$select public.admin_create_timetable_draft(
