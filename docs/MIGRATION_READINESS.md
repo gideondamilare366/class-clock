@@ -1,0 +1,233 @@
+# Class Clock Migration and Security Readiness
+
+**Last updated:** 6 December 2026  
+**Repository:** gideondamilare366/class-clock  
+**Working branch:** feat/class-clock-rbac  
+**Pull request:** https://github.com/gideondamilare366/class-clock/pull/14  
+**Supabase target:** Gideon's existing project mcpaofxjxtardiqiajvr, eu-west-2  
+**Production migration:** Not applied  
+**Production Auth changes:** None  
+**Deployment or merge:** None
+
+## 1. Executive status
+
+The candidate branch now reflects the approved email/password + Google authentication direction. Supabase Auth UUID is the permanent identity. Matric number is optional, institution-scoped, and pending until an AAL2 institution Admin verifies it. Students without verified matric identity cannot access protected academic data.
+
+The candidate also includes class-scoped private Storage reads, a new Admin matric-verification workflow, expanded assignment/audit tests, and tighter runtime privileges.
+
+**Release status: NOT READY.** The latest candidate changes still require a fresh full CI run. The owner-level supabase_admin default ACL operation is prepared but cannot be run by the normal postgres migration role. Supabase Auth provider/redirect configuration, verified FUADSI matric source, upload-client path compatibility, and production backup/restore readiness remain open.
+
+No candidate migration or other write has been applied to the live project.
+
+## 2. Live project baseline (read-only inspection)
+
+The connected project identity was confirmed as mcpaofxjxtardiqiajvr in eu-west-2.
+
+The live migration history contains exactly these six baseline versions:
+
+1. 20261205204440_initial_class_clock_schema
+2. 20261205204549_harden_rls_and_enable_realtime
+3. 20261205204716_tighten_student_owned_writes
+4. 20261205204759_index_foreign_keys_and_split_write_policies
+5. 20261205204912_link_notifications_to_reminders
+6. 20261205204921_enforce_unique_reminder_notification
+
+Read-only inspection found:
+
+- 17 public application tables; all 17 had RLS enabled and FORCE RLS enabled.
+- All 17 inspected application tables were empty at the time of inspection.
+- All 17 public application tables were owned by postgres.
+- Three private Storage buckets: avatars, keynote-attachments, timetable-files.
+- Supabase Security Advisor returned no findings at that inspection.
+- Manual privilege inspection found excessive privileges not surfaced by the advisor: anon held broad direct table privileges, authenticated held TRUNCATE/REFERENCES/TRIGGER on application tables, and default ACLs were broad for objects created by postgres and supabase_admin.
+
+The Security Advisor result does not replace manual grant, RLS, Storage, or application-level testing.
+
+### Detailed privilege audit
+
+A second read-only query against the live project confirmed:
+
+- 17/17 public tables have RLS and FORCE RLS enabled; all 17 are owned by postgres.
+- anon currently has at least one direct table privilege on all 17 public tables.
+- authenticated currently has TRUNCATE, REFERENCES, TRIGGER, and PostgreSQL 17 MAINTAIN on all 17 public tables.
+- authenticated currently has direct INSERT, UPDATE, and DELETE privileges on audit_logs. The candidate privilege migration explicitly removes those three privileges; trusted trigger/RPC code remains able to append audit events.
+- The live public schema has only two public functions, and neither anon nor authenticated currently has EXECUTE on them. The candidate migration explicitly grants EXECUTE only to the two approved email-first RPCs.
+- anon cannot CREATE in public or use the private schema; authenticated cannot CREATE in public and retains private schema USAGE. The candidate migration preserves these boundaries and adds explicit schema tests.
+- postgres is not a member of supabase_admin. All inspected application tables, sequences, and public/private functions are postgres-owned; no inspected public/private application object was owned by supabase_admin.
+- Current postgres default ACLs include broad grants in public and storage. Current supabase_admin defaults include broad grants in public, graphql, and graphql_public. The candidate migration hardens postgres defaults for the application public/private schemas. The owner-level operation targets supabase_admin defaults for public/private only. Supabase-managed storage and GraphQL schema-specific defaults are intentionally left untouched pending a separate Supabase service-compatibility review.
+- The three live Storage buckets are private and currently contain zero objects. Their existing size limits are 5 MiB (avatars), 10 MiB (timetable-files), and 20 MiB (keynote-attachments). Their MIME allowlists were null before the candidate migration.
+
+
+## 3. Candidate migration sequence
+
+These six candidate migrations follow the six live baselines:
+
+1. 20261206150000_scope_course_representatives_and_cloud_workspace.sql
+2. 20261206160000_email_first_student_identity.sql
+3. 20261206170000_require_mfa_for_privileged_rls.sql
+4. 20261206180000_require_verified_matric_and_class_storage_scope.sql
+5. 20261206190000_restrict_runtime_default_privileges.sql
+6. 20261206200000_restrict_storage_bucket_upload_types.sql
+
+The sequence is intended for a disposable CI database first. It is not a production approval.
+
+### Migration 150000: class and Course Representative scope
+
+- Adds institution/class-scoped Course Representative assignment and cloud workspace controls.
+- Assignment identity is immutable after creation.
+- Revocation records actor and timestamp; assignment deletion is denied.
+- Student, Course Representative, Admin, and Super Admin reads are constrained by institution/class scope.
+- Existing Super Admin platform role remains separate.
+
+### Migration 160000: email-first Student identity
+
+- Uses auth.users.id as the permanent identity.
+- Removes the superseded roster/claim/matric-login schema from the candidate sequence.
+- Adds optional matric number and institution-scoped uniqueness using a provisional uppercase comparison key; FUADSI must approve or replace this normalization rule before production.
+- Adds not_provided, pending_verification, verified, rejected states.
+- Requires confirmed email before Student institution onboarding.
+- Exposes a narrow self-registration RPC and an AAL2 Admin verification/rejection RPC.
+- Blocks self-verification and cross-institution verification.
+- Audit logs verification decisions and a required source/evidence reference; unsupported external-registry methods are rejected until a trusted integration exists.
+- Removes table-wide authenticated UPDATE from institution_memberships and grants only status-column updates.
+
+### Migration 170000: privileged MFA
+
+- Requires AAL2 for privileged Admin and Super Admin operations.
+- Retains the separate Super Admin role and its platform scope.
+- Keeps self-role visibility limited to the account's own MFA enrollment flow.
+
+### Migration 180000: verified matric and class-scoped Storage
+
+- Requires verified matric for Student academic-data access.
+- Keeps Course Representative access assignment-scoped.
+- Restricts timetable and keynote Storage reads to exact class enrollment/assignment scope or AAL2 institution Admin scope.
+- Institution-wide keynote objects use a separate public path segment and require active institution membership.
+- Bulk timetable source files remain Admin-only unless split into class-scoped objects.
+
+### Migration 190000: runtime privileges
+
+- Revokes direct public-table privileges from anon.
+- Removes TRUNCATE, REFERENCES, TRIGGER, MAINTAIN and sequence privileges from authenticated.
+- Removes direct INSERT, UPDATE and DELETE on audit_logs from authenticated; trusted trigger/RPC code remains the only append path.
+- Restricts CREATE on public/private schemas and keeps private schema usage for authenticated/service_role only.
+- Revokes broad execute privileges on public functions and grants only the approved Student registration and Admin verification RPCs.
+- Removes broad global and schema-scoped default grants for future public/private objects created by postgres.
+- Does not change supabase_admin default ACLs because the normal migration role is not a member of supabase_admin.
+
+Migration 200000: Storage upload restrictions
+
+- Creates or updates avatars, timetable-files, and keynote-attachments as private buckets, so clean local Supabase stacks and the hosted project use the same configuration.
+- Restricts avatars to JPEG, PNG, and WebP.
+- Restricts timetable uploads to PDF, supported raster images, non-macro XLSX, and CSV.
+- Restricts keynote attachments to PDF, supported raster images, Office Open XML, CSV, and plain text.
+- Preserves 5/10/20 MiB per-bucket size limits.
+- The live buckets contained zero objects at the read-only audit.
+
+## 4. Owner-level supabase_admin ACL operation
+
+The file supabase/operations/restrict_supabase_admin_default_privileges.sql contains the exact owner-level SQL to revoke broad default grants for future public/private objects created by supabase_admin.
+
+This operation is separate from normal migrations because PostgreSQL requires the executing role to be supabase_admin or a member of it. The live connection reports current_user=postgres, rolcreaterole=true, rolsuper=false, and no membership in supabase_admin. The live supabase_admin role is LOGIN and SUPERUSER, but its credentials are not available through this connection. The postgres migration role cannot alter its default privileges without membership.
+
+**State: prepared, not executed.**
+
+Required completion:
+1. Gideon or the authorized Supabase project owner connects as supabase_admin or a member of that role.
+2. Runs the operations SQL.
+3. Confirms the final verification query returns zero PUBLIC, anon, or authenticated grants for public/private default ACLs.
+4. Captures the result for the release record.
+
+Do not try to bypass the role-membership boundary by granting supabase_admin membership to an application role. Do not create application tables under supabase_admin. Continue creating application schema objects as postgres with explicit grants.
+
+## 5. Tests added on the candidate branch
+
+Current declared pgTAP assertions:
+
+| Suite | Assertions | Main coverage |
+|---|---:|---|
+| rbac_scoping.test.sql | 37 | Class/institution scope, assignment revocation, suspension, duplicate assignment, immutable identity/history, deletion denial, Admin/Super Admin boundaries |
+| email_first_auth.test.sql | 29 | Email confirmation, optional matric, pending/verified/rejected gates, duplicate matric, cross-institution isolation, AAL2, self-verification denial, audit |
+| storage_class_scope.test.sql | 23 | Course Rep assignment scope, Student enrollment scope, Admin read/write path validation, cross-institution denial, MIME/size restrictions, malformed paths, anonymous denial |
+| runtime_privileges.test.sql | 31 | anon/authenticated grants, MAINTAIN denial, audit immutability, function execution, trigger-only function denial, SECURITY DEFINER search_path, global/schema postgres defaults, schema CREATE/USAGE, table ownership |
+| **Total** | **120** | |
+
+Vitest also covers OAuth redirect safety, Admin API same-origin/UUID/decision validation, bounded JSON parsing (including UTF-8 byte limits), and malformed matric-verification payloads.
+
+These are authored assertions, not evidence of a passing current-head run. The exact current branch head must pass the complete isolated migration + pgTAP workflow and all Student/Admin/Edge CI jobs before the candidate can be considered ready.
+
+## 6. Admin workflow and security changes
+
+The Admin /admin/students screen is now a matric-verification queue. Its API:
+
+- Requires a valid authenticated identity and AAL2.
+- Resolves institution scope from trusted database membership or the separate Super Admin role.
+- Uses same-origin POST validation and bounded JSON input.
+- Calls the database verification RPC rather than writing verification fields directly.
+- Returns no-store responses.
+- Relies on database-side institution, self-verification, state, and audit checks as the final authority.
+
+Course Representative assignment/revocation remains separate. The Admin API history lookup includes profiles for historical assignment holders, including suspended/revoked representatives. The database denies assignment deletion and preserves revocation history.
+
+## 7. Storage security and compatibility
+
+New object read paths:
+
+- institution-uuid/class-uuid/filename for class-specific timetable and keynote objects.
+- institution-uuid/public/filename for institution-wide keynote attachments only.
+
+Students require verified matric and active enrollment in the exact class. Course Representatives require a non-revoked assignment to the exact class. Institution Admin reads and writes require AAL2; writes must use exactly three path segments and target an existing class under the correct institution or the institution-wide keynote public path. Nested folders and `.`/`..` filename segments are rejected. Anonymous access is denied because the buckets are private.
+
+The repository currently has no timetable/keynote upload client, so no client path migration was needed. The bucket MIME allowlists are defense in depth, not content sniffing; future upload handlers must validate file signatures and reject mismatched extensions/content types. Before adding one, use the exact path contract and validate file content rather than trusting the MIME header alone. Existing bulk timetable source files must remain Admin-only or be split into class-specific objects. Do not assume the policy change automatically migrates existing object names.
+
+## 8. Authentication and institution integration gates
+
+The code supports email/password registration and login, Google OAuth, generic email password recovery, safe callback handling, optional matric onboarding, and the Admin verification queue. The following project-level work is still required:
+
+- Enable and verify email confirmation and a server-side minimum password length of 12 in Supabase Auth.
+- Configure Google OAuth provider credentials in the owner-controlled Supabase project.
+- Add exact Student and Admin callback URLs to the Auth redirect allowlist.
+- Test email/Google identity linking and duplicate-account behavior using Supabase's supported linking flow.
+- Set NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID only after the approved FUADSI institution record exists.
+- Obtain a real FUADSI-approved matric verification source and document who may review it.
+- Do not mark any student verified based only on self-attestation or email ownership.
+
+No production Auth settings or secrets have been changed.
+
+## 9. Rollback and forward-repair posture
+
+The candidate migrations have not been applied to production, so there is no live data to roll back from these changes. The six baseline migrations must remain untouched.
+
+If the candidate is deployed later:
+
+- Prefer a forward repair over dropping verification metadata or audit history.
+- Do not remove the verified-matric RLS gate while unverified accounts may have access to academic records.
+- Do not restore broad anon/authenticated grants as a rollback shortcut.
+- Do not delete assignment history or audit events.
+- Storage policy rollback must not reopen institution-wide reads to all members.
+- Any account reconciliation must preserve auth.users UUIDs and foreign keys.
+
+Before production, add a project-specific backup/restore test and a reviewed forward-repair plan for the exact migration commit.
+
+## 10. Explicit exclusions and release conditions
+
+Not performed:
+
+- No live migration application.
+- No production table writes or fixture inserts.
+- No real student/matric/roster imports.
+- No Auth account creation.
+- No production secret creation or rotation.
+- No supabase_admin ACL operation.
+- No Vercel operations or deployment.
+- No merge to main.
+
+Release conditions:
+
+1. Exact current-head Student, Admin, Edge Function, database migration, pgTAP, dependency, and secret-scan checks pass.
+2. The owner-level supabase_admin ACL operation is executed and verified.
+3. Supabase email/Google provider settings and redirect allowlists are configured and tested.
+4. The FUADSI matric verification source and review process are approved.
+5. Storage upload clients conform to class-scoped paths.
+6. Backup/restore and forward-repair plans are reviewed.
+7. Gideon explicitly approves the exact project, commit, and migration files before any production write.

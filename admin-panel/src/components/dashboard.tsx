@@ -37,7 +37,9 @@ export function Dashboard({ scope }: { scope: ConsoleScope }) {
 
       <section className="notice" aria-label="Environment limitation">
         <span className="notice-mark">i</span>
-        <p><strong>Foundation build, no live records.</strong> Authentication, Supabase, server-side permissions and audit persistence are not connected. No administrative action in this preview changes institutional data.</p>
+        <p><strong>{isSuper ? "Platform governance boundary." : "Limited operational workflows."}</strong> {isSuper
+          ? "Super Admin remains a separate platform role with its existing institution-wide authority and audit boundary. Institution-management changes are not part of the FUADSI pilot."
+          : "Student roster import, one-time claim issuance and Course Representative assignment workflows are connected to server-side authorization and database policies. Other academic operations remain incomplete. No real student roster has been imported."}</p>
       </section>
 
       <section className="metric-grid" aria-label="Workspace metrics">
