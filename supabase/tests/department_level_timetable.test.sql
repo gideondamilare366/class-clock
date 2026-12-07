@@ -60,6 +60,7 @@ set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000002';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
 
 select is((select count(*)::int from public.classes), 1, '100 Level student sees only their level class');
+select is((select count(*)::int from public.classes where id = '77000000-0000-4000-8000-000000000002'), 0, '100 Level student cannot read a 200 Level class');
 select is((select count(*)::int from public.courses), 1, '100 Level student sees only their level course');
 select is((select count(*)::int from public.timetable_entries), 1, '100 Level student sees only their published timetable entry');
 select is((select count(*)::int from public.timetables), 1, '100 Level student sees the matching published timetable only');
