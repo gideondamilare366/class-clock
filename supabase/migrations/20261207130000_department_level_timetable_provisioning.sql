@@ -281,6 +281,7 @@ security invoker
 set search_path = ''
 as $function$
 declare
+  -- Keep PL/pgSQL variables distinct from table column names used by ON CONFLICT.
   actor_id uuid := (select auth.uid());
   new_timetable_id uuid;
   entry jsonb;
