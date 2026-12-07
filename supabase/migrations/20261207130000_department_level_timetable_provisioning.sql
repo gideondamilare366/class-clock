@@ -77,6 +77,36 @@ as $function$
                 and t.department_id = c.department_id
             )
         )
+        -- Preserve explicit legacy enrollment access, but only when both
+        -- sides have no cohort metadata or the student's cohort matches.
+        or exists (
+          select 1
+          from public.enrollments e
+          join public.institution_memberships im
+            on im.institution_id = e.institution_id
+           and im.user_id = e.student_id
+          where e.institution_id = c.institution_id
+            and e.class_id = c.id
+            and e.student_id = (select auth.uid())
+            and e.status = 'active'
+            and im.role = 'student'
+            and im.status = 'active'
+            and im.matric_verification_status = 'verified'
+            and (
+              (
+                c.department_id is null
+                and c.academic_level is null
+                and im.department_id is null
+                and im.academic_level is null
+              )
+              or (
+                c.department_id is not null
+                and c.academic_level is not null
+                and im.department_id = c.department_id
+                and im.academic_level = c.academic_level
+              )
+            )
+        )
       )
   );
 $function$;
