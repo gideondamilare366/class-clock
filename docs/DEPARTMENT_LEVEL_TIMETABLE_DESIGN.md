@@ -30,6 +30,7 @@ No parallel timetable tables or student-side course copies are introduced.
 - Students cannot set or change academic_level.
 - Admin verification and cohort assignment are one database transaction, require AAL2, are institution-scoped and audit logged.
 - Timetable draft creation and publication use invoker-rights database functions and the existing Admin RLS boundary. No service-role key is used by the frontend.
+- Draft creation, publication and replacement archival are recorded by a private database trigger in the append-only audit log. The trigger function is not executable by authenticated clients.
 - Student reads are filtered at PostgreSQL RLS, not merely hidden in the UI.
 - The class/course/timetable policies replace the previous broad member-read policies so one level cannot read another level's schedule.
 - The timetable API verifies the authenticated user and sends private, no-store responses.
