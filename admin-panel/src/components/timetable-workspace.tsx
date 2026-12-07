@@ -85,24 +85,8 @@ export function TimetableWorkspace() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    fetch("/api/timetables", { cache: "no-store" })
-      .then(async (response) => {
-        const payload = await response.json() as WorkspaceData & { error?: string };
-        if (!response.ok) throw new Error(payload.error || "Unable to load timetable workspace.");
-        if (!active) return;
-        setData(payload);
-        setInstitutionId((current) => current || payload.institutions[0]?.id || "");
-        setDepartmentId((current) => current || payload.departments[0]?.id || "");
-        const currentSession = payload.sessions.find((item) => item.is_current);
-        setSessionId((current) => current || currentSession?.id || "");
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Unable to load timetable workspace.");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    void loadWorkspace();
+  }, [loadWorkspace]);
 
   function updateEntry(index: number, patch: Partial<EntryDraft>) {
     setEntries((current) => current.map((entry, itemIndex) => itemIndex === index ? { ...entry, ...patch } : entry));
