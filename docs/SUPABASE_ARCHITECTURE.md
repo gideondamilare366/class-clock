@@ -7,9 +7,7 @@ Supabase is the shared backend platform for all three independently owned fronte
 2. Admin Dashboard at `admin-panel/`.
 3. Super Admin Panel in the same standalone admin application, under its separate route area.
 
-All three connect directly to the same Supabase project using the Supabase JavaScript client. Supabase is the only active and approved backend for Class Clock.
-
-The Student and Admin applications use the shared Supabase project directly; no separately deployed application API is part of the active architecture.
+All three connect directly to the same Supabase project using the Supabase JavaScript client. There is no separate custom API service in the active architecture. The old Cloudflare Workers/Hono/Hyperdrive/Neon implementation is legacy work and is not the backend to extend.
 
 Supabase project reference: `mcpaofxjxtardiqiajvr` (eu-west-2). The project belongs to Gideon's Class Clock organization. Never switch to a different personal Supabase project.
 
@@ -89,3 +87,25 @@ SQL migrations are stored under `supabase/migrations/`. Apply them to the correc
 ## Security caveats before production
 
 A synthetic authenticated-user smoke test returned zero rows across institution, membership, class, timetable, keynote, reminder and notification data when no membership existed. The security advisor currently reports no findings. Performance advisor reports unused-index INFO findings because the new tables have not yet seen application query traffic; foreign-key index and overlapping-policy warnings were addressed. The current schema is a foundation, not a production launch certificate. Super Admin bootstrap, account recovery, Course Representative delegation, audited privileged mutations, scheduled reminders and end-to-end authorization tests remain to be completed. Do not import real student records or open public registration until these are resolved.
+
+
+## Department- and level-scoped timetable provisioning
+
+The feature branch adds a cohort-aware timetable flow using the existing `institution_memberships`, `classes`, `timetables` and `timetable_entries` tables. Students select their department during onboarding; an AAL2 institution Admin verifies the matric number and assigns the academic level in one audited database transaction. Students cannot set or change their own level.
+
+Admin timetable drafts are created transactionally through an invoker-rights RPC. Drafts remain hidden from students until an authorized Admin publishes them. PostgreSQL RLS filters class, course, timetable and entry reads by verified institution membership, department, academic level and current academic session. The frontend does not rely on client-side filtering for cohort isolation.
+
+See `docs/DEPARTMENT_LEVEL_TIMETABLE_DESIGN.md` for the workflow, acceptance criteria and implementation limits. The migration and tests are on `feat/department-level-timetable-provisioning`; they have not been applied to the production Supabase project and have not yet been executed against an isolated database. The Admin builder currently accepts structured course entries and does not parse PDFs. No Computer Science course or timetable data has been seeded.
+
+
+## Department-level timetable provisioning
+
+The Admin application publishes timetable drafts scoped to one institution, department and academic session. Each entry is assigned to an academic level. The Student application reads only the published timetable for the authenticated student's verified department and assigned level.
+
+- Department selection is a student action; academic-level assignment is an Admin verification action.
+- Admin draft creation and publication require an authenticated AAL2 Admin/Super Admin session.
+- PostgreSQL validates course ownership, class-level scope, time overlaps and venue conflicts.
+- Students cannot write timetable records or change their own academic level.
+- The timetable UI uses private, no-store API responses and never trusts client-supplied role or institution scope.
+
+The migration is `20261207130000_department_level_timetable_provisioning.sql`. It depends on the six preceding Supabase security/identity migrations. Its pgTAP suite covers Admin draft creation, publication, audit logging, department and level isolation, venue conflicts, unverified students, and the Admin class-insert RLS boundary. Production application is not complete until the migration sequence and initial institution records are provisioned.

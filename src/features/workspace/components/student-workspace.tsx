@@ -17,6 +17,7 @@ import {
   type Weekday,
 } from "../types";
 import { calculateAttendanceSummary } from "../lib/attendance";
+import { PublishedTimetableSection } from "./published-timetable-section";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
@@ -454,12 +455,15 @@ export function StudentWorkspace() {
           ) : null}
 
           {activeSection === "timetable" ? (
-            <TimetableSection
-              sessions={workspace.sessions}
-              courses={workspace.courses}
-              onAddSession={addSession}
-              onRemoveSession={removeSession}
-            />
+            <>
+              <PublishedTimetableSection />
+              <TimetableSection
+                sessions={workspace.sessions}
+                courses={workspace.courses}
+                onAddSession={addSession}
+                onRemoveSession={removeSession}
+              />
+            </>
           ) : null}
 
           {activeSection === "attendance" ? (
@@ -747,7 +751,7 @@ function TimetableSection({
       <div className="page-heading">
         <div>
           <p className="eyebrow">MAKE TIME FOR WHAT MATTERS</p>
-          <h1>Your timetable<span>.</span></h1>
+          <h1>Personal schedule<span>.</span></h1>
           <p className="heading-subtitle">Build a weekly view that works around your classes.</p>
         </div>
         <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}>

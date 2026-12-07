@@ -693,3 +693,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .timetable-entry,
   .entry-expand-mark { transition: none !important; }
 }
+
+/* Published department timetable */
+.published-timetable{display:grid;gap:18px}
+.published-timetable .section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.published-timetable .section-heading h1{margin:5px 0 8px;font-size:clamp(27px,4vw,38px);letter-spacing:-1.5px}
+.published-timetable .section-heading h1 span{color:var(--green)}
+.timetable-level{flex:none;padding:8px 11px;border:1px solid #514b83;border-radius:20px;color:#c3baff;font-size:9px;font-weight:800;letter-spacing:1px}
+.timetable-state{padding:22px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.timetable-state strong{font-size:13px}
+.timetable-state p{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.6}
+.timetable-state-error{border-color:#75414a}
+.timetable-state-error strong{color:#ffb9c0}
+.published-days{display:grid;gap:14px}
+.published-day{display:grid;grid-template-columns:105px minmax(0,1fr);gap:14px;align-items:start}
+.published-day h2{margin:0;padding:13px 0;color:var(--muted);font-size:11px;font-weight:800}
+.published-classes{display:grid;gap:8px}
+.published-class{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;padding:13px 15px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.published-class-time{display:flex;flex-direction:column;gap:5px}
+.published-class-time strong{font-size:12px}
+.published-class-time span{color:var(--muted);font-size:10px}
+.published-class-main{display:flex;min-width:0;flex-direction:column;gap:4px}
+.published-class-main strong{color:var(--green);font-size:12px}
+.published-class-main span{font-size:11px}
+.published-class-main small{color:var(--muted);font-size:9px;line-height:1.5}
+@media(max-width:620px){.published-day{grid-template-columns:1fr;gap:6px}.published-day h2{padding:5px 0}.published-class{grid-template-columns:94px minmax(0,1fr);gap:10px;padding:12px}}
+
+.department-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px;margin-top:15px;max-width:520px}
+.department-choice label{grid-column:1/-1;color:var(--muted);font-size:10px;font-weight:700}
+.department-choice select{min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#0c1628;color:var(--ink);font-size:11px}
+.department-choice button{min-height:40px;padding:9px 14px;border:1px solid #7166c8;border-radius:6px;background:#5c50ad;color:#fff;font-size:10px;font-weight:800}
+.department-choice button:disabled{opacity:.5}
+@media(max-width:480px){.department-choice{grid-template-columns:1fr}.department-choice label{grid-column:auto}}
