@@ -300,3 +300,5 @@ select is(
 
 select * from finish();
 rollback;
+
+-- Keep the focused RLS diagnostics in the active CI test run.
