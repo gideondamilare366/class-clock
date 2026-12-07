@@ -89,7 +89,7 @@ function getServerClockSnapshot(): number {
   return 0;
 }
 
-export function StudentWorkspace() {
+export function StudentWorkspace({ previewMode = false }: { previewMode?: boolean }) {
   const workspace = useSyncExternalStore(
     subscribeToWorkspace,
     getWorkspaceSnapshot,
@@ -126,6 +126,14 @@ export function StudentWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (previewMode) {
+      replaceWorkspace(EMPTY_WORKSPACE);
+      setWorkspaceLoadFailed(false);
+      setIsWorkspaceLoaded(true);
+      setIsWorkspaceSaved(false);
+      return;
+    }
+
     let cancelled = false;
 
     async function loadCloudWorkspace() {
@@ -196,7 +204,7 @@ export function StudentWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [showNotice]);
+  }, [previewMode, showNotice]);
   const currentTime = useSyncExternalStore(
     subscribeToClock,
     getClockSnapshot,
@@ -237,6 +245,11 @@ export function StudentWorkspace() {
     updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
     successMessage?: string,
   ) {
+    if (previewMode) {
+      showNotice("Preview mode: changes are not saved.");
+      return;
+    }
+
     const nextWorkspace = updateWorkspace(updater);
     const revision = ++saveRevisionRef.current;
     setIsWorkspaceSaving(true);
@@ -379,6 +392,11 @@ export function StudentWorkspace() {
 
   return (
     <main className="app-shell">
+      {previewMode ? (
+        <div role="status" className="preview-mode-banner">
+          Preview mode · Sign-in is temporarily hidden. Changes are not saved.
+        </div>
+      ) : null}
       <aside className="sidebar">
         <Link className="brand" href="/" aria-label="Class Clock home">
           <span className="brand-symbol">cc</span>
