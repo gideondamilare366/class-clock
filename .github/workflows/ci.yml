@@ -27,6 +27,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "admin-panel/**"
       - "scripts/**"
       - "supabase/**"
       - "public/**"
