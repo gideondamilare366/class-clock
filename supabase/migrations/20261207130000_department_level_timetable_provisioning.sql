@@ -234,6 +234,7 @@ declare
   class_id uuid;
   course_code text;
   course_title text;
+  existing_course_title text;
   level_code text;
   day_code smallint;
   start_time time;
@@ -380,9 +381,17 @@ begin
       values (p_institution_id, p_department_id, course_code, course_title)
       returning id into course_id;
     else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
+      select c.title into existing_course_title
+      from public.courses c
+      where c.id = course_id
+        and c.institution_id = p_institution_id;
+
+      -- A draft must not mutate course metadata used by the currently
+      -- published timetable. Catalogue corrections are a separate Admin action.
+      if existing_course_title is distinct from course_title then
+        raise exception 'Course title differs from the approved catalogue entry for %', course_code
+          using errcode = '22023';
+      end if;
     end if;
 
     insert into public.classes (
@@ -393,12 +402,23 @@ begin
       level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
     )
     on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
+    do nothing
     returning id into class_id;
+
+    if class_id is null then
+      -- Reuse the existing class row without mutating it. Draft lecturer/time
+      -- details live only in the draft timetable_entries until publication.
+      select c.id into class_id
+      from public.classes c
+      where c.institution_id = p_institution_id
+        and c.course_id = course_id
+        and c.academic_session_id = p_academic_session_id
+        and c.name = course_code || ' - ' || level_code || ' Level';
+
+      if class_id is null then
+        raise exception 'The class could not be resolved for %', course_code using errcode = '23503';
+      end if;
+    end if;
 
     insert into public.timetable_entries (
       timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
