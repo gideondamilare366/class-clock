@@ -102,7 +102,7 @@ select ok(
   'classes_insert_admin RLS policy is installed'
 );
 select lives_ok(
-  $insert into public.classes (
+  $class_insert$insert into public.classes (
     institution_id, course_id, academic_session_id, department_id,
     academic_level, name, status, created_by
   ) values (
@@ -114,10 +114,12 @@ select lives_ok(
     'RLS policy diagnostic class',
     'active',
     '71000000-0000-4000-8000-000000000001'
-  )$,
+  )$class_insert$,
   'AAL2 institution Admin can insert a class directly under RLS'
 );
-
+delete from public.classes
+where institution_id = '72000000-0000-4000-8000-000000000001'
+  and name = 'RLS policy diagnostic class';
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000002';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
