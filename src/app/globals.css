@@ -945,6 +945,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     transform: translateZ(12px);
   }
 }
+.timetable-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+}
+.entry-expand {
+  grid-column: 1;
+  width: 100%;
+}
+.timetable-entry > .delete-entry {
+  grid-column: 2;
+  grid-row: 1;
+}
+.timetable-entry > .entry-details {
+  grid-column: 1 / -1;
+  width: 100%;
+}
 .timetable-entry.is-expanded .entry-details span {
   padding: 10px 11px;
   border: 1px solid rgb(167 154 255 / 18%);
