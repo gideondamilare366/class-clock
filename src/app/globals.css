@@ -886,3 +886,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .banner-art { opacity: .48; }
   .content-area { padding-top: 27px; }
 }
+
+
+/* 3D parallax is limited to the decorative overview hero artwork. */
+@media (hover: hover) and (pointer: fine) and (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+  .banner-art[data-parallax-scene] {
+    transform: perspective(700px)
+      rotateX(var(--parallax-rotate-x, 0deg))
+      rotateY(var(--parallax-rotate-y, 0deg));
+    transform-style: preserve-3d;
+    transition: transform 180ms cubic-bezier(.2,.75,.25,1);
+    will-change: transform;
+  }
+  .banner-art[data-parallax-scene] .art-circle-one { translate: 0 0 5px; }
+  .banner-art[data-parallax-scene] .art-circle-two { translate: 0 0 10px; }
+  .banner-art[data-parallax-scene] .art-clock { translate: 0 0 17px; }
+  .banner-art[data-parallax-scene] .art-star { translate: 0 0 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner-art[data-parallax-scene] {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+  .banner-art[data-parallax-scene] > * { translate: none !important; }
+}
+@media (max-width: 720px), (hover: none), (pointer: coarse) {
+  .banner-art[data-parallax-scene] {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+  .banner-art[data-parallax-scene] > * { translate: none !important; }
+}

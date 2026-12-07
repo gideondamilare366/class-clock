@@ -568,7 +568,32 @@ function OverviewSection({
             Set up your courses <span aria-hidden="true">↗</span>
           </MagneticButton>
         </div>
-        <div className="banner-art" aria-hidden="true">
+        <div
+          className="banner-art"
+          aria-hidden="true"
+          data-parallax-scene
+          onPointerMove={(event) => {
+            if (
+              event.pointerType === "touch" ||
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+              !window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 721px)").matches
+            ) return;
+
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const horizontal = (event.clientX - bounds.left) / bounds.width - 0.5;
+            const vertical = (event.clientY - bounds.top) / bounds.height - 0.5;
+            event.currentTarget.style.setProperty("--parallax-rotate-y", `${(horizontal * 7).toFixed(2)}deg`);
+            event.currentTarget.style.setProperty("--parallax-rotate-x", `${(-vertical * 5).toFixed(2)}deg`);
+          }}
+          onPointerLeave={(event) => {
+            event.currentTarget.style.setProperty("--parallax-rotate-x", "0deg");
+            event.currentTarget.style.setProperty("--parallax-rotate-y", "0deg");
+          }}
+          onPointerCancel={(event) => {
+            event.currentTarget.style.setProperty("--parallax-rotate-x", "0deg");
+            event.currentTarget.style.setProperty("--parallax-rotate-y", "0deg");
+          }}
+        >
           <div className="art-circle art-circle-one" />
           <div className="art-circle art-circle-two" />
           <div className="art-clock">
