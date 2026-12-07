@@ -21,8 +21,8 @@ A full release of the requested feature set by 13 December is high risk unless d
 | AUD-04 | Reminder backend | The Edge Function processes due `in_app` reminders and writes database notifications. It does not send Web Push or native Android notifications. Cron scheduling and push delivery configuration remain separate release requirements. | High | Complete scheduling, delivery, retries, idempotency and device tests before describing alarms as delivered. |
 | AUD-05 | Admin/Super Admin | The separate admin app displays preview-only metrics and placeholder workspace pages. README states it does not authenticate or perform live mutations. | High | Add real data workflows only after shared auth and server/RLS permissions are validated. |
 | AUD-06 | Schema coverage | Existing Supabase tables cover institutions, memberships, courses/classes, timetable, keynotes, reminders, notifications, subscriptions and audit logs. They do not yet provide complete domain models for attendance, exams, assignments, study sessions, habits, expenses or opportunities. | High | Design migrations and RLS for each approved domain before frontend integration. |
-| AUD-07 | Documentation | Some older architecture/security documents still describe Cloudflare Workers, Hono and Neon, while current architecture selects Supabase. | Medium | Reconcile stale documentation; do not revive the legacy backend. |
-| AUD-08 | CI coverage | Student CI path filters now include `supabase/**`; however, there is still no dedicated automated database migration/RLS integration test suite. The separate backend workflow tests the legacy `backend/**` tree, not Supabase migrations. | High | Add database migration/RLS checks for the Supabase schema before live schema changes. |
+| AUD-07 | Documentation | The initial audit contained infrastructure guidance that no longer matched the approved Supabase architecture. | Medium | Reconcile stale documentation and keep active guidance aligned with Supabase. |
+| AUD-08 | CI coverage | Student CI path filters now include `supabase/**`; however, there is still no dedicated automated database migration/RLS integration test suite. At the time of this historical audit, a separate CI workflow tested a retired service tree. That service tree and workflow are removed by the Supabase-only cleanup. | High | Add database migration/RLS checks for the Supabase schema before live schema changes. |
 | AUD-09 | Student toast feedback | Repeated actions started independent 3.5-second toast timers. An earlier timer could clear a newer message prematurely. | Medium | Fixed on this branch by cancelling the previous timer and cleaning it up on unmount. |
 | AUD-10 | Product truthfulness | Current UI labels local browser storage as saved on this device, which is accurate; avoid changing this to imply account/cloud sync until that is implemented and verified. | Medium | Preserve clear persistence status during the migration. |
 
@@ -62,7 +62,7 @@ The Admin Panel build initially failed because its isolated package manifest did
 
 ## Security and architecture gates
 
-1. Treat the Supabase schema and migrations as the active backend. The old Cloudflare/Neon backend is legacy and must not be connected to either frontend.
+1. Treat the Supabase schema and migrations as the sole active backend. Connect the Student and Admin applications only through the approved Supabase clients and server-side authorization boundaries.
 2. Keep Supabase service-role credentials server-side only. Browser clients use the publishable/anon key with RLS.
 3. Authenticate each Admin/Super Admin request and enforce role plus institution scope in trusted server/database policy. Navigation visibility is not authorization.
 4. Verify Course Representative assignment boundaries. They must not gain institution-wide Admin permissions.

@@ -7,7 +7,7 @@ Supabase is the shared backend platform for all three independently owned fronte
 2. Admin Dashboard at `admin-panel/`.
 3. Super Admin Panel in the same standalone admin application, under its separate route area.
 
-All three connect directly to the same Supabase project using the Supabase JavaScript client. There is no separate custom API service in the active architecture. The old Cloudflare Workers/Hono/Hyperdrive/Neon implementation is legacy work and is not the backend to extend.
+All three connect directly to the same Supabase project using the Supabase JavaScript client. Supabase is the only active and approved backend for Class Clock.
 
 Supabase project reference: `mcpaofxjxtardiqiajvr` (eu-west-2). The project belongs to Gideon's Class Clock organization. Never switch to a different personal Supabase project.
 

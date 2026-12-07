@@ -4,7 +4,7 @@
 **Visual reference:** https://classtracks.app/  
 **Product:** Class Clock  
 **Target milestone:** 13 December 2026  
-**Backend:** Existing shared Supabase project. Do not use the legacy Cloudflare/Neon backend.
+**Backend:** Existing shared Supabase project is the only approved backend.
 
 ## Product direction
 
