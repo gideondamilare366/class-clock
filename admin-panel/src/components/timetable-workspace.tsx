@@ -1,0 +1,310 @@
+"use client";
+
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+type Institution = { id: string; name: string };
+type Department = { id: string; institution_id: string; name: string };
+type AcademicSession = { id: string; institution_id: string; name: string; is_current: boolean; starts_on: string | null; ends_on: string | null };
+type Timetable = { id: string; institution_id: string; title: string; status: string; department_id: string | null; academic_session_id: string | null; created_at: string; published_at: string | null };
+type EntryDraft = {
+  course_code: string;
+  course_title: string;
+  academic_level: string;
+  day_of_week: number;
+  starts_at: string;
+  ends_at: string;
+  venue: string;
+  lecturer_name: string;
+};
+type WorkspaceData = {
+  institutions: Institution[];
+  departments: Department[];
+  sessions: AcademicSession[];
+  timetables: Timetable[];
+};
+
+const DAYS = [
+  { value: 1, label: "Monday" },
+  { value: 2, label: "Tuesday" },
+  { value: 3, label: "Wednesday" },
+  { value: 4, label: "Thursday" },
+  { value: 5, label: "Friday" },
+  { value: 6, label: "Saturday" },
+  { value: 0, label: "Sunday" },
+];
+
+const emptyEntry = (): EntryDraft => ({
+  course_code: "",
+  course_title: "",
+  academic_level: "100",
+  day_of_week: 1,
+  starts_at: "08:00",
+  ends_at: "09:00",
+  venue: "",
+  lecturer_name: "",
+});
+
+export function TimetableWorkspace() {
+  const [data, setData] = useState<WorkspaceData>({ institutions: [], departments: [], sessions: [], timetables: [] });
+  const [institutionId, setInstitutionId] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [title, setTitle] = useState("First Semester 2026/2027");
+  const [entries, setEntries] = useState<EntryDraft[]>([emptyEntry()]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const departments = useMemo(
+    () => data.departments.filter((item) => item.institution_id === institutionId),
+    [data.departments, institutionId],
+  );
+  const sessions = useMemo(
+    () => data.sessions.filter((item) => item.institution_id === institutionId),
+    [data.sessions, institutionId],
+  );
+
+  async function loadWorkspace() {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/timetables", { cache: "no-store" });
+      const payload = await response.json() as WorkspaceData & { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Unable to load timetable workspace.");
+      setData(payload);
+      setInstitutionId((current) => current || payload.institutions[0]?.id || "");
+      setDepartmentId((current) => current || payload.departments[0]?.id || "");
+      const currentSession = payload.sessions.find((item) => item.is_current);
+      setSessionId((current) => current || currentSession?.id || "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load timetable workspace.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void loadWorkspace(); }, []);
+
+  function updateEntry(index: number, patch: Partial<EntryDraft>) {
+    setEntries((current) => current.map((entry, itemIndex) => itemIndex === index ? { ...entry, ...patch } : entry));
+  }
+
+  function validateEntries() {
+    for (const entry of entries) {
+      if (!entry.course_code.trim() || !entry.course_title.trim()) return "Every timetable entry needs a course code and title.";
+      if (entry.starts_at >= entry.ends_at) return "End time must be later than start time.";
+    }
+    for (let first = 0; first < entries.length; first += 1) {
+      for (let second = first + 1; second < entries.length; second += 1) {
+        const a = entries[first];
+        const b = entries[second];
+        const overlaps = a.day_of_week === b.day_of_week && a.starts_at < b.ends_at && b.starts_at < a.ends_at;
+        const sameCohort = a.academic_level === b.academic_level;
+        const sameVenue = a.venue.trim() && b.venue.trim() && a.venue.trim().toLowerCase() === b.venue.trim().toLowerCase();
+        if (overlaps && (sameCohort || sameVenue)) {
+          return sameCohort
+            ? `${a.academic_level} Level has overlapping classes on ${DAYS.find((day) => day.value === a.day_of_week)?.label}.`
+            : `Venue ${a.venue} is booked for overlapping classes.`;
+        }
+      }
+    }
+    return "";
+  }
+
+  async function createDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice("");
+    setError("");
+    const validationError = validateEntries();
+    if (validationError) { setError(validationError); return; }
+    if (!institutionId || !departmentId || !sessionId) {
+      setError("Select an institution, department and current academic session.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await fetch("/api/timetables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institutionId, departmentId, academicSessionId: sessionId, title,
+          entries: entries.map((entry) => ({
+            ...entry,
+            course_code: entry.course_code.trim().toUpperCase(),
+            course_title: entry.course_title.trim(),
+            venue: entry.venue.trim(),
+            lecturer_name: entry.lecturer_name.trim(),
+          })),
+        }),
+      });
+      const payload = await response.json() as { error?: string; timetableId?: string };
+      if (!response.ok) throw new Error(payload.error || "Timetable draft could not be created.");
+      setNotice("Draft saved. Review the timetable before publishing it to students.");
+      setEntries([emptyEntry()]);
+      await loadWorkspace();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Timetable draft could not be created.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function publish(timetableId: string) {
+    setSaving(true);
+    setNotice("");
+    setError("");
+    try {
+      const response = await fetch("/api/timetables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publish", timetableId }),
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Timetable could not be published.");
+      setNotice("Timetable published. Eligible students in the matching department and level can now see their classes.");
+      await loadWorkspace();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Timetable could not be published.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const departmentName = (id: string | null) => data.departments.find((item) => item.id === id)?.name ?? "Department";
+  const sessionName = (id: string | null) => data.sessions.find((item) => item.id === id)?.name ?? "Academic session";
+
+  return (
+    <div className="timetable-workspace">
+      <div className="page-intro">
+        <div>
+          <p className="eyebrow">ACADEMIC OPERATIONS</p>
+          <h1>Timetable control<span>.</span></h1>
+          <p className="intro-copy">Create a department timetable, separate every level, review the draft and publish it to matching student accounts.</p>
+        </div>
+        <span className="environment-label"><span /> ADMIN WORKSPACE</span>
+      </div>
+
+      <section className="notice" aria-label="Timetable publishing rules">
+        <span className="notice-mark">i</span>
+        <p><strong>Students do not build their own timetable.</strong> Published entries are matched using institution, department, academic session and level. Drafts remain invisible to students.</p>
+      </section>
+
+      {notice ? <p className="form-success" role="status">{notice}</p> : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+
+      <section className="surface-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">STEP 01</p><h2>Timetable details</h2></div>
+          <span className="panel-code">DRAFT BUILDER</span>
+        </div>
+        {loading ? <p>Loading institution records…</p> : data.institutions.length === 0 ? (
+          <div className="empty-state"><span className="empty-symbol">—</span><div><strong>No institution is available</strong><p>Institution provisioning must be completed by the Super Admin before an Admin can create a timetable.</p></div></div>
+        ) : (
+          <form onSubmit={createDraft} className="timetable-form">
+            <div className="form-grid">
+              <label>Institution
+                <select value={institutionId} onChange={(event) => {
+                  const next = event.target.value;
+                  setInstitutionId(next);
+                  setDepartmentId(data.departments.find((item) => item.institution_id === next)?.id ?? "");
+                  setSessionId(data.sessions.find((item) => item.institution_id === next && item.is_current)?.id ?? "");
+                }}>
+                  {data.institutions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              <label>Department
+                <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} required>
+                  <option value="">Choose department</option>
+                  {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              <label>Academic session
+                <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} required>
+                  <option value="">Choose session</option>
+                  {sessions.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_current ? " · Current" : ""}</option>)}
+                </select>
+              </label>
+              <label>Timetable title
+                <input value={title} onChange={(event) => setTitle(event.target.value)} minLength={3} maxLength={120} required />
+              </label>
+            </div>
+
+            <div className="panel-heading timetable-entry-heading">
+              <div><p className="eyebrow">STEP 02</p><h2>Course and class entries</h2></div>
+              <button type="button" className="secondary-button" onClick={() => setEntries((current) => [...current, emptyEntry()])}>+ Add course</button>
+            </div>
+
+            {entries.map((entry, index) => (
+              <fieldset className="timetable-entry" key={index}>
+                <legend>Class entry {String(index + 1).padStart(2, "0")}</legend>
+                <div className="form-grid">
+                  <label>Course code
+                    <input value={entry.course_code} onChange={(event) => updateEntry(index, { course_code: event.target.value })} placeholder="e.g. COS 201" maxLength={24} required />
+                  </label>
+                  <label>Course title
+                    <input value={entry.course_title} onChange={(event) => updateEntry(index, { course_title: event.target.value })} placeholder="Course name" maxLength={160} required />
+                  </label>
+                  <label>Academic level
+                    <select value={entry.academic_level} onChange={(event) => updateEntry(index, { academic_level: event.target.value })}>
+                      {["100", "200", "300", "400", "500", "600"].map((level) => <option key={level} value={level}>{level} Level</option>)}
+                    </select>
+                  </label>
+                  <label>Day
+                    <select value={entry.day_of_week} onChange={(event) => updateEntry(index, { day_of_week: Number(event.target.value) })}>
+                      {DAYS.map((day) => <option key={day.value} value={day.value}>{day.label}</option>)}
+                    </select>
+                  </label>
+                  <label>Starts
+                    <input type="time" value={entry.starts_at} onChange={(event) => updateEntry(index, { starts_at: event.target.value })} required />
+                  </label>
+                  <label>Ends
+                    <input type="time" value={entry.ends_at} onChange={(event) => updateEntry(index, { ends_at: event.target.value })} required />
+                  </label>
+                  <label>Venue
+                    <input value={entry.venue} onChange={(event) => updateEntry(index, { venue: event.target.value })} placeholder="Hall / laboratory" maxLength={120} />
+                  </label>
+                  <label>Lecturer (optional)
+                    <input value={entry.lecturer_name} onChange={(event) => updateEntry(index, { lecturer_name: event.target.value })} placeholder="Lecturer name" maxLength={120} />
+                  </label>
+                </div>
+                {entries.length > 1 ? <button type="button" className="text-button danger-text" onClick={() => setEntries((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove entry</button> : null}
+              </fieldset>
+            ))}
+
+            <div className="timetable-submit-row">
+              <p>Overlap checks run before the database writes the draft. The database repeats the validation inside one transaction.</p>
+              <button className="primary-button" type="submit" disabled={saving || loading}>{saving ? "Saving draft…" : "Save timetable draft"}</button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      <section className="surface-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">STEP 03</p><h2>Review and publication</h2></div>
+          <span className="panel-code">LATEST 50</span>
+        </div>
+        {data.timetables.length === 0 ? (
+          <div className="empty-state"><span className="empty-symbol">—</span><div><strong>No timetable drafts yet</strong><p>Save a draft above. Students will not see it until an authorized Admin publishes it.</p></div></div>
+        ) : (
+          <div className="timetable-list">
+            {data.timetables.map((item) => (
+              <article className="timetable-list-item" key={item.id}>
+                <div>
+                  <strong>{item.title}</strong>
+                  <p>{departmentName(item.department_id)} · {sessionName(item.academic_session_id)}</p>
+                  <small>Created {new Date(item.created_at).toLocaleDateString()}</small>
+                </div>
+                <div className="timetable-list-action">
+                  <span className={item.status === "published" ? "status-pill published" : "status-pill"}>{item.status}</span>
+                  {item.status === "draft" ? <button type="button" className="secondary-button" onClick={() => void publish(item.id)} disabled={saving}>Publish</button> : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
