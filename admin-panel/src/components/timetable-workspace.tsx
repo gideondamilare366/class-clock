@@ -151,6 +151,7 @@ export function TimetableWorkspace() {
   }
 
   async function publish(timetableId: string) {
+    if (!window.confirm("Publish this timetable? It will replace the currently published schedule for the same department and academic session.")) return;
     setSaving(true);
     setNotice("");
     setError("");
