@@ -919,3 +919,56 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   .banner-art[data-parallax-scene] > * { translate: none !important; }
 }
+
+
+/* Video-reference effects adapted to Class Clock's academic workflows. */
+.content-area.page-reacts {
+  background-image: radial-gradient(
+    420px circle at var(--page-pointer-x, 50%) var(--page-pointer-y, 0%),
+    rgb(167 154 255 / 8%),
+    transparent 76%
+  );
+  background-repeat: no-repeat;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+  .content-area.page-reacts {
+    transition: background-position 120ms ease-out;
+  }
+  .timetable-entry.is-expanded {
+    transform: perspective(900px) translateY(-2px) rotateX(-1deg);
+    transform-origin: center top;
+    box-shadow:
+      0 16px 34px rgb(3 8 24 / 22%),
+      inset 0 0 0 1px rgb(167 154 255 / 24%);
+  }
+  .timetable-entry.is-expanded .entry-expand {
+    transform: translateZ(12px);
+  }
+}
+.timetable-entry.is-expanded .entry-details span {
+  padding: 10px 11px;
+  border: 1px solid rgb(167 154 255 / 18%);
+  border-radius: 9px;
+  background: rgb(167 154 255 / 5%);
+  animation: timetable-explode-in 260ms cubic-bezier(.2,.75,.25,1) both;
+}
+.timetable-entry.is-expanded .entry-details span:nth-child(2) {
+  animation-delay: 35ms;
+}
+.timetable-entry.is-expanded .entry-details span:nth-child(3) {
+  animation-delay: 70ms;
+}
+@keyframes timetable-explode-in {
+  from { opacity: 0; transform: translateY(9px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 720px) {
+  .content-area.page-reacts { background-image: none; }
+  .timetable-entry.is-expanded { transform: none; }
+  .timetable-entry.is-expanded .entry-details { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .content-area.page-reacts { background-image: none; }
+  .timetable-entry.is-expanded { transform: none; }
+  .timetable-entry.is-expanded .entry-details span { animation: none; }
+}
