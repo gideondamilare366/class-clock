@@ -1,4 +1,4 @@
-name: Student app CI
+name: Class Clock frontend CI
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - "feat/**"
     paths:
       - "src/**"
+      - "admin-panel/**"
       - "scripts/**"
       - "supabase/**"
       - "proxy.ts"
@@ -67,6 +68,32 @@ jobs:
         run: npm audit --audit-level=high
       - name: Scan frontend source and build assets for secrets
         run: node scripts/security/scan-frontend-secrets.mjs
+
+  admin-quality:
+    name: Admin app quality
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-panel
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Run TypeScript checks
+        run: npm run typecheck
+      - name: Build Admin app for production
+        run: npm run build
+      - name: Audit Admin app dependencies
+        run: npm audit --audit-level=high
 
   database-security:
     name: Supabase migrations and RLS tests
