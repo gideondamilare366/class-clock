@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isSameOrigin, readBoundedJsonBody } from "@/lib/security/request-validation";
 
 export const dynamic = "force-dynamic";
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
@@ -27,11 +28,25 @@ export async function GET() {
   if (!membership) {
     return NextResponse.json({ setup: "membership_required", entries: [] }, { headers: PRIVATE_HEADERS });
   }
+
+  if (!membership.department_id) {
+    const { data: departments, error } = await supabase
+      .from("departments")
+      .select("id,name")
+      .eq("institution_id", membership.institution_id)
+      .eq("status", "active")
+      .order("name");
+    if (error) {
+      return NextResponse.json({ error: "Department options could not be loaded." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
+    return NextResponse.json({ setup: "department_selection_required", departments: departments ?? [], entries: [] }, { headers: PRIVATE_HEADERS });
+  }
+
   if (membership.matric_verification_status !== "verified") {
     return NextResponse.json({ setup: "matric_verification_required", entries: [] }, { headers: PRIVATE_HEADERS });
   }
-  if (!membership.department_id || !membership.academic_level) {
-    return NextResponse.json({ setup: "academic_profile_incomplete", entries: [] }, { headers: PRIVATE_HEADERS });
+  if (!membership.academic_level) {
+    return NextResponse.json({ setup: "academic_level_pending", entries: [] }, { headers: PRIVATE_HEADERS });
   }
 
   const { data: entryRows, error: entriesError } = await supabase
@@ -111,4 +126,39 @@ export async function GET() {
     academicLevel: membership.academic_level,
     entries: visibleEntries,
   }, { headers: PRIVATE_HEADERS });
+}
+
+export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request.headers.get("origin"), request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403, headers: PRIVATE_HEADERS });
+  }
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return NextResponse.json({ error: "JSON content is required." }, { status: 415, headers: PRIVATE_HEADERS });
+  }
+  const parsed = await readBoundedJsonBody(request.body, 2048);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: "Invalid department selection." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+  if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
+    return NextResponse.json({ error: "Invalid department selection." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+  const departmentId = (parsed.value as Record<string, unknown>).departmentId;
+  if (typeof departmentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(departmentId)) {
+    return NextResponse.json({ error: "Choose a valid department." }, { status: 400, headers: PRIVATE_HEADERS });
+  }
+
+  const supabase = await createClient();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user?.id) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: PRIVATE_HEADERS });
+  }
+
+  const { error } = await supabase.rpc("student_select_department", { p_department_id: departmentId });
+  if (error) {
+    return NextResponse.json({
+      error: error.code === "42501" ? "Department selection is not available for this account." : "Department selection was rejected.",
+    }, { status: error.code === "42501" ? 403 : 400, headers: PRIVATE_HEADERS });
+  }
+
+  return NextResponse.json({ departmentSelected: true }, { headers: PRIVATE_HEADERS });
 }
