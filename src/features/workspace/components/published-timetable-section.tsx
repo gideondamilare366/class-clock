@@ -18,6 +18,7 @@ type TimetableEntry = {
 type TimetableResponse = {
   setup?: string;
   academicLevel?: string;
+  departments?: { id: string; name: string }[];
   entries?: TimetableEntry[];
   error?: string;
 };
@@ -42,6 +43,8 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
   const [payload, setPayload] = useState<TimetableResponse | null>(null);
   const [loading, setLoading] = useState(!previewMode);
   const [error, setError] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState("");
+  const [submittingDepartment, setSubmittingDepartment] = useState(false);
 
   useEffect(() => {
     if (previewMode) return;
@@ -53,7 +56,10 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
         const response = await fetch("/api/student-timetable", { cache: "no-store" });
         const result = await response.json() as TimetableResponse;
         if (!response.ok) throw new Error(result.error || "Your timetable could not be loaded.");
-        if (!cancelled) setPayload(result);
+        if (!cancelled) {
+          setPayload(result);
+          setSelectedDepartment(result.departments?.[0]?.id ?? "");
+        }
       } catch (cause) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : "Your timetable could not be loaded.");
       } finally {
@@ -63,6 +69,33 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
     void load();
     return () => { cancelled = true; };
   }, [previewMode]);
+
+  async function saveDepartment() {
+    if (!selectedDepartment) {
+      setError("Choose your department first.");
+      return;
+    }
+    setSubmittingDepartment(true);
+    setError("");
+    try {
+      const response = await fetch("/api/student-timetable", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ departmentId: selectedDepartment }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Department selection could not be saved.");
+      const refreshed = await fetch("/api/student-timetable", { cache: "no-store" });
+      const nextPayload = await refreshed.json() as TimetableResponse;
+      if (!refreshed.ok) throw new Error(nextPayload.error || "Academic profile could not be refreshed.");
+      setPayload(nextPayload);
+      setSelectedDepartment(nextPayload.departments?.[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Department selection could not be saved.");
+    } finally {
+      setSubmittingDepartment(false);
+    }
+  }
 
   const grouped = useMemo(() => {
     const entries = payload?.entries ?? [];
@@ -92,10 +125,25 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
         <div className="timetable-state timetable-state-error" role="alert"><strong>Could not load timetable</strong><p>{error}</p></div>
       ) : payload?.setup === "membership_required" ? (
         <div className="timetable-state"><strong>Institution membership required</strong><p>Complete student onboarding before your department timetable can be assigned.</p></div>
+      ) : payload?.setup === "department_selection_required" ? (
+        <div className="timetable-state">
+          <strong>Choose your department</strong>
+          <p>Select your department once. Your academic level is assigned by an Admin during matric verification, so students cannot select another cohort to view its timetable.</p>
+          <div className="department-choice">
+            <label htmlFor="student-department">Department</label>
+            <select id="student-department" value={selectedDepartment} onChange={(event) => setSelectedDepartment(event.target.value)}>
+              <option value="">Choose department</option>
+              {(payload.departments ?? []).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+            <button type="button" onClick={() => void saveDepartment()} disabled={submittingDepartment || !selectedDepartment}>
+              {submittingDepartment ? "Saving…" : "Save department"}
+            </button>
+          </div>
+        </div>
       ) : payload?.setup === "matric_verification_required" ? (
-        <div className="timetable-state"><strong>Student verification pending</strong><p>Your academic timetable becomes available after your matric identity is verified.</p></div>
-      ) : payload?.setup === "academic_profile_incomplete" ? (
-        <div className="timetable-state"><strong>Academic profile incomplete</strong><p>Your department and academic level must be recorded before the system can select the correct timetable.</p></div>
+        <div className="timetable-state"><strong>Student verification pending</strong><p>Your matric identity must be verified by your institution before academic access is enabled.</p></div>
+      ) : payload?.setup === "academic_level_pending" ? (
+        <div className="timetable-state"><strong>Academic level assignment pending</strong><p>Your department is saved. An Admin must confirm your level during matric verification before the system can display the correct timetable.</p></div>
       ) : !grouped.length ? (
         <div className="timetable-state"><strong>No published timetable yet</strong><p>Your department has not published a timetable for your current academic session.</p></div>
       ) : (
