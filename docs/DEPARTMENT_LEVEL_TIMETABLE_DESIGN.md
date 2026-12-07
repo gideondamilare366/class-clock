@@ -1,0 +1,65 @@
+# Department and Level Timetable Provisioning
+
+**Status:** Implemented on feature branch; database migration and application tests pending execution.  
+**Initial rollout:** Computer Science only.  
+**Academic session:** 2026/2027 first semester, once the institution's session record is provisioned.
+
+## Product behaviour
+
+1. A student signs in and completes institution membership onboarding.
+2. The student selects their department from active departments belonging to their institution.
+3. The student submits their matric number for institution review.
+4. An AAL2 institution Admin verifies the matric number against an approved source and assigns the student's academic level. A student cannot set or change their own level.
+5. An Admin creates a timetable draft for one institution, department and academic session. Every class entry includes its level, course code/title, weekday, start/end time and optional venue/lecturer.
+6. The database rejects overlapping classes for the same level and overlapping bookings for the same named venue.
+7. An authorized Admin reviews and publishes the draft. Drafts are not visible to students.
+8. The student application reads published entries through RLS. The database only returns entries matching the student's verified institution membership, department, assigned level and current academic session.
+
+## Data model
+
+- institution_memberships.department_id: student-selected department, constrained to the student's institution.
+- institution_memberships.academic_level: assigned by an institution Admin during matric verification; accepted values are 100, 200, 300, 400, 500, 600.
+- classes.academic_level: the cohort level for a course class in a specific academic session.
+- Existing timetables and timetable_entries: retained as the canonical published schedule model.
+
+No parallel timetable tables or student-side course copies are introduced.
+
+## Authorization
+
+- Students may select their department only before matric verification.
+- Students cannot set or change academic_level.
+- Admin verification and cohort assignment are one database transaction, require AAL2, are institution-scoped and audit logged.
+- Timetable draft creation and publication use invoker-rights database functions and the existing Admin RLS boundary. No service-role key is used by the frontend.
+- Student reads are filtered at PostgreSQL RLS, not merely hidden in the UI.
+- The class/course/timetable policies replace the previous broad member-read policies so one level cannot read another level's schedule.
+- The timetable API verifies the authenticated user and sends private, no-store responses.
+
+## Current UI scope and known limits
+
+- Admin Panel: structured draft builder with institution, department, academic session, level, course, time and venue fields; review list; publish action.
+- Student Panel: the existing Timetable section renders the published departmental timetable instead of asking students to manually add every official class.
+- Student onboarding: department selection is available in the timetable section. The level remains pending until an Admin verifies matric identity and assigns it.
+- The current Admin builder is structured manual entry. It does not extract course rows from PDF files or perform OCR. The supplied official timetable image/PDF has not been imported as production data.
+- No Computer Science course catalogue or timetable rows are seeded. The course-code list and exact approved mapping are still required.
+- The student root route remains in its existing preview mode until the separate authentication integration is completed. The timetable endpoint itself requires an authenticated Supabase user.
+
+## Migration and verification boundary
+
+Migration: supabase/migrations/20261207130000_department_level_timetable_provisioning.sql
+
+Tests: supabase/tests/department_level_timetable.test.sql
+
+The migration is committed only to the feature branch. It has not been applied to the connected Supabase production project. The pgTAP test file has not been executed against an isolated database in this session. Do not publish the timetable or enable student access until the migration has been reviewed, applied through the approved migration workflow, and the RLS tests pass.
+
+## Release acceptance criteria
+
+- [ ] Migration applies cleanly after the existing migrations on a fresh isolated database.
+- [ ] 100 Level cannot read 200 Level classes, courses or timetable entries, and vice versa.
+- [ ] Unverified, suspended and unassigned students receive no academic timetable data.
+- [ ] Department selection cannot change a verified student's cohort.
+- [ ] Only AAL2 Admins can assign a level, create drafts or publish schedules.
+- [ ] Draft entries remain invisible to students.
+- [ ] Cohort and venue overlap validation passes both API and database tests.
+- [ ] Student UI handles missing membership, department selection, pending verification, pending level assignment, empty timetable, loading and error states.
+- [ ] Both affected applications pass lint, typecheck and production build.
+- [ ] Product owner reviews the Computer Science course mapping before publication.
