@@ -1,4 +1,4 @@
-:root{color-scheme:light;--forest:#142c23;--green:#1b704e;--lime:#d9f27b;--ink:#18251f;--muted:#6f7b74;--paper:#f3f5f1;--surface:#fff;--line:#e1e7e0;--soft:#edf3ec;--warning:#7b6024;--warning-bg:#fffaf0}
+:root{color-scheme:dark;--forest:#111a30;--green:#a79aff;--lime:#66d9f2;--ink:#eef2ff;--muted:#9aa8c2;--paper:#090e1a;--surface:#121b2e;--line:#26334d;--soft:#252443;--warning:#f0cf8a;--warning-bg:#302b20}
 *{box-sizing:border-box}
 html{min-height:100%;scroll-behavior:smooth}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
@@ -179,3 +179,97 @@ a:focus-visible,button:focus-visible{outline:3px solid #8eae3e;outline-offset:3p
 .claim-code-panel>p{color:var(--muted);font-size:11px}
 .roster-workspace button:focus-visible,.roster-workspace select:focus-visible,.roster-workspace input:focus-visible{outline:3px solid #4b8f68;outline-offset:2px}
 @media(max-width:700px){.roster-header{display:grid}.roster-select-grid{grid-template-columns:1fr}.roster-panel,.claim-code-panel{padding:16px}.roster-table-scroll td{min-width:110px}.roster-row-actions{min-width:135px}}
+
+
+/* Shared midnight-indigo visual language with the Student workspace. */
+body {
+  background:
+    radial-gradient(ellipse at 82% -10%, rgb(105 91 220 / 13%), transparent 34rem),
+    var(--paper);
+  color: var(--ink);
+}
+a:focus-visible, button:focus-visible { outline-color: #9c91ff; }
+.sidebar { background: #0b1222; border-right: 1px solid #202b43; }
+.brand-mark { border-color: #65718e; }
+.brand-mark:before { border-color: var(--lime); }
+.brand-mark span { background: #e8ecff; }
+.workspace-label, .scope-boundary, .identity-row small { color: #8795b1; }
+.nav-link { color: #a7b3ca; }
+.nav-link:hover { background: #1d2942; color: #fff; }
+.nav-link.active { background: linear-gradient(100deg, rgb(127 111 239 / 20%), rgb(92 157 221 / 8%)); color: #c4bbff; box-shadow: inset 2px 0 #9c8cff; }
+.nav-index, .nav-link.active .nav-index { color: #a9b6d0; }
+.sidebar-note { border-left-color: #8f83f5; background: linear-gradient(145deg, #242044, #17243b); }
+.sidebar-note p { color: #d9e2f7; }
+.note-rule { background: #8ce7f6; }
+.identity-row { border-color: #293752; }
+.identity-avatar { border-color: #625b92; color: #bfb6ff; }
+.topbar { border-color: var(--line); background: rgb(10 16 29 / 88%); backdrop-filter: blur(16px); }
+.topbar-context { color: #8e9db8; }
+.topbar-context strong { color: #e5ebfa; }
+.context-divider, .topbar-divider { background: #33415f; }
+.topbar-state { color: #aab8d0; }
+.footer { border-color: var(--line); color: #8292ad; }
+.footer span:first-child { color: #a99cff; }
+.eyebrow, .page-intro h1 span, .area-list b, .area-list a:hover strong,
+.boundary-list b, .milestone-foot, .back-link, .section-footer-links a { color: #a99cff; }
+.intro-copy, .milestone-copy, .section-overview>p:last-child, .next-step>p:last-child,
+.rep-helper, .rep-assignment-row p, .rep-field, .rep-field label { color: #aab8d0; }
+.environment-label { border-color: #66563a; background: #302b20; color: #f0cf8a; }
+.environment-label span, .state-dot { background: #e5b85e; }
+.notice { border-color: #66563a; background: #302b20; color: #f0cf8a; }
+.notice strong { color: #ffe2a7; }
+.notice-mark { border-color: #b99655; }
+.metric-card, .surface-panel, .mfa-card, .roster-panel, .claim-code-panel {
+  border-color: var(--line);
+  background: linear-gradient(145deg, #162137, #101a2d);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+}
+.metric-top { color: #aab8d0; }
+.metric-index, .metric-card p, .panel-code, .area-list a>span,
+.boundary-list>div>span, .area-list small, .boundary-list small,
+.empty-state p, .rep-empty-hint, .rep-assignment-row small { color: #8292ad; }
+.metric-value, .mfa-card h1, .roster-header h1, .roster-panel-heading h2,
+.claim-code-panel h2, .roster-table-scroll td, .roster-select-grid label,
+.roster-file-label { color: #edf2ff; }
+.area-list a, .boundary-list>div { border-color: #283650; }
+.milestone-copy, .section-overview>p:last-child, .next-step>p:last-child { color: #aab8d0; }
+.empty-state { border-color: #394663; background: #121e33; }
+.empty-symbol { border-color: #4a5572; color: #a99cff; }
+.rep-field select, .roster-select-grid select, .roster-file-label+input,
+.roster-panel input[type=file], .mfa-form input {
+  border-color: #35425f;
+  background: #0d1729;
+  color: #edf2ff;
+  color-scheme: dark;
+}
+.rep-primary-button, .mfa-primary, .roster-row-actions button,
+.roster-actions button, .roster-preview>button, .roster-workspace .danger-button {
+  border-color: #7668e8;
+  background: linear-gradient(125deg, #7568e8, #4c8fe1);
+  color: #fff;
+  box-shadow: 0 8px 22px rgb(94 104 224 / 18%);
+}
+.rep-primary-button:hover, .mfa-primary:hover, .roster-row-actions button:hover,
+.roster-actions button:hover, .roster-preview>button:hover {
+  background: linear-gradient(125deg, #887cf4, #5ca4f1);
+}
+.rep-revoke-button { border-color: #68404e; background: #332334; color: #ffadb5; }
+.rep-revoked-label { border-color: #68404e; background: #332334; color: #ffadb5; }
+.rep-feedback.error { border-color: #68404e; background: #332334; color: #ffadb5; }
+.rep-feedback.success { border-color: #32645e; background: #183735; color: #83e1c5; }
+.mfa-copy, .mfa-step, .roster-help { color: #aab8d0; }
+.mfa-notice { color: #83e1c5; }
+.mfa-error { color: #ff9ba7; }
+.mfa-qr { border-color: #52617e; background: #fff; }
+.mfa-secret { border-color: #35425f; background: #0d1729; color: #dfe7fb; }
+.roster-select-grid select, .roster-file-label+input, .roster-panel input[type=file] { background: #0d1729; color: #edf2ff; }
+.roster-table-scroll th { border-color: #33415f; color: #9aa8c2; }
+.roster-table-scroll td { border-color: #283650; color: #dce5f7; }
+.roster-workspace .secondary-button { border-color: #4a5572; background: transparent; color: #dce5f7; }
+.roster-status { background: #283247; color: #dce5f7; }
+.roster-status-suspended, .roster-status-revoked { background: #452b39; color: #ff9ba7; }
+.roster-status-claimed { background: #173b3a; color: #83e1c5; }
+.roster-notice { border-color: #32645e; background: #183735; color: #83e1c5; }
+.roster-error { border-color: #68404e; background: #332334; color: #ffadb5; }
+.claim-code-panel { border-color: #66563a; background: #242338; }
+.claim-code-panel>code { border-color: #665b8a; background: #0d1729; color: #f0eaff; }
