@@ -166,11 +166,11 @@ Capture the returned institution UUID. Check whether the Computer Science depart
 
 ```sql
 insert into public.departments (institution_id, name, code, status)
-values ('<FUADSI_INSTITUTION_UUID>'::uuid, 'Computer Science', '<OWNER_APPROVED_DEPARTMENT_CODE>', 'active')
+values ('<FUADSI_INSTITUTION_UUID>'::uuid, 'Computer Science', NULL, 'active')
 returning id, institution_id, name;
 ```
 
-Capture the department UUID. Do not guess the department code; it can be left NULL if the institution has not assigned one.
+Capture the department UUID. The example leaves the department code NULL; replace NULL only if FUADSI has supplied an approved code.
 
 ### 8.3 Provision the institution Admin separately
 
