@@ -187,9 +187,17 @@ declare
   venue_name text;
   lecturer text;
 begin
-  if actor_id is null or not private.is_institution_admin(p_institution_id) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  if actor_id is null or p_institution_id is null or p_department_id is null
+     or p_academic_session_id is null
+     or not private.is_institution_admin(p_institution_id) then
+    raise exception 'A verified institution Admin session and complete timetable scope are required' using errcode = '42501';
   end if;
+
+  -- Serialize timetable writes per institution/session so venue checks cannot
+  -- race across different departments.
+  perform pg_advisory_xact_lock(hashtextextended(
+    concat_ws(':', p_institution_id::text, p_academic_session_id::text), 0
+  ));
 
   if p_title is null or length(btrim(p_title)) not between 3 and 120 then
     raise exception 'Timetable title must be between 3 and 120 characters' using errcode = '22023';
@@ -379,6 +387,10 @@ begin
     raise exception 'A verified institution Admin session is required' using errcode = '42501';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(
+    concat_ws(':', target_institution::text, target_session::text), 0
+  ));
+
   if not exists (
     select 1 from public.timetables t
     join public.academic_sessions s
@@ -398,6 +410,31 @@ begin
     where te.timetable_id = p_timetable_id
   ) then
     raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Recheck room bookings at publication time. Two departments may have
+  -- prepared drafts concurrently; only the first non-conflicting publication
+  -- may claim a room/time slot in this institution and academic session.
+  if exists (
+    select 1
+    from public.timetable_entries new_entry
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = target_institution
+     and existing_entry.day_of_week = new_entry.day_of_week
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(new_entry.venue))
+     and existing_entry.starts_at < new_entry.ends_at
+     and new_entry.starts_at < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = target_institution
+     and existing_timetable.academic_session_id = target_session
+     and existing_timetable.department_id <> target_department
+     and existing_timetable.status = 'published'
+    where new_entry.timetable_id = p_timetable_id
+      and nullif(btrim(new_entry.venue), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
   end if;
 
   -- Publishing a revised timetable atomically archives the previous published
