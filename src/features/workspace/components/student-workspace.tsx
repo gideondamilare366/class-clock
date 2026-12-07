@@ -18,6 +18,7 @@ import {
   type Weekday,
 } from "../types";
 import { calculateAttendanceSummary } from "../lib/attendance";
+import { PublishedTimetableSection } from "./published-timetable-section";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
@@ -473,12 +474,7 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
           ) : null}
 
           {activeSection === "timetable" ? (
-            <TimetableSection
-              sessions={workspace.sessions}
-              courses={workspace.courses}
-              onAddSession={addSession}
-              onRemoveSession={removeSession}
-            />
+            <PublishedTimetableSection previewMode={previewMode} />
           ) : null}
 
           {activeSection === "attendance" ? (
