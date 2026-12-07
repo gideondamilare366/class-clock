@@ -451,6 +451,15 @@ begin
     raise exception 'Authentication is required' using errcode = '42501';
   end if;
 
+  if (
+    select count(*) from public.institution_memberships im
+    where im.user_id = actor_id
+      and im.role = 'student'
+      and im.status = 'active'
+  ) <> 1 then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
   select * into target
   from public.institution_memberships im
   where im.user_id = actor_id
