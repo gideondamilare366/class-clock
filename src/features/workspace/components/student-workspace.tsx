@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
+import { MagneticButton } from "@/components/ui/magnetic-button";
 import {
   EMPTY_WORKSPACE,
   WEEKDAYS,
@@ -553,9 +554,9 @@ function OverviewSection({
           <h1>{greeting}. <span>Let&apos;s make today count.</span></h1>
           <p className="heading-subtitle">{todayLabel || "Your academic day, organised."}</p>
         </div>
-        <button className="button button-primary" type="button" onClick={() => onNavigate("timetable")}>
+        <MagneticButton className="button button-primary" type="button" onClick={() => onNavigate("timetable")}>
           <span aria-hidden="true">＋</span> Add a class
-        </button>
+        </MagneticButton>
       </div>
 
       <div className="welcome-banner">
@@ -563,9 +564,9 @@ function OverviewSection({
           <span className="banner-kicker">A LITTLE MORE CLARITY. A LOT MORE CONTROL.</span>
           <h2>Your semester, in one place.</h2>
           <p>Keep your classes, courses and study plans organised so you can focus on what matters.</p>
-          <button className="banner-link" type="button" onClick={() => onNavigate("courses")}>
+          <MagneticButton className="banner-link" type="button" onClick={() => onNavigate("courses")}>
             Set up your courses <span aria-hidden="true">↗</span>
-          </button>
+          </MagneticButton>
         </div>
         <div className="banner-art" aria-hidden="true">
           <div className="art-circle art-circle-one" />
@@ -750,9 +751,9 @@ function TimetableSection({
           <h1>Your timetable<span>.</span></h1>
           <p className="heading-subtitle">Build a weekly view that works around your classes.</p>
         </div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}>
+        <MagneticButton className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}>
           <span aria-hidden="true">＋</span> Add class
-        </button>
+        </MagneticButton>
       </div>
 
       {isFormOpen ? (
@@ -770,7 +771,7 @@ function TimetableSection({
             <p className="form-hint">You need to add a course before creating a timetable entry. Open My courses to add one.</p>
           )}
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit" disabled={!courses.length}>Save class</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><MagneticButton className="button button-primary" type="submit" disabled={!courses.length}>Save class</MagneticButton></div>
         </form>
       ) : null}
 
@@ -861,7 +862,7 @@ function CoursesSection({
     <>
       <div className="page-heading">
         <div><p className="eyebrow">KNOW WHAT YOU&apos;RE WORKING TOWARDS</p><h1>My courses<span>.</span></h1><p className="heading-subtitle">Keep the details of your semester close.</p></div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add course</button>
+        <MagneticButton className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add course</MagneticButton>
       </div>
 
       {isFormOpen ? (
@@ -873,7 +874,7 @@ function CoursesSection({
             <label className="field-wide">Course title<input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Data Structures" /></label>
           </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Save course</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><MagneticButton className="button button-primary" type="submit">Save course</MagneticButton></div>
         </form>
       ) : null}
 
@@ -927,7 +928,7 @@ function PlannerSection({
     <>
       <div className="page-heading">
         <div><p className="eyebrow">TURN PLANS INTO PROGRESS</p><h1>Study planner<span>.</span></h1><p className="heading-subtitle">Keep track of assignments, revision and the next thing to do.</p></div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add task</button>
+        <MagneticButton className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add task</MagneticButton>
       </div>
 
       {isFormOpen ? (
@@ -938,7 +939,7 @@ function PlannerSection({
             <label>Due date<input required type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
           </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Add to planner</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><MagneticButton className="button button-primary" type="submit">Add to planner</MagneticButton></div>
         </form>
       ) : null}
 
@@ -1126,7 +1127,7 @@ function AttendanceSection({
                 </select>
               </label>
               {error ? <p className="form-error" role="alert">{error}</p> : null}
-              <button className="button button-primary" type="submit">Save attendance</button>
+              <MagneticButton className="button button-primary" type="submit">Save attendance</MagneticButton>
               <p className="form-hint">One record per class and date. Saving again updates the existing record instead of counting it twice.</p>
             </form>
           ) : (
@@ -1301,7 +1302,7 @@ function ExamSection({
               <label>Venue <span className="optional-label">Optional</span><input value={venue} onChange={(event) => setVenue(event.target.value)} placeholder="e.g. LT 2" maxLength={80} /></label>
               <label>Notes <span className="optional-label">Optional</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What should you remember?" rows={3} maxLength={500} /></label>
               {error ? <p className="form-error" role="alert">{error}</p> : null}
-              <button className="button button-primary" type="submit">Add exam</button>
+              <MagneticButton className="button button-primary" type="submit">Add exam</MagneticButton>
             </form>
           </section>
 
@@ -1442,10 +1443,10 @@ function FocusTimerSection({ hidden }: { hidden: boolean }) {
             <span>{isRunning ? "Timer running" : remainingSeconds === 0 ? "Session complete" : "Ready when you are"}</span>
           </div>
           <div className="focus-timer-actions">
-            {isRunning ? <button className="button button-primary" type="button" onClick={pauseTimer}>Pause</button> : (
-              <button className="button button-primary" type="button" onClick={remainingSeconds === 0 ? startNextMode : startTimer}>
+            {isRunning ? <MagneticButton className="button button-primary" type="button" onClick={pauseTimer}>Pause</MagneticButton> : (
+              <MagneticButton className="button button-primary" type="button" onClick={remainingSeconds === 0 ? startNextMode : startTimer}>
                 {remainingSeconds === 0 ? (mode === "focus" ? "Start break" : "Back to focus") : "Start"}
-              </button>
+              </MagneticButton>
             )}
             <button className="button button-secondary" type="button" onClick={resetTimer}>Reset</button>
           </div>
@@ -1523,7 +1524,7 @@ function HabitsSection({
           <form className="habit-form" onSubmit={handleSubmit}>
             <label>Habit name<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Review notes for 20 minutes" maxLength={80} required /></label>
             {error ? <p className="form-error" role="alert">{error}</p> : null}
-            <button className="button button-primary" type="submit">Add habit</button>
+            <MagneticButton className="button button-primary" type="submit">Add habit</MagneticButton>
           </form>
           <p className="form-hint">Keep habits specific and realistic. You can mark each one complete once per day.</p>
         </section>
