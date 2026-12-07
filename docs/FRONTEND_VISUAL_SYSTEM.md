@@ -46,3 +46,12 @@ The Admin console's existing server-side authorization, institution scope, MFA, 
 ## Release boundary
 
 This branch is a UI-only proposal. It must be reviewed and validated before merging into `integration/student-backend-frontend`. It must not be merged directly into `main` or deployed to production without the existing release gates.
+
+
+## Additional video-reference interactions (Student preview)
+
+- **3D hero parallax:** already implemented on the decorative clock illustration. It is limited to fine pointers, desktop widths and users who have not requested reduced motion.
+- **Magnetic / reactive primary actions:** already implemented with a 7px movement cap; touch and reduced-motion input remain static.
+- **Exploded timetable details:** expanding a class reveals its day, duration and venue as separate staggered detail surfaces. The existing keyboard/touch-operable disclosure remains the control; the animation is decorative and reduced-motion safe.
+- **Page-reacts spotlight:** the Student content surface responds subtly to desktop pointer position with a low-contrast ambient highlight. It is disabled on touch devices and for reduced-motion users.
+- Effects intentionally not added: liquid distortion, particle portraits, ASCII portraits, dither explosions, and decorative image galleries. They have no clear academic workflow benefit, would require image assets or add avoidable CPU/battery cost, and would make the student workspace noisier.
