@@ -85,12 +85,14 @@ revoke all on function private.can_view_class_for_timetable(uuid) from public, a
 grant execute on function private.can_view_class_for_timetable(uuid) to authenticated;
 
 drop policy if exists classes_read_member on public.classes;
+drop policy if exists classes_read_scoped on public.classes;
 drop policy if exists classes_read_scoped_timetable on public.classes;
 create policy classes_read_scoped_timetable
 on public.classes for select to authenticated
 using (private.can_view_class_for_timetable(id));
 
 drop policy if exists courses_read_member on public.courses;
+drop policy if exists courses_read_scoped on public.courses;
 drop policy if exists courses_read_scoped_timetable on public.courses;
 create policy courses_read_scoped_timetable
 on public.courses for select to authenticated
@@ -105,6 +107,7 @@ using (
 );
 
 drop policy if exists timetables_read_published_or_admin on public.timetables;
+drop policy if exists timetables_read_scoped on public.timetables;
 drop policy if exists timetables_read_scoped_timetable on public.timetables;
 create policy timetables_read_scoped_timetable
 on public.timetables for select to authenticated
@@ -138,6 +141,7 @@ using (
 );
 
 drop policy if exists timetable_entries_read_published_or_admin on public.timetable_entries;
+drop policy if exists timetable_entries_read_scoped on public.timetable_entries;
 drop policy if exists timetable_entries_read_scoped_timetable on public.timetable_entries;
 create policy timetable_entries_read_scoped_timetable
 on public.timetable_entries for select to authenticated
@@ -191,7 +195,8 @@ begin
     raise exception 'Timetable title must be between 3 and 120 characters' using errcode = '22023';
   end if;
 
-  if jsonb_typeof(p_entries) <> 'array'
+  if p_entries is null
+     or jsonb_typeof(p_entries) <> 'array'
      or jsonb_array_length(p_entries) < 1
      or jsonb_array_length(p_entries) > 200 then
     raise exception 'Provide between 1 and 200 timetable entries' using errcode = '22023';
