@@ -115,6 +115,18 @@ select is(
   'Verified student receives the Admin-assigned academic level'
 );
 
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
+select throws_ok(
+  $select public.student_select_department('73000000-0000-4000-8000-000000000001')$,
+  '42501',
+  'Department selection is unavailable for this membership',
+  'Verified student cannot change their department without Admin review'
+);
+
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+
 select lives_ok(
   $select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
