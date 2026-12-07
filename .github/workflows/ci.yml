@@ -1,7 +1,7 @@
 name: Class Clock frontend CI
 
 concurrency:
-  group: class-clock-ci-${{ github.event.pull_request.head.ref || github.ref }}
+  group: class-clock-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
