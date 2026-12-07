@@ -75,7 +75,7 @@ set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
 select is((select count(*)::int from public.classes), 0, 'Unverified student cannot see timetable classes');
 select lives_ok(
-  $select public.student_select_department('73000000-0000-4000-8000-000000000001')$,
+  $$select public.student_select_department('73000000-0000-4000-8000-000000000001')$$,
   'Pending student can select an active department during onboarding'
 );
 
@@ -83,7 +83,7 @@ set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select throws_ok(
-  $$select public.admin_create_timetable_draft(
+  $$$select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
     '74000000-0000-4000-8000-000000000001',
@@ -92,21 +92,21 @@ select throws_ok(
       {"course_code":"CSC301","course_title":"Algorithms","academic_level":"200","day_of_week":2,"starts_at":"09:00","ends_at":"10:00","venue":"Hall 3"},
       {"course_code":"CSC302","course_title":"Operating Systems","academic_level":"200","day_of_week":2,"starts_at":"09:30","ends_at":"10:30","venue":"Hall 4"}
     ]'::jsonb
-  )$$,
+  )$$$,
   '22023',
   'Timetable contains an overlapping cohort or venue booking',
   'Database rejects overlapping classes for the same academic level'
 );
 
 select lives_ok(
-  $select public.admin_verify_student_and_assign_cohort(
+  $$select public.admin_verify_student_and_assign_cohort(
     '75000000-0000-4000-8000-000000000004',
     true,
     'admin_roster_review',
     'Approved roster record TEST-2026-001',
     '73000000-0000-4000-8000-000000000001',
     '100'
-  )$,
+  )$$,
   'Admin verifies matric identity and assigns the cohort atomically'
 );
 select is(
@@ -118,7 +118,7 @@ select is(
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000004';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}';
 select throws_ok(
-  $select public.student_select_department('73000000-0000-4000-8000-000000000001')$,
+  $$select public.student_select_department('73000000-0000-4000-8000-000000000001')$$,
   '42501',
   'Department selection is unavailable for this membership',
   'Verified student cannot change their department without Admin review'
@@ -128,7 +128,7 @@ set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select lives_ok(
-  $select public.admin_create_timetable_draft(
+  $$select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
     '74000000-0000-4000-8000-000000000001',
@@ -136,7 +136,7 @@ select lives_ok(
     '[
       {"course_code":"CSC399","course_title":"Project Seminar","academic_level":"200","day_of_week":3,"starts_at":"12:00","ends_at":"13:00","venue":"Hall 5"}
     ]'::jsonb
-  )$$,
+  )$$$,
   'Admin can create a draft using the approved department, level and session'
 );
 
