@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Institution = { id: string; name: string };
 type Department = { id: string; institution_id: string; name: string };
@@ -65,7 +65,7 @@ export function TimetableWorkspace() {
     [data.sessions, institutionId],
   );
 
-  async function loadWorkspace() {
+  const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -82,9 +82,9 @@ export function TimetableWorkspace() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void loadWorkspace(); }, []);
+  useEffect(() => { void loadWorkspace(); }, [loadWorkspace]);
 
   function updateEntry(index: number, patch: Partial<EntryDraft>) {
     setEntries((current) => current.map((entry, itemIndex) => itemIndex === index ? { ...entry, ...patch } : entry));
