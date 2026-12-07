@@ -160,7 +160,7 @@ declare
   event_name text;
 begin
   if actor is null then
-    return coalesce(new, old);
+    return new;
   end if;
 
   if tg_op = 'INSERT' and new.status = 'draft' then
