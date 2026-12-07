@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       typeof row.course_code !== "string" || row.course_code.trim().length < 2 || row.course_code.trim().length > 24 ||
       typeof row.course_title !== "string" || row.course_title.trim().length < 2 || row.course_title.trim().length > 160 ||
       typeof row.academic_level !== "string" || !allowedLevels.has(row.academic_level) ||
-      typeof row.day_of_week !== "number" || !allowedDays.has(row.day_of_week) ||
+      typeof row.day_of_week !== "number" || !Number.isInteger(row.day_of_week) || !allowedDays.has(row.day_of_week) ||
       typeof row.starts_at !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.starts_at) ||
       typeof row.ends_at !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.ends_at) ||
       row.starts_at >= row.ends_at ||
