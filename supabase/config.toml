@@ -1,0 +1,28 @@
+project_id = "class-clock"
+
+[api]
+enabled = true
+port = 55431
+
+[db]
+port = 55432
+shadow_port = 55430
+
+[studio]
+enabled = true
+port = 55433
+
+[local_smtp]
+enabled = true
+port = 55434
+smtp_port = 55435
+pop3_port = 55436
+
+[analytics]
+enabled = true
+port = 55437
+vector_port = 55438
+
+[edge_runtime]
+enabled = true
+inspector_port = 8084

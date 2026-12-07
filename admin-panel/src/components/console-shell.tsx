@@ -43,14 +43,14 @@ export function ConsoleShell({ scope, children }: ConsoleShellProps) {
           <p className="scope-boundary">Separate role previews. Navigation does not grant access.</p>
           <div className="identity-row">
             <span className="identity-avatar">CC</span>
-            <span><strong>Console preview</strong><small>Not authenticated</small></span>
+            <span><strong>Console access</strong><small>Verified session required</small></span>
           </div>
         </div>
       </aside>
       <div className="main-column">
         <header className="topbar">
           <div className="topbar-context"><span>CLASS CLOCK</span><span className="context-divider">/</span><strong>{title}</strong></div>
-          <div className="topbar-state"><span className="state-dot" /> Architecture preview <span className="topbar-divider" /> Backend not connected</div>
+          <div className="topbar-state"><span className="state-dot" /> RBAC protected <span className="topbar-divider" /> Data workflows pending</div>
         </header>
         <main className="content">{children}</main>
         <footer className="footer"><span>CLASS CLOCK</span><span>Administration workspace · Foundation build</span></footer>
