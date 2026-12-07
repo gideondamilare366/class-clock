@@ -204,7 +204,2426 @@ begin
   if exists (
     select 1
     from jsonb_array_elements(p_entries) item(value)
-    where coalesce(value->>'course_code', '') !~ '^.{2,24}
+    where jsonb_typeof(value) is distinct from 'object'
+       or coalesce(value->>'course_code', '') !~ '^.{2,24}  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+       or coalesce(value->>'course_title', '') !~ '^.{2,160}  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+       or coalesce(value->>'academic_level', '') not in ('100','200','300','400','500','600')
+       or coalesce(value->>'day_of_week', '') !~ '^[0-6]  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+       or coalesce(value->>'starts_at', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+       or coalesce(value->>'ends_at', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+       or coalesce(value->>'venue', '') !~ '^.{0,120}  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+       or coalesce(value->>'lecturer_name', '') !~ '^.{0,120}  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = p_institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Department is unavailable' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.academic_sessions s
+    where s.id = p_academic_session_id
+      and s.institution_id = p_institution_id
+  ) then
+    raise exception 'Academic session is unavailable' using errcode = '22023';
+  end if;
+
+  -- Reject overlaps for the same cohort and room before writing any records.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
+    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
+      on a.ord < b.ord
+    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
+      and (
+        a.value->>'academic_level' = b.value->>'academic_level'
+        or (
+          nullif(btrim(a.value->>'venue'), '') is not null
+          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
+        )
+      )
+      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
+      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
+  ) then
+    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+  end if;
+
+  -- A venue cannot be double-booked by another department in the same
+  -- institution and academic session. The previous timetable for this same
+  -- department is excluded because publication replaces it atomically.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_entries) item(value)
+    join public.timetable_entries existing_entry
+      on existing_entry.institution_id = p_institution_id
+     and existing_entry.day_of_week = (item.value->>'day_of_week')::smallint
+     and existing_entry.venue is not null
+     and lower(btrim(existing_entry.venue)) = lower(btrim(item.value->>'venue'))
+     and existing_entry.starts_at < (item.value->>'ends_at')::time
+     and (item.value->>'starts_at')::time < existing_entry.ends_at
+    join public.timetables existing_timetable
+      on existing_timetable.id = existing_entry.timetable_id
+     and existing_timetable.institution_id = existing_entry.institution_id
+     and existing_timetable.academic_session_id = p_academic_session_id
+     and existing_timetable.department_id <> p_department_id
+     and existing_timetable.status = 'published'
+    where nullif(btrim(item.value->>'venue'), '') is not null
+  ) then
+    raise exception 'Venue is already booked by another department in this academic session' using errcode = '22023';
+  end if;
+
+  insert into public.timetables (
+    institution_id, title, academic_session_id, department_id, status, uploaded_by
+  ) values (
+    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
+  ) returning id into timetable_id;
+
+  for entry in select value from jsonb_array_elements(p_entries)
+  loop
+    course_code := upper(btrim(entry->>'course_code'));
+    course_title := btrim(entry->>'course_title');
+    level_code := entry->>'academic_level';
+    day_code := (entry->>'day_of_week')::smallint;
+    start_time := (entry->>'starts_at')::time;
+    end_time := (entry->>'ends_at')::time;
+    venue_name := nullif(btrim(entry->>'venue'), '');
+    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
+
+    if length(course_code) not between 2 and 24
+       or course_title is null or length(course_title) not between 2 and 160
+       or level_code not in ('100','200','300','400','500','600')
+       or day_code not between 0 and 6
+       or start_time >= end_time then
+      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
+    end if;
+
+    select c.id, c.department_id into course_id, class_id
+    from public.courses c
+    where c.institution_id = p_institution_id
+      and c.code = course_code
+    for update;
+
+    if course_id is not null and class_id is distinct from p_department_id then
+      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
+    end if;
+
+    if course_id is null then
+      insert into public.courses (institution_id, department_id, code, title)
+      values (p_institution_id, p_department_id, course_code, course_title)
+      returning id into course_id;
+    else
+      update public.courses
+      set title = course_title
+      where id = course_id and institution_id = p_institution_id;
+    end if;
+
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, lecturer_name, status, created_by
+    ) values (
+      p_institution_id, course_id, p_academic_session_id, p_department_id,
+      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+    )
+    on conflict (institution_id, course_id, academic_session_id, name)
+    do update set
+      academic_level = excluded.academic_level,
+      department_id = excluded.department_id,
+      lecturer_name = excluded.lecturer_name,
+      status = 'active'
+    returning id into class_id;
+
+    insert into public.timetable_entries (
+      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
+      venue, lecturer_name
+    ) values (
+      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
+      venue_name, lecturer
+    );
+  end loop;
+
+  return timetable_id;
+end;
+$function$;
+
+revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
+grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_publish_timetable(p_timetable_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  target_institution uuid;
+  target_department uuid;
+  target_session uuid;
+  actor_id uuid := (select auth.uid());
+begin
+  select t.institution_id, t.department_id, t.academic_session_id
+    into target_institution, target_department, target_session
+  from public.timetables t
+  where t.id = p_timetable_id;
+
+  if target_institution is null
+     or actor_id is null
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified institution Admin session is required' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.timetables t
+    join public.academic_sessions s
+      on s.id = t.academic_session_id
+     and s.institution_id = t.institution_id
+    where t.id = p_timetable_id
+      and t.status = 'draft'
+      and t.department_id is not null
+      and t.academic_session_id is not null
+      and s.is_current = true
+  ) then
+    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1 from public.timetable_entries te
+    where te.timetable_id = p_timetable_id
+  ) then
+    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Publishing a revised timetable atomically archives the previous published
+  -- version for this same institution, department and academic session.
+  update public.timetables
+  set status = 'archived'
+  where institution_id = target_institution
+    and department_id = target_department
+    and academic_session_id = target_session
+    and status = 'published'
+    and id <> p_timetable_id;
+
+  update public.timetables
+  set status = 'published',
+      published_by = actor_id,
+      published_at = now()
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+
+  if not found then
+    raise exception 'Timetable could not be published' using errcode = '40001';
+  end if;
+end;
+$function$;
+
+revoke all on function public.admin_publish_timetable(uuid) from public, anon;
+grant execute on function public.admin_publish_timetable(uuid) to authenticated;
+
+comment on column public.institution_memberships.academic_level is
+  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
+
+comment on column public.classes.academic_level is
+  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
+
+
+-- Students may choose their department during onboarding. Academic level is
+-- deliberately not self-selectable: an Admin assigns it when matric identity
+-- is verified against an institution-approved source.
+create or replace function public.student_select_department(p_department_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'Authentication is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.user_id = actor_id
+    and im.role = 'student'
+    and im.status = 'active'
+  for update;
+
+  if target.id is null or target.matric_verification_status = 'verified' then
+    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.departments d
+    where d.id = p_department_id
+      and d.institution_id = target.institution_id
+      and d.status = 'active'
+  ) then
+    raise exception 'Choose an active department in your institution' using errcode = '22023';
+  end if;
+
+  update public.institution_memberships
+  set department_id = p_department_id,
+      academic_level = null,
+      updated_at = now()
+  where id = target.id;
+
+  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+  values (
+    target.institution_id, actor_id, 'student.department_selected',
+    'institution_membership', target.id::text,
+    jsonb_build_object('department_id', p_department_id)
+  );
+end;
+$function$;
+
+revoke all on function public.student_select_department(uuid) from public, anon;
+grant execute on function public.student_select_department(uuid) to authenticated;
+
+-- Matric verification and cohort assignment are atomic. The Admin confirms
+-- the department and assigns the academic level; a student cannot promote
+-- their own membership into a different cohort.
+create or replace function public.admin_verify_student_and_assign_cohort(
+  p_membership_id uuid,
+  p_verified boolean,
+  p_method text,
+  p_evidence_reference text,
+  p_department_id uuid,
+  p_academic_level text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target public.institution_memberships%rowtype;
+begin
+  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
+    raise exception 'Administrator MFA is required' using errcode = '42501';
+  end if;
+
+  select * into target
+  from public.institution_memberships im
+  where im.id = p_membership_id
+  for update;
+
+  if target.id is null
+    or target.role <> 'student'
+    or target.status <> 'active'
+    or target.user_id = actor_id
+    or not private.is_institution_admin(target.institution_id) then
+    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
+  end if;
+
+  if p_verified then
+    if p_academic_level not in ('100','200','300','400','500','600')
+      or p_department_id is null
+      or not exists (
+        select 1 from public.departments d
+        where d.id = p_department_id
+          and d.institution_id = target.institution_id
+          and d.status = 'active'
+      ) then
+      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
+    end if;
+  end if;
+
+  perform public.verify_student_matric_number(
+    p_membership_id, p_verified, p_method, p_evidence_reference
+  );
+
+  if p_verified then
+    update public.institution_memberships
+    set department_id = p_department_id,
+        academic_level = p_academic_level,
+        updated_at = now()
+    where id = p_membership_id;
+
+    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+    values (
+      target.institution_id, actor_id, 'student.cohort_assigned',
+      'institution_membership', target.id::text,
+      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
+    );
+  end if;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
+
+  ) then
+    raise exception 'One or more timetable entries contain invalid fields' using errcode = '22023';
+  end if;
 
   if not exists (
     select 1 from public.departments d
@@ -550,2184 +2969,3 @@ end;
 $function$;
 
 revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-       or coalesce(value->>'course_title', '') !~ '^.{2,160}
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-       or coalesce(value->>'academic_level', '') not in ('100','200','300','400','500','600')
-       or coalesce(value->>'day_of_week', '') !~ '^[0-6]
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-       or coalesce(value->>'starts_at', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-       or coalesce(value->>'ends_at', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-       or coalesce(value->>'venue', '') !~ '^.{0,120}
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-       or coalesce(value->>'lecturer_name', '') !~ '^.{0,120}
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
-
-  ) then
-    raise exception 'One or more timetable entries contain invalid fields' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = p_institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Department is unavailable' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.academic_sessions s
-    where s.id = p_academic_session_id
-      and s.institution_id = p_institution_id
-  ) then
-    raise exception 'Academic session is unavailable' using errcode = '22023';
-  end if;
-
-  -- Reject overlaps for the same cohort and room before writing any records.
-  if exists (
-    select 1
-    from jsonb_array_elements(p_entries) with ordinality a(value, ord)
-    join jsonb_array_elements(p_entries) with ordinality b(value, ord)
-      on a.ord < b.ord
-    where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
-      and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
-      and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
-  ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
-  end if;
-
-  insert into public.timetables (
-    institution_id, title, academic_session_id, department_id, status, uploaded_by
-  ) values (
-    p_institution_id, btrim(p_title), p_academic_session_id, p_department_id, 'draft', actor_id
-  ) returning id into timetable_id;
-
-  for entry in select value from jsonb_array_elements(p_entries)
-  loop
-    course_code := upper(btrim(entry->>'course_code'));
-    course_title := btrim(entry->>'course_title');
-    level_code := entry->>'academic_level';
-    day_code := (entry->>'day_of_week')::smallint;
-    start_time := (entry->>'starts_at')::time;
-    end_time := (entry->>'ends_at')::time;
-    venue_name := nullif(btrim(entry->>'venue'), '');
-    lecturer := nullif(btrim(entry->>'lecturer_name'), '');
-
-    if length(course_code) not between 2 and 24
-       or course_title is null or length(course_title) not between 2 and 160
-       or level_code not in ('100','200','300','400','500','600')
-       or day_code not between 0 and 6
-       or start_time >= end_time then
-      raise exception 'One or more timetable entries contain invalid course, level, day or time data' using errcode = '22023';
-    end if;
-
-    select c.id, c.department_id into course_id, class_id
-    from public.courses c
-    where c.institution_id = p_institution_id
-      and c.code = course_code
-    for update;
-
-    if course_id is not null and class_id is distinct from p_department_id then
-      raise exception 'Course code % already belongs to another department', course_code using errcode = '22023';
-    end if;
-
-    if course_id is null then
-      insert into public.courses (institution_id, department_id, code, title)
-      values (p_institution_id, p_department_id, course_code, course_title)
-      returning id into course_id;
-    else
-      update public.courses
-      set title = course_title
-      where id = course_id and institution_id = p_institution_id;
-    end if;
-
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do update set
-      academic_level = excluded.academic_level,
-      department_id = excluded.department_id,
-      lecturer_name = excluded.lecturer_name,
-      status = 'active'
-    returning id into class_id;
-
-    insert into public.timetable_entries (
-      timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at,
-      venue, lecturer_name
-    ) values (
-      timetable_id, class_id, p_institution_id, day_code, start_time, end_time,
-      venue_name, lecturer
-    );
-  end loop;
-
-  return timetable_id;
-end;
-$function$;
-
-revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
-grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
-
-create or replace function public.admin_publish_timetable(p_timetable_id uuid)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
-declare
-  target_institution uuid;
-  actor_id uuid := (select auth.uid());
-begin
-  select t.institution_id into target_institution
-  from public.timetables t
-  where t.id = p_timetable_id;
-
-  if target_institution is null
-     or actor_id is null
-     or not private.is_institution_admin(target_institution) then
-    raise exception 'A verified institution Admin session is required' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.timetables t
-    join public.academic_sessions s
-      on s.id = t.academic_session_id
-     and s.institution_id = t.institution_id
-    where t.id = p_timetable_id
-      and t.status = 'draft'
-      and t.department_id is not null
-      and t.academic_session_id is not null
-      and s.is_current = true
-  ) then
-    raise exception 'Only a draft for the current academic session can be published' using errcode = '22023';
-  end if;
-
-  if not exists (
-    select 1 from public.timetable_entries te
-    where te.timetable_id = p_timetable_id
-  ) then
-    raise exception 'A timetable must contain entries before publication' using errcode = '22023';
-  end if;
-
-  update public.timetables
-  set status = 'published',
-      published_by = actor_id,
-      published_at = now()
-  where id = p_timetable_id
-    and institution_id = target_institution
-    and status = 'draft';
-
-  if not found then
-    raise exception 'Timetable could not be published' using errcode = '40001';
-  end if;
-end;
-$function$;
-
-revoke all on function public.admin_publish_timetable(uuid) from public, anon;
-grant execute on function public.admin_publish_timetable(uuid) to authenticated;
-
-comment on column public.institution_memberships.academic_level is
-  'Student cohort level code (100, 200, 300, 400, 500 or 600); set by authorized institution administration.';
-
-comment on column public.classes.academic_level is
-  'Academic level that owns this class offering; used with department and session to scope student timetable visibility.';
-
-
--- Students may choose their department during onboarding. Academic level is
--- deliberately not self-selectable: an Admin assigns it when matric identity
--- is verified against an institution-approved source.
-create or replace function public.student_select_department(p_department_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null then
-    raise exception 'Authentication is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.user_id = actor_id
-    and im.role = 'student'
-    and im.status = 'active'
-  for update;
-
-  if target.id is null or target.matric_verification_status = 'verified' then
-    raise exception 'Department selection is unavailable for this membership' using errcode = '42501';
-  end if;
-
-  if not exists (
-    select 1 from public.departments d
-    where d.id = p_department_id
-      and d.institution_id = target.institution_id
-      and d.status = 'active'
-  ) then
-    raise exception 'Choose an active department in your institution' using errcode = '22023';
-  end if;
-
-  update public.institution_memberships
-  set department_id = p_department_id,
-      academic_level = null,
-      updated_at = now()
-  where id = target.id;
-
-  insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-  values (
-    target.institution_id, actor_id, 'student.department_selected',
-    'institution_membership', target.id::text,
-    jsonb_build_object('department_id', p_department_id)
-  );
-end;
-$function$;
-
-revoke all on function public.student_select_department(uuid) from public, anon;
-grant execute on function public.student_select_department(uuid) to authenticated;
-
--- Matric verification and cohort assignment are atomic. The Admin confirms
--- the department and assigns the academic level; a student cannot promote
--- their own membership into a different cohort.
-create or replace function public.admin_verify_student_and_assign_cohort(
-  p_membership_id uuid,
-  p_verified boolean,
-  p_method text,
-  p_evidence_reference text,
-  p_department_id uuid,
-  p_academic_level text
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  actor_id uuid := (select auth.uid());
-  target public.institution_memberships%rowtype;
-begin
-  if actor_id is null or (select auth.jwt() ->> 'aal') <> 'aal2' then
-    raise exception 'Administrator MFA is required' using errcode = '42501';
-  end if;
-
-  select * into target
-  from public.institution_memberships im
-  where im.id = p_membership_id
-  for update;
-
-  if target.id is null
-    or target.role <> 'student'
-    or target.status <> 'active'
-    or target.user_id = actor_id
-    or not private.is_institution_admin(target.institution_id) then
-    raise exception 'Membership is unavailable for cohort assignment' using errcode = '42501';
-  end if;
-
-  if p_verified then
-    if p_academic_level not in ('100','200','300','400','500','600')
-      or p_department_id is null
-      or not exists (
-        select 1 from public.departments d
-        where d.id = p_department_id
-          and d.institution_id = target.institution_id
-          and d.status = 'active'
-      ) then
-      raise exception 'A valid department and academic level are required for verification' using errcode = '22023';
-    end if;
-  end if;
-
-  perform public.verify_student_matric_number(
-    p_membership_id, p_verified, p_method, p_evidence_reference
-  );
-
-  if p_verified then
-    update public.institution_memberships
-    set department_id = p_department_id,
-        academic_level = p_academic_level,
-        updated_at = now()
-    where id = p_membership_id;
-
-    insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
-    values (
-      target.institution_id, actor_id, 'student.cohort_assigned',
-      'institution_membership', target.id::text,
-      jsonb_build_object('department_id', p_department_id, 'academic_level', p_academic_level)
-    );
-  end if;
-
-  return true;
-end;
-$function$;
-
-revoke all on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) from public, anon;
-grant execute on function public.admin_verify_student_and_assign_cohort(uuid, boolean, text, text, uuid, text) to authenticated;
