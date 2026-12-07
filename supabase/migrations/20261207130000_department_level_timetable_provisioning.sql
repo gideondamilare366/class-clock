@@ -413,6 +413,9 @@ begin
       where c.institution_id = p_institution_id
         and c.course_id = course_id
         and c.academic_session_id = p_academic_session_id
+        and c.department_id = p_department_id
+        and c.academic_level = level_code
+        and c.status = 'active'
         and c.name = course_code || ' - ' || level_code || ' Level';
 
       if class_id is null then
