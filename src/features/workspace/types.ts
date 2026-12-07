@@ -14,6 +14,9 @@ export type ClassSession = {
   startTime: string;
   endTime: string;
   room: string;
+  classId?: string;
+  source?: "official" | "personal";
+  occurrenceKey?: string;
 };
 
 export type StudyTask = {
@@ -31,6 +34,25 @@ export type AttendanceRecord = {
   courseId: string;
   date: string;
   status: AttendanceStatus;
+  classId?: string;
+  source?: "official" | "personal";
+  occurrenceKey?: string;
+};
+
+export type PublishedTimetableEntry = {
+  id: string;
+  classId: string;
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  academicLevel: string;
+  dayOfWeek: number;
+  startsAt: string;
+  endsAt: string;
+  venue: string | null;
+  lecturerName: string | null;
+  timetableTitle: string;
+  academicSession: string;
 };
 
 export type Exam = {
@@ -54,6 +76,8 @@ export type StudentWorkspaceData = {
   sessions: ClassSession[];
   tasks: StudyTask[];
   attendance: AttendanceRecord[];
+  attendanceTarget?: number;
+  courseAttendanceTargets?: Record<string, number>;
   exams: Exam[];
   habits: Habit[];
 };
@@ -83,6 +107,8 @@ export const EMPTY_WORKSPACE: StudentWorkspaceData = {
   sessions: [],
   tasks: [],
   attendance: [],
+  attendanceTarget: 75,
+  courseAttendanceTargets: {},
   exams: [],
   habits: [],
 };
