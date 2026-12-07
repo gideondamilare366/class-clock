@@ -108,8 +108,13 @@ export async function POST(request: NextRequest) {
     }
     const { error } = await rpc.rpc("admin_publish_timetable", { p_timetable_id: body.timetableId });
     if (error) {
+      const message = error.code === "42501"
+        ? "You are not authorized to publish this timetable."
+        : error.code === "22023"
+          ? "The timetable cannot be published because its entries or room bookings conflict."
+          : "Timetable publication failed. Refresh the workspace and try again.";
       return NextResponse.json(
-        { error: error.code === "42501" ? "You are not authorized to publish this timetable." : error.message || "Timetable publication failed." },
+        { error: message },
         { status: error.code === "42501" ? 403 : 409, headers: PRIVATE_HEADERS },
       );
     }
@@ -157,8 +162,13 @@ export async function POST(request: NextRequest) {
   });
 
   if (error || typeof data !== "string") {
+    const message = error?.code === "42501"
+      ? "You are not authorized to create this timetable."
+      : error?.code === "22023"
+        ? "The draft contains invalid course, cohort, time or room-booking details."
+        : "The timetable draft could not be created. Refresh the workspace and try again.";
     return NextResponse.json(
-      { error: error?.code === "42501" ? "You are not authorized to create this timetable." : error?.message || "The timetable draft could not be created." },
+      { error: message },
       { status: error?.code === "42501" ? 403 : 409, headers: PRIVATE_HEADERS },
     );
   }
