@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(43);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -250,6 +250,41 @@ select is(
       and entity_id = (select id::text from public.timetables where title = 'Overlapping test draft')),
   1,
   'Department conflict confirmation is recorded in the audit log'
+);
+-- A privileged entry mutation invalidates a previous conflict review.
+reset role;
+insert into public.timetable_entries (
+  timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at, venue
+) values (
+  (select id from public.timetables where title = 'Overlapping test draft' limit 1),
+  '77000000-0000-4000-8000-000000000002',
+  '72000000-0000-4000-8000-000000000001',
+  2, '09:15', '09:45', 'Hall 6'
+);
+set local role authenticated;
+select is(
+  (select conflict_reviewed_at is null from public.timetables where title = 'Overlapping test draft'),
+  true,
+  'Changing draft entries clears the previous department conflict confirmation'
+);
+select throws_ok(
+  $$select public.admin_publish_timetable((select id from public.timetables where title = 'Overlapping test draft' limit 1))$$,
+  '22023',
+  'Cohort timetable conflicts require department confirmation before publication',
+  'A changed timetable cannot use a stale conflict confirmation'
+);
+reset role;
+delete from public.timetable_entries
+where timetable_id = (select id from public.timetables where title = 'Overlapping test draft' limit 1)
+  and starts_at = '09:15'
+  and venue = 'Hall 6';
+set local role authenticated;
+select lives_ok(
+  $$select public.admin_confirm_timetable_conflicts(
+    (select id from public.timetables where title = 'Overlapping test draft' limit 1),
+    'Department rechecked the final schedule and confirmed separate course groups.'
+  )$$,
+  'Admin can reconfirm overlaps after the timetable entries change'
 );
 select lives_ok(
   $$select public.admin_publish_timetable((select id from public.timetables where title = 'Overlapping test draft' limit 1))$$,
