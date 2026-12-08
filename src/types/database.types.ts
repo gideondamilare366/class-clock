@@ -343,9 +343,6 @@ export type Database = {
         Row: {
           academic_level: string | null
           created_at: string
-          conflict_reviewed_at: string | null
-          conflict_reviewed_by: string | null
-          conflict_review_note: string | null
           department_id: string | null
           id: string
           institution_id: string
@@ -365,9 +362,6 @@ export type Database = {
         Insert: {
           academic_level?: string | null
           created_at?: string
-          conflict_reviewed_at?: string | null
-          conflict_reviewed_by?: string | null
-          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id: string
@@ -386,9 +380,6 @@ export type Database = {
         Update: {
           academic_level?: string | null
           created_at?: string
-          conflict_reviewed_at?: string | null
-          conflict_reviewed_by?: string | null
-          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id?: string
@@ -908,6 +899,9 @@ export type Database = {
         Row: {
           academic_session_id: string | null
           created_at: string
+          conflict_reviewed_at: string | null
+          conflict_reviewed_by: string | null
+          conflict_review_note: string | null
           department_id: string | null
           id: string
           institution_id: string
@@ -923,6 +917,9 @@ export type Database = {
         Insert: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id: string
