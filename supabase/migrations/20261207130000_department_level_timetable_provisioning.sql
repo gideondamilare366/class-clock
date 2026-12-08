@@ -547,10 +547,76 @@ begin
   end if;
 
   if not exists (
+    select 1 from public.departments d
+    where d.id = target_department
+      and d.institution_id = target_institution
+      and d.status = 'active'
+  ) then
+    raise exception 'Only an active department timetable can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
     select 1 from public.timetable_entries te
     where te.timetable_id = p_timetable_id
   ) then
     raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Revalidate entry ownership at publication time. This protects the release
+  -- boundary even if a privileged editor changes rows after draft creation.
+  if exists (
+    select 1
+    from public.timetable_entries te
+    left join public.classes c
+      on c.id = te.class_id
+     and c.institution_id = te.institution_id
+    where te.timetable_id = p_timetable_id
+      and (
+        c.id is null
+        or te.institution_id <> target_institution
+        or c.department_id <> target_department
+        or c.academic_session_id <> target_session
+        or c.status <> 'active'
+        or c.academic_level is null
+      )
+  ) then
+    raise exception 'Timetable entries do not match the department, institution and session' using errcode = '22023';
+  end if;
+
+  -- Draft rows are rechecked for same-level clashes before publication.
+  if exists (
+    select 1
+    from public.timetable_entries a
+    join public.timetable_entries b
+      on b.timetable_id = a.timetable_id
+     and b.id > a.id
+     and b.day_of_week = a.day_of_week
+     and a.starts_at < b.ends_at
+     and b.starts_at < a.ends_at
+    join public.classes ca on ca.id = a.class_id and ca.institution_id = a.institution_id
+    join public.classes cb on cb.id = b.class_id and cb.institution_id = b.institution_id
+    where a.timetable_id = p_timetable_id
+      and ca.academic_level = cb.academic_level
+  ) then
+    raise exception 'Timetable contains overlapping classes for the same academic level' using errcode = '22023';
+  end if;
+
+  -- Draft rows are also rechecked for internal room double-bookings.
+  if exists (
+    select 1
+    from public.timetable_entries a
+    join public.timetable_entries b
+      on b.timetable_id = a.timetable_id
+     and b.id > a.id
+     and b.day_of_week = a.day_of_week
+     and lower(btrim(a.venue)) = lower(btrim(b.venue))
+     and a.starts_at < b.ends_at
+     and b.starts_at < a.ends_at
+    where a.timetable_id = p_timetable_id
+      and nullif(btrim(a.venue), '') is not null
+      and nullif(btrim(b.venue), '') is not null
+  ) then
+    raise exception 'Timetable contains overlapping room bookings' using errcode = '22023';
   end if;
 
   -- Recheck room bookings at publication time. Two departments may have
