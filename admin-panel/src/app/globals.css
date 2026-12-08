@@ -404,3 +404,23 @@ a:focus-visible, button:focus-visible { outline-color: #9c91ff; }
 .status-pill.published{border-color:#2c685a;color:#9de2ca}
 @media(max-width:900px){.timetable-entry .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.timetable-form .form-grid,.timetable-entry .form-grid{grid-template-columns:1fr}.timetable-submit-row,.timetable-list-item{align-items:stretch;flex-direction:column}.timetable-list-action{justify-content:space-between}.timetable-entry{padding:11px}}
+
+.timetable-import-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1rem;
+  margin: 1rem 0 1.25rem;
+  border: 1px dashed var(--line, #cbd5e1);
+  border-radius: 14px;
+  background: var(--surface-muted, #f8fafc);
+}
+.timetable-import-panel p { margin: .35rem 0; }
+.timetable-import-panel small { display: block; line-height: 1.5; opacity: .75; }
+.timetable-import-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.timetable-import-actions input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+@media (max-width: 680px) {
+  .timetable-import-panel { align-items: stretch; flex-direction: column; }
+  .timetable-import-actions { align-items: stretch; flex-direction: column; }
+}
