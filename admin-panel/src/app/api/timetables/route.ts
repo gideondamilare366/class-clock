@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
     }
     const { data: timetable, error: timetableError } = await context.supabase
       .from("timetables")
-      .select("id,institution_id,title,status,department_id,academic_session_id,created_at,published_at")
+      .select("id,institution_id,title,status,department_id,academic_session_id,created_at,published_at,conflict_reviewed_at,conflict_review_note")
       .eq("id", requestedTimetableId)
       .in("institution_id", ids)
       .maybeSingle();
@@ -157,6 +157,26 @@ export async function POST(request: NextRequest) {
   const rpc = context.supabase as unknown as {
     rpc(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: { code?: string; message: string } | null }>;
   };
+
+  if (body.action === "confirm_conflicts") {
+    if (!isUuid(body.timetableId) || typeof body.reviewNote !== "string" ||
+        body.reviewNote.trim().length < 10 || body.reviewNote.trim().length > 500) {
+      return NextResponse.json({ error: "Provide a timetable and a 10–500 character department confirmation note." }, { status: 400, headers: PRIVATE_HEADERS });
+    }
+    const { error } = await rpc.rpc("admin_confirm_timetable_conflicts", {
+      p_timetable_id: body.timetableId,
+      p_review_note: body.reviewNote.trim(),
+    });
+    if (error) {
+      const message = error.code === "42501"
+        ? "You are not authorized to confirm timetable conflicts."
+        : error.code === "22023"
+          ? "The timetable no longer has a confirmable overlap, or the review note is invalid."
+          : "Conflict confirmation could not be saved. Refresh the timetable and try again.";
+      return NextResponse.json({ error: message }, { status: error.code === "42501" ? 403 : 409, headers: PRIVATE_HEADERS });
+    }
+    return NextResponse.json({ conflictsReviewed: true, timetableId: body.timetableId }, { headers: PRIVATE_HEADERS });
+  }
 
   if (body.action === "publish") {
     if (!isUuid(body.timetableId)) {
