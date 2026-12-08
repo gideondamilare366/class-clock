@@ -105,7 +105,7 @@ export async function GET() {
     const timetable = timetableById.get(entry.timetable_id);
     const session = timetable?.academic_session_id ? sessionById.get(timetable.academic_session_id) : null;
     if (!classRecord || !course || !timetable || !session || !session.is_current) return [];
-    if (classRecord.academic_level !== membership.academic_level) return [];
+    if (!classRecord.academic_level || classRecord.academic_level !== membership.academic_level) return [];
     return [{
       id: entry.id,
       courseCode: course.code,
