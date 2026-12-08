@@ -141,9 +141,9 @@ export function parseCourseCatalogueCsv(input) {
       }
       if (!LEVELS.has(values.academic_level)) throw new Error(`Course row ${rowNumber}: academic_level must be 100, 200, 300, 400, 500 or 600.`);
       if (scheduleCode.length < 2 || scheduleCode.length > 40) throw new Error(`Course row ${rowNumber}: schedule_code must be 2–40 characters.`);
-      const key = courseCode.replace(/\s+/g, " ");
+      const key = courseCode.replace(/\s+/g, "");
       if (seen.has(key)) throw new Error(`Course row ${rowNumber}: duplicate course code ${courseCode}.`);
-      const scheduleKey = scheduleCode.replace(/\s+/g, " ");
+      const scheduleKey = scheduleCode.replace(/\s+/g, "");
       if (seenScheduleCodes.has(scheduleKey)) throw new Error(`Course row ${rowNumber}: schedule_code ${scheduleCode} maps to more than one course.`);
       seen.add(key);
       seenScheduleCodes.add(scheduleKey);
@@ -197,7 +197,7 @@ export function parseMasterScheduleCsv(input) {
 export function matchCourseCatalogueToSchedule(courses, schedule) {
   const scheduleByCode = new Map();
   for (const item of schedule) {
-    const key = item.course_code.toUpperCase().replace(/\s+/g, " ").trim();
+    const key = item.course_code.toUpperCase().replace(/\s+/g, "").trim();
     const rows = scheduleByCode.get(key) ?? [];
     rows.push(item);
     scheduleByCode.set(key, rows);
@@ -206,7 +206,7 @@ export function matchCourseCatalogueToSchedule(courses, schedule) {
   const entries = [];
   const coursesWithoutSchedule = [];
   for (const course of courses) {
-    const key = course.schedule_code.toUpperCase().replace(/\s+/g, " ").trim();
+    const key = course.schedule_code.toUpperCase().replace(/\s+/g, "").trim();
     const rows = scheduleByCode.get(key) ?? [];
     if (!rows.length) {
       coursesWithoutSchedule.push(course.course_code);
