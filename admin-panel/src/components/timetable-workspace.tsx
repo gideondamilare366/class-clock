@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { parseTimetableCsv } from "../lib/timetable-csv.mjs";
 
 type Institution = { id: string; name: string };
 type Department = { id: string; institution_id: string; name: string };
@@ -47,6 +48,7 @@ const DAYS = [
   { value: 0, label: "Sunday" },
 ];
 
+const CSV_TEMPLATE = "data:text/csv;charset=utf-8,course_code%2Ccourse_title%2Cacademic_level%2Cday_of_week%2Cstarts_at%2Cends_at%2Cvenue%2Clecturer_name%0ACSC201%2CExample%20Course%2C200%2CMonday%2C08%3A00%2C09%3A00%2CHall%201%2C";
 const emptyEntry = (): EntryDraft => ({
   course_code: "",
   course_title: "",
@@ -140,15 +142,15 @@ export function TimetableWorkspace() {
     setEntries((current) => current.map((entry, itemIndex) => itemIndex === index ? { ...entry, ...patch } : entry));
   }
 
-  function validateEntries() {
-    for (const entry of entries) {
+  function validateEntries(candidate: EntryDraft[] = entries) {
+    for (const entry of candidate) {
       if (!entry.course_code.trim() || !entry.course_title.trim()) return "Every timetable entry needs a course code and title.";
       if (entry.starts_at >= entry.ends_at) return "End time must be later than start time.";
     }
-    for (let first = 0; first < entries.length; first += 1) {
-      for (let second = first + 1; second < entries.length; second += 1) {
-        const a = entries[first];
-        const b = entries[second];
+    for (let first = 0; first < candidate.length; first += 1) {
+      for (let second = first + 1; second < candidate.length; second += 1) {
+        const a = candidate[first];
+        const b = candidate[second];
         const overlaps = a.day_of_week === b.day_of_week && a.starts_at < b.ends_at && b.starts_at < a.ends_at;
         const sameCohort = a.academic_level === b.academic_level;
         const sameVenue = a.venue.trim() && b.venue.trim() && a.venue.trim().toLowerCase() === b.venue.trim().toLowerCase();
@@ -160,6 +162,27 @@ export function TimetableWorkspace() {
       }
     }
     return "";
+  }
+
+  async function importCsv(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    setNotice("");
+    setError("");
+    try {
+      if (file.size > 96 * 1024) throw new Error("The CSV file exceeds the 96 KB import limit.");
+      const parsed = parseTimetableCsv(await file.text());
+      if (!parsed.ok) throw new Error(parsed.error);
+      const importedEntries = parsed.entries;
+      const conflict = validateEntries(importedEntries);
+      if (conflict) throw new Error(conflict);
+      setEntries(importedEntries);
+      setNotice(`${importedEntries.length} entries imported. Check the department and academic session, then review every row before saving the draft.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The timetable CSV could not be imported.");
+    } finally {
+      event.currentTarget.value = "";
+    }
   }
 
   async function createDraft(event: FormEvent<HTMLFormElement>) {
@@ -286,6 +309,21 @@ export function TimetableWorkspace() {
             <div className="panel-heading timetable-entry-heading">
               <div><p className="eyebrow">STEP 02</p><h2>Course and class entries</h2></div>
               <button type="button" className="secondary-button" onClick={() => setEntries((current) => [...current, emptyEntry()])}>+ Add course</button>
+            </div>
+
+            <div className="timetable-import-panel">
+              <div>
+                <strong>Bulk import timetable rows</strong>
+                <p>Upload a CSV prepared from the approved departmental course list and university timetable. Import fills the draft form only; it never publishes a schedule.</p>
+                <small>Required columns: course_code, course_title, academic_level, day_of_week, starts_at, ends_at, venue. Optional: lecturer_name. Maximum 200 rows and 96 KB.</small>
+              </div>
+              <div className="timetable-import-actions">
+                <label className="secondary-button">
+                  Import CSV
+                  <input type="file" accept=".csv,text/csv" onChange={(event) => void importCsv(event)} disabled={saving || loading} />
+                </label>
+                <a className="text-button" href={CSV_TEMPLATE} download="class-clock-timetable-template.csv">Download template</a>
+              </div>
             </div>
 
             {entries.map((entry, index) => (
