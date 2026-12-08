@@ -267,8 +267,9 @@ select is(
   'Timetable draft creation is audit-logged with the authenticated Admin actor'
 );
 
+set local app.test_debug_timetable_class_insert = 'on';
 select lives_ok(
-  $$select public.admin_create_timetable_draft(
+  $select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
     '74000000-0000-4000-8000-000000000001',
@@ -280,6 +281,7 @@ select lives_ok(
   )$$,
   'Admin can save a draft containing a same-level overlap for group review'
 );
+set local app.test_debug_timetable_class_insert = 'off';
 select throws_ok(
   $$select public.admin_publish_timetable((select id from public.timetables where title = 'Overlapping test draft' limit 1))$$,
   '22023',
