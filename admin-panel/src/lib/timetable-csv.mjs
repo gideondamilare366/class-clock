@@ -9,6 +9,7 @@ function readCsv(source) {
   let row = [];
   let field = "";
   let quoted = false;
+  let afterQuote = false;
   for (let index = 0; index < source.length; index += 1) {
     const char = source[index];
     if (quoted) {
@@ -17,12 +18,28 @@ function readCsv(source) {
         index += 1;
       } else if (char === '"') {
         quoted = false;
+        afterQuote = true;
       } else {
         field += char;
       }
       continue;
     }
-    if (char === '"' && field.length === 0) {
+    if (afterQuote) {
+      if (char === ",") {
+        row.push(field);
+        field = "";
+        afterQuote = false;
+      } else if (char === "\n" || char === "\r") {
+        if (char === "\r" && source[index + 1] === "\n") index += 1;
+        row.push(field);
+        if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+        row = [];
+        field = "";
+        afterQuote = false;
+      } else {
+        throw new Error("Unexpected characters after a closing CSV quote.");
+      }
+    } else if (char === '"' && field.length === 0) {
       quoted = true;
     } else if (char === ",") {
       row.push(field);
