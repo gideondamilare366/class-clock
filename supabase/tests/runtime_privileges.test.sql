@@ -168,7 +168,7 @@ select ok(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and p.proname not in ('register_student_membership', 'verify_student_matric_number', 'admin_create_timetable_draft', 'admin_publish_timetable', 'student_select_department', 'admin_verify_student_and_assign_cohort')
+      and p.proname not in ('register_student_membership', 'verify_student_matric_number', 'admin_create_timetable_draft', 'admin_publish_timetable', 'student_select_department', 'admin_verify_student_and_assign_cohort', 'admin_confirm_timetable_conflicts')
   ),
   'authenticated can execute no unapproved public function'
 );
