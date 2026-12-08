@@ -88,7 +88,7 @@ export function parseTimetableCsv(input) {
       if (courseCode.length < 2 || courseCode.length > 24) throw new Error(`Row ${rowNumber}: course_code must be 2–24 characters.`);
       if (courseTitle.length < 2 || courseTitle.length > 160) throw new Error(`Row ${rowNumber}: course_title must be 2–160 characters.`);
       if (!LEVELS.has(academicLevel)) throw new Error(`Row ${rowNumber}: academic_level must be 100, 200, 300, 400, 500 or 600.`);
-      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startsAt) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(endsAt) || startsAt >= endsAt) {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startsAt) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endsAt) || startsAt >= endsAt) {
         throw new Error(`Row ${rowNumber}: provide valid 24-hour start/end times, with end after start.`);
       }
       if (values.venue.length > 120 || (values.lecturer_name ?? "").length > 120) {
