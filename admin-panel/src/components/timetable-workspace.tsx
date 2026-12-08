@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { parseTimetableCsv } from "../lib/timetable-csv.mjs";
+import { parseTimetableCsv, parseCourseCatalogueCsv, parseMasterScheduleCsv, matchCourseCatalogueToSchedule, type CourseCatalogueEntry, type MasterScheduleEntry } from "../lib/timetable-csv.mjs";
 
 type Institution = { id: string; name: string };
 type Department = { id: string; institution_id: string; name: string };
@@ -64,6 +64,8 @@ const DAYS = [
 ];
 
 const CSV_TEMPLATE = "data:text/csv;charset=utf-8,course_code%2Ccourse_title%2Cacademic_level%2Cday_of_week%2Cstarts_at%2Cends_at%2Cvenue%2Clecturer_name%0ACSC201%2CExample%20Course%2C200%2CMonday%2C08%3A00%2C09%3A00%2CHall%201%2C";
+const COURSE_CATALOGUE_TEMPLATE = "data:text/csv;charset=utf-8,course_code%2Ccourse_title%2Cacademic_level%2Cschedule_code%0ACSC201%2CExample%20Course%2C200%2CCSC201";
+const MASTER_SCHEDULE_TEMPLATE = "data:text/csv;charset=utf-8,course_code%2Cday_of_week%2Cstarts_at%2Cends_at%2Cvenue%2Clecturer_name%0ACSC201%2CMonday%2C08%3A00%2C09%3A00%2CHall%201%2C";
 function findCohortConflicts(entries: ConflictCandidate[]): CohortConflict[] {
   const conflicts: CohortConflict[] = [];
   for (let first = 0; first < entries.length; first += 1) {
@@ -111,6 +113,9 @@ export function TimetableWorkspace() {
   const [preview, setPreview] = useState<TimetablePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [conflictReviewNote, setConflictReviewNote] = useState("");
+  const [courseCatalogue, setCourseCatalogue] = useState<CourseCatalogueEntry[]>([]);
+  const [masterSchedule, setMasterSchedule] = useState<MasterScheduleEntry[]>([]);
+  const [mappingSummary, setMappingSummary] = useState<string[]>([]);
 
   const departments = useMemo(
     () => data.departments.filter((item) => item.institution_id === institutionId),
@@ -198,6 +203,79 @@ export function TimetableWorkspace() {
       }
     }
     return "";
+  }
+
+  async function importCourseCatalogue(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setError("");
+    setNotice("");
+    setMappingSummary([]);
+    try {
+      if (file.size > 96 * 1024) throw new Error("The course catalogue exceeds the 96 KB limit.");
+      const parsed = parseCourseCatalogueCsv(await file.text());
+      if (!parsed.ok) throw new Error(parsed.error);
+      setCourseCatalogue(parsed.courses);
+      setNotice(`Loaded ${parsed.courses.length} department course codes. Upload the master timetable to match them.`);
+    } catch (cause) {
+      setCourseCatalogue([]);
+      setError(cause instanceof Error ? cause.message : "The course catalogue could not be imported.");
+    } finally {
+      input.value = "";
+    }
+  }
+
+  async function importMasterSchedule(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setError("");
+    setNotice("");
+    setMappingSummary([]);
+    try {
+      if (file.size > 96 * 1024) throw new Error("The master timetable exceeds the 96 KB limit.");
+      const parsed = parseMasterScheduleCsv(await file.text());
+      if (!parsed.ok) throw new Error(parsed.error);
+      setMasterSchedule(parsed.schedule);
+      setNotice(`Loaded ${parsed.schedule.length} university timetable rows. Match them against the selected department's course list.`);
+    } catch (cause) {
+      setMasterSchedule([]);
+      setError(cause instanceof Error ? cause.message : "The master timetable could not be imported.");
+    } finally {
+      input.value = "";
+    }
+  }
+
+  function matchCourseSchedule() {
+    setError("");
+    setNotice("");
+    setMappingSummary([]);
+    if (!institutionId || !departmentId || !sessionId) {
+      setError("Select an institution, department and academic session before matching course codes.");
+      return;
+    }
+    if (!courseCatalogue.length || !masterSchedule.length) {
+      setError("Import both the department course catalogue and the university master timetable first.");
+      return;
+    }
+    const matched = matchCourseCatalogueToSchedule(courseCatalogue, masterSchedule);
+    if (!matched.entries.length) {
+      setError("No course codes matched the master timetable. Check the codes and any explicit schedule_code aliases.");
+      return;
+    }
+    const conflict = validateEntries(matched.entries);
+    if (conflict) {
+      setError(conflict);
+      return;
+    }
+    setEntries(matched.entries);
+    const summary = [
+      ...matched.coursesWithoutSchedule.map((code) => `No timetable slot found for ${code}.`),
+      ...matched.scheduleCodesNotInCatalogue.map((code) => `Ignored ${code}: it is not in the selected department's course catalogue.`),
+    ];
+    setMappingSummary(summary);
+    setNotice(`Matched ${matched.entries.length} timetable entries from ${courseCatalogue.length} department course codes. Review the levels, times and venues before saving.`);
   }
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
@@ -383,7 +461,30 @@ export function TimetableWorkspace() {
 
             <div className="timetable-import-panel">
               <div>
-                <strong>Bulk import timetable rows</strong>
+                <strong>Automatic course-code matching</strong>
+                <p>Upload the selected department's course-code list and the university master timetable separately. Class Clock matches exact course codes, then assigns each matched slot to the level in the department list.</p>
+                <small>Course list: course_code, course_title, academic_level; optional schedule_code for an explicit alias. Master timetable: course_code, day_of_week, starts_at, ends_at, venue; optional lecturer_name. Each file: maximum 200 rows and 96 KB. No fuzzy matching.</small>
+                <p>{courseCatalogue.length} course codes loaded · {masterSchedule.length} master schedule rows loaded</p>
+                {mappingSummary.length ? <ul>{mappingSummary.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}
+              </div>
+              <div className="timetable-import-actions">
+                <label className="secondary-button">
+                  Import course list
+                  <input type="file" accept=".csv,text/csv" onChange={(event) => void importCourseCatalogue(event)} disabled={saving || loading} />
+                </label>
+                <a className="text-button" href={COURSE_CATALOGUE_TEMPLATE} download="class-clock-course-catalogue-template.csv">Course list template</a>
+                <label className="secondary-button">
+                  Import master timetable
+                  <input type="file" accept=".csv,text/csv" onChange={(event) => void importMasterSchedule(event)} disabled={saving || loading} />
+                </label>
+                <a className="text-button" href={MASTER_SCHEDULE_TEMPLATE} download="class-clock-master-timetable-template.csv">Master timetable template</a>
+                <button type="button" className="primary-button" onClick={matchCourseSchedule} disabled={saving || !courseCatalogue.length || !masterSchedule.length}>Match and fill timetable</button>
+              </div>
+            </div>
+
+            <div className="timetable-import-panel">
+              <div>
+                <strong>Bulk import complete timetable rows</strong>
                 <p>Upload a CSV prepared from the approved departmental course list and university timetable. Import fills the draft form only; it never publishes a schedule.</p>
                 <small>Required columns: course_code, course_title, academic_level, day_of_week, starts_at, ends_at, venue. Optional: lecturer_name. Maximum 200 rows and 96 KB.</small>
               </div>
