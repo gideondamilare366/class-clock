@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(34);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -10,7 +10,8 @@ insert into auth.users (
   ('71000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'timetable-admin@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('71000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'student-100@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('71000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'student-200@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('71000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-unverified@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+  ('71000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'student-unverified@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('71000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'student-archived-department@class-clock.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
 insert into public.institutions (id, name, slug) values
   ('72000000-0000-4000-8000-000000000001', 'Timetable Test Institution', 'timetable-test'),
@@ -33,7 +34,8 @@ insert into public.institution_memberships (
   ('75000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000001', 'admin', 'active', null),
   ('75000000-0000-4000-8000-000000000002', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000002', 'student', 'active', 'TEST-100'),
   ('75000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000003', 'student', 'active', 'TEST-200'),
-  ('75000000-0000-4000-8000-000000000004', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000004', 'student', 'active', 'TEST-PENDING');
+  ('75000000-0000-4000-8000-000000000004', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000004', 'student', 'active', 'TEST-PENDING'),
+  ('75000000-0000-4000-8000-000000000005', '72000000-0000-4000-8000-000000000001', '71000000-0000-4000-8000-000000000005', 'student', 'active', 'TEST-ARCHIVED', '73000000-0000-4000-8000-000000000003', '100', 'verified');
 
 insert into public.courses (id, institution_id, department_id, code, title)
 values
@@ -148,6 +150,11 @@ select throws_ok(
   'Choose an active department in your institution',
   'Pending student cannot select a department disabled for timetable rollout'
 );
+
+set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000005';
+set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1"}';
+select is((select count(*)::int from public.classes), 0, 'Student assigned to an archived department cannot read timetable classes');
+select is((select count(*)::int from public.timetable_entries), 0, 'Student assigned to an archived department cannot read timetable entries');
 
 set local request.jwt.claim.sub = '71000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
