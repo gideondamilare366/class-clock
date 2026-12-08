@@ -67,6 +67,7 @@ export async function GET() {
       departmentId: membership.department_id,
       academicLevel: membership.academic_level,
       entries: [],
+      conflicts: [],
     }, { headers: PRIVATE_HEADERS });
   }
 
@@ -120,11 +121,38 @@ export async function GET() {
     }];
   });
 
+  const conflicts: Array<{
+    dayOfWeek: number;
+    academicLevel: string;
+    firstCourseCode: string;
+    secondCourseCode: string;
+    startsAt: string;
+    endsAt: string;
+  }> = [];
+  for (let first = 0; first < visibleEntries.length; first += 1) {
+    for (let second = first + 1; second < visibleEntries.length; second += 1) {
+      const a = visibleEntries[first];
+      const b = visibleEntries[second];
+      if (a.academicLevel !== b.academicLevel || a.dayOfWeek !== b.dayOfWeek) continue;
+      if (a.startsAt < b.endsAt && b.startsAt < a.endsAt) {
+        conflicts.push({
+          dayOfWeek: a.dayOfWeek,
+          academicLevel: a.academicLevel,
+          firstCourseCode: a.courseCode,
+          secondCourseCode: b.courseCode,
+          startsAt: a.startsAt > b.startsAt ? a.startsAt : b.startsAt,
+          endsAt: a.endsAt < b.endsAt ? a.endsAt : b.endsAt,
+        });
+      }
+    }
+  }
+
   return NextResponse.json({
     setup: "ready",
     departmentId: membership.department_id,
     academicLevel: membership.academic_level,
     entries: visibleEntries,
+    conflicts,
   }, { headers: PRIVATE_HEADERS });
 }
 
