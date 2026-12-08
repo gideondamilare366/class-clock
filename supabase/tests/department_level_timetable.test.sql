@@ -108,7 +108,7 @@ select ok(
   'classes_insert_admin RLS policy is installed'
 );
 select lives_ok(
-  $$timetable_test$timetable_test$insert into public.classes (
+  $direct_class_test$insert into public.classes (
     institution_id, course_id, academic_session_id, department_id,
     academic_level, name, status, created_by
   ) values (
@@ -120,7 +120,7 @@ select lives_ok(
     'RLS policy diagnostic class',
     'active',
     '71000000-0000-4000-8000-000000000001'
-  )$$,
+  )$direct_class_test$,
   'AAL2 institution Admin can insert a class directly under RLS'
 );
 
@@ -184,7 +184,7 @@ select ok(
   'AAL2 Admin predicate remains valid after student cohort verification'
 );
 select lives_ok(
-  $insert into public.classes (
+  $timetable_test$insert into public.classes (
     institution_id, course_id, academic_session_id, department_id,
     academic_level, name, status, created_by
   ) values (
