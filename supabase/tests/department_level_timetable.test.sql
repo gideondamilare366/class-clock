@@ -102,7 +102,7 @@ select ok(
   'classes_insert_admin RLS policy is installed'
 );
 select lives_ok(
-  $insert into public.classes (
+  $$insert into public.classes (
     institution_id, course_id, academic_session_id, department_id,
     academic_level, name, status, created_by
   ) values (
