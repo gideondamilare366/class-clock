@@ -114,7 +114,9 @@ export function TimetableWorkspace() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [conflictReviewNote, setConflictReviewNote] = useState("");
   const [courseCatalogue, setCourseCatalogue] = useState<CourseCatalogueEntry[]>([]);
+  const [catalogueDepartmentId, setCatalogueDepartmentId] = useState("");
   const [masterSchedule, setMasterSchedule] = useState<MasterScheduleEntry[]>([]);
+  const [masterScheduleInstitutionId, setMasterScheduleInstitutionId] = useState("");
   const [mappingSummary, setMappingSummary] = useState<string[]>([]);
 
   const departments = useMemo(
@@ -213,13 +215,16 @@ export function TimetableWorkspace() {
     setNotice("");
     setMappingSummary([]);
     try {
+      if (!departmentId) throw new Error("Choose the department before importing its course catalogue.");
       if (file.size > 96 * 1024) throw new Error("The course catalogue exceeds the 96 KB limit.");
       const parsed = parseCourseCatalogueCsv(await file.text());
       if (!parsed.ok) throw new Error(parsed.error);
       setCourseCatalogue(parsed.courses);
+      setCatalogueDepartmentId(departmentId);
       setNotice(`Loaded ${parsed.courses.length} department course codes. Upload the master timetable to match them.`);
     } catch (cause) {
       setCourseCatalogue([]);
+      setCatalogueDepartmentId("");
       setError(cause instanceof Error ? cause.message : "The course catalogue could not be imported.");
     } finally {
       input.value = "";
@@ -234,13 +239,16 @@ export function TimetableWorkspace() {
     setNotice("");
     setMappingSummary([]);
     try {
+      if (!institutionId) throw new Error("Choose an institution before importing its master timetable.");
       if (file.size > 96 * 1024) throw new Error("The master timetable exceeds the 96 KB limit.");
       const parsed = parseMasterScheduleCsv(await file.text());
       if (!parsed.ok) throw new Error(parsed.error);
       setMasterSchedule(parsed.schedule);
+      setMasterScheduleInstitutionId(institutionId);
       setNotice(`Loaded ${parsed.schedule.length} university timetable rows. Match them against the selected department's course list.`);
     } catch (cause) {
       setMasterSchedule([]);
+      setMasterScheduleInstitutionId("");
       setError(cause instanceof Error ? cause.message : "The master timetable could not be imported.");
     } finally {
       input.value = "";
@@ -257,6 +265,10 @@ export function TimetableWorkspace() {
     }
     if (!courseCatalogue.length || !masterSchedule.length) {
       setError("Import both the department course catalogue and the university master timetable first.");
+      return;
+    }
+    if (catalogueDepartmentId !== departmentId || masterScheduleInstitutionId !== institutionId) {
+      setError("The imported course catalogue or master timetable belongs to a different department or institution. Re-import the matching source file.");
       return;
     }
     const matched = matchCourseCatalogueToSchedule(courseCatalogue, masterSchedule);
