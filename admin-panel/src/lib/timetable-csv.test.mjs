@@ -42,13 +42,13 @@ test("matches a department course catalogue to a university master timetable", (
     "course_code,course_title,academic_level,schedule_code",
     "FUI-CSC 215,Computer Science Foundations,200,FUADSI CSC 215",
     "COS 201,Computer Programming,200,",
-  ].join("\\n"));
+  ].join("\n"));
   const master = parseMasterScheduleCsv([
     "course_code,day_of_week,starts_at,ends_at,venue,lecturer_name",
     "FUADSI CSC 215,Thursday,10:00,11:00,Hall 3,",
     "COS 201,Monday,10:00,11:00,Hall 2,",
     "BIO 101,Tuesday,08:00,09:00,Hall 1,",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(catalogue.ok, true);
   assert.equal(master.ok, true);
   const matched = matchCourseCatalogueToSchedule(catalogue.courses, master.schedule);
@@ -64,11 +64,11 @@ test("reports missing course schedule rows and rejects ambiguous aliases", () =>
     "course_code,course_title,academic_level,schedule_code",
     "CSC 201,Algorithms,200,CSC201",
     "CSC 202,Data Structures,200,CSC202",
-  ].join("\\n"));
+  ].join("\n"));
   const master = parseMasterScheduleCsv([
     "course_code,day_of_week,starts_at,ends_at,venue",
     "CSC201,Monday,08:00,09:00,Hall 1",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(catalogue.ok, true);
   assert.equal(master.ok, true);
   const matched = matchCourseCatalogueToSchedule(catalogue.courses, master.schedule);
@@ -77,7 +77,7 @@ test("reports missing course schedule rows and rejects ambiguous aliases", () =>
     "course_code,course_title,academic_level,schedule_code",
     "CSC 201,Algorithms,200,CSC",
     "CSC 202,Data Structures,200,CSC",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(ambiguous.ok, false);
   assert.match(ambiguous.error, /more than one course/);
 });
