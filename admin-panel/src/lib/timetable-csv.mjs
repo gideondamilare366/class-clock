@@ -1,0 +1,114 @@
+const LEVELS = new Set(["100", "200", "300", "400", "500", "600"]);
+const DAY_CODES = new Map([
+  ["sunday", 0], ["monday", 1], ["tuesday", 2], ["wednesday", 3],
+  ["thursday", 4], ["friday", 5], ["saturday", 6],
+]);
+
+function readCsv(source) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        field += char;
+      }
+      continue;
+    }
+    if (char === '"' && field.length === 0) {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && source[index + 1] === "\n") index += 1;
+      row.push(field);
+      if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+      row = [];
+      field = "";
+    } else if (char === '"') {
+      throw new Error("A quote appears inside an unquoted CSV field.");
+    } else {
+      field += char;
+    }
+  }
+  if (quoted) throw new Error("The CSV file contains an unclosed quoted field.");
+  row.push(field);
+  if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+function parseDay(value, rowNumber) {
+  const normalized = value.trim().toLowerCase();
+  if (DAY_CODES.has(normalized)) return DAY_CODES.get(normalized);
+  if (/^[0-6]$/.test(normalized)) return Number(normalized);
+  throw new Error(`Row ${rowNumber}: day_of_week must be Monday–Sunday or 1–6/0.`);
+}
+
+export function parseTimetableCsv(input) {
+  if (typeof input !== "string" || input.trim() === "") {
+    return { ok: false, error: "The CSV file is empty." };
+  }
+  if (input.length > 96 * 1024) {
+    return { ok: false, error: "The CSV file exceeds the 96 KB import limit." };
+  }
+
+  try {
+    const rows = readCsv(input.replace(/^\uFEFF/, ""));
+    if (rows.length < 2) throw new Error("Add a header row and at least one timetable entry.");
+    if (rows.length - 1 > 200) throw new Error("A timetable import can contain at most 200 entries.");
+
+    const headers = rows[0].map((header) => header.trim().toLowerCase());
+    if (new Set(headers).size !== headers.length) throw new Error("The CSV contains duplicate column names.");
+    const required = ["course_code", "course_title", "academic_level", "day_of_week", "starts_at", "ends_at", "venue"];
+    const missing = required.filter((header) => !headers.includes(header));
+    if (missing.length) throw new Error(`Missing required columns: ${missing.join(", ")}.`);
+    const allowed = new Set([...required, "lecturer_name"]);
+    const unknown = headers.filter((header) => !allowed.has(header));
+    if (unknown.length) throw new Error(`Unsupported columns: ${unknown.join(", ")}.`);
+
+    const entries = rows.slice(1).map((cells, index) => {
+      const rowNumber = index + 2;
+      if (cells.length !== headers.length) {
+        throw new Error(`Row ${rowNumber}: expected ${headers.length} columns but found ${cells.length}.`);
+      }
+      const values = Object.fromEntries(headers.map((header, cellIndex) => [header, cells[cellIndex].trim()]));
+      const courseCode = values.course_code.toUpperCase();
+      const courseTitle = values.course_title;
+      const academicLevel = values.academic_level;
+      const startsAt = values.starts_at;
+      const endsAt = values.ends_at;
+      if (courseCode.length < 2 || courseCode.length > 24) throw new Error(`Row ${rowNumber}: course_code must be 2–24 characters.`);
+      if (courseTitle.length < 2 || courseTitle.length > 160) throw new Error(`Row ${rowNumber}: course_title must be 2–160 characters.`);
+      if (!LEVELS.has(academicLevel)) throw new Error(`Row ${rowNumber}: academic_level must be 100, 200, 300, 400, 500 or 600.`);
+      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startsAt) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(endsAt) || startsAt >= endsAt) {
+        throw new Error(`Row ${rowNumber}: provide valid 24-hour start/end times, with end after start.`);
+      }
+      if (values.venue.length > 120 || (values.lecturer_name ?? "").length > 120) {
+        throw new Error(`Row ${rowNumber}: venue and lecturer_name are limited to 120 characters.`);
+      }
+      const dayOfWeek = parseDay(values.day_of_week, rowNumber);
+      return {
+        course_code: courseCode,
+        course_title: courseTitle,
+        academic_level: academicLevel,
+        day_of_week: dayOfWeek,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        venue: values.venue,
+        lecturer_name: values.lecturer_name ?? "",
+      };
+    });
+
+    return { ok: true, entries };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "The CSV file could not be read." };
+  }
+}
