@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(46);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -193,6 +193,37 @@ select ok(
   ),
   'AAL2 Admin can read the existing cohort class row used by timetable drafting'
 );
+select lives_ok(
+  $test_class_insert$
+    with new_course as (
+      insert into public.courses (institution_id, department_id, code, title)
+      values (
+        '72000000-0000-4000-8000-000000000001',
+        '73000000-0000-4000-8000-000000000001',
+        'CSC999',
+        'RLS diagnostic course'
+      )
+      returning id
+    )
+    insert into public.classes (
+      institution_id, course_id, academic_session_id, department_id,
+      academic_level, name, status, created_by
+    )
+    select
+      '72000000-0000-4000-8000-000000000001',
+      new_course.id,
+      '74000000-0000-4000-8000-000000000001',
+      '73000000-0000-4000-8000-000000000001',
+      '200',
+      'CSC999 - 200 Level',
+      'active',
+      '71000000-0000-4000-8000-000000000001'
+    from new_course
+  $test_class_insert$,
+  'AAL2 Admin can create a new course and its cohort class under RLS'
+);
+delete from public.classes where name = 'CSC999 - 200 Level';
+delete from public.courses where code = 'CSC999';
 
 select throws_ok(
   $timetable_test$select public.admin_create_timetable_draft(
