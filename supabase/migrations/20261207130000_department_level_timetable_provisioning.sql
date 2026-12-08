@@ -493,30 +493,29 @@ begin
       and c.name = course_code || ' - ' || level_code || ' Level';
 
     if resolved_class_id is null then
-      insert into public.classes (
-        institution_id, course_id, academic_session_id, department_id,
-        academic_level, name, lecturer_name, status, created_by
-      ) values (
-        p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
-        level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-      )
-      on conflict (institution_id, course_id, academic_session_id, name)
-      do nothing
-      returning id into resolved_class_id;
-
-      if resolved_class_id is null then
-        -- A concurrent insert may have won the unique-key race. Re-read it
-        -- under the same institution/session advisory lock before failing.
-        select c.id into resolved_class_id
-        from public.classes c
-        where c.institution_id = p_institution_id
-          and c.course_id = resolved_course_id
-          and c.academic_session_id = p_academic_session_id
-          and c.department_id = p_department_id
-          and c.academic_level = level_code
-          and c.status = 'active'
-          and c.name = course_code || ' - ' || level_code || ' Level';
-      end if;
+      begin
+        insert into public.classes (
+          institution_id, course_id, academic_session_id, department_id,
+          academic_level, name, lecturer_name, status, created_by
+        ) values (
+          p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
+          level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+        )
+        returning id into resolved_class_id;
+      exception
+        when unique_violation then
+          -- A concurrent class creator may have won the unique-key race.
+          -- Re-read the matching class; never mutate its published metadata.
+          select c.id into resolved_class_id
+          from public.classes c
+          where c.institution_id = p_institution_id
+            and c.course_id = resolved_course_id
+            and c.academic_session_id = p_academic_session_id
+            and c.department_id = p_department_id
+            and c.academic_level = level_code
+            and c.status = 'active'
+            and c.name = course_code || ' - ' || level_code || ' Level';
+      end;
     end if;
 
     if resolved_class_id is null then
