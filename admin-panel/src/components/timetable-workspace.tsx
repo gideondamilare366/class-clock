@@ -462,7 +462,7 @@ export function TimetableWorkspace() {
             <div className="timetable-import-panel">
               <div>
                 <strong>Automatic course-code matching</strong>
-                <p>Upload the selected department's course-code list and the university master timetable separately. Class Clock matches exact course codes, then assigns each matched slot to the level in the department list.</p>
+                <p>Upload the selected department&apos;s course-code list and the university master timetable separately. Class Clock matches exact course codes, then assigns each matched slot to the level in the department list.</p>
                 <small>Course list: course_code, course_title, academic_level; optional schedule_code for an explicit alias. Master timetable: course_code, day_of_week, starts_at, ends_at, venue; optional lecturer_name. Each file: maximum 200 rows and 96 KB. No fuzzy matching.</small>
                 <p>{courseCatalogue.length} course codes loaded · {masterSchedule.length} master schedule rows loaded</p>
                 {mappingSummary.length ? <ul>{mappingSummary.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}
