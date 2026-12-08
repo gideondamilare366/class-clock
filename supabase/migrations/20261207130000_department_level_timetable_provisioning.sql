@@ -19,7 +19,7 @@ alter table public.classes
 
 alter table public.timetables
   add column if not exists conflict_reviewed_at timestamptz,
-  add column if not exists conflict_reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists conflict_reviewed_by uuid references auth.users(id) on delete restrict,
   add column if not exists conflict_review_note text;
 
 alter table public.timetables
@@ -723,7 +723,6 @@ begin
     select 1 from public.timetables t
     where t.id = p_timetable_id
       and t.conflict_reviewed_at is not null
-      and t.conflict_reviewed_by = actor_id
       and length(btrim(t.conflict_review_note)) between 10 and 500
   ) then
     raise exception 'Cohort timetable conflicts require department confirmation before publication' using errcode = '22023';
