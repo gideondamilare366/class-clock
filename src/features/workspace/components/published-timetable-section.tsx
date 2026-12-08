@@ -20,6 +20,14 @@ type TimetableResponse = {
   academicLevel?: string;
   departments?: { id: string; name: string }[];
   entries?: TimetableEntry[];
+  conflicts?: Array<{
+    dayOfWeek: number;
+    academicLevel: string;
+    firstCourseCode: string;
+    secondCourseCode: string;
+    startsAt: string;
+    endsAt: string;
+  }>;
   error?: string;
 };
 const DAYS = [
@@ -148,7 +156,21 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
       ) : !grouped.length ? (
         <div className="timetable-state"><strong>No published timetable yet</strong><p>Your department has not published a timetable for your current academic session.</p></div>
       ) : (
-        <div className="published-days">
+        <>
+          {payload?.conflicts?.length ? (
+            <div className="timetable-state timetable-state-warning" role="status">
+              <strong>Schedule overlaps need confirmation</strong>
+              <p>Some classes are printed in overlapping time slots. The timetable keeps the official entries visible rather than silently removing a course. Confirm which group applies to you with your department.</p>
+              <ul>
+                {payload.conflicts.map((conflict, index) => (
+                  <li key={index}>
+                    {DAYS.find((day) => day.value === conflict.dayOfWeek)?.label}: {conflict.firstCourseCode} / {conflict.secondCourseCode}, {displayTime(conflict.startsAt)}–{displayTime(conflict.endsAt)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="published-days">
           {grouped.map((day) => (
             <section className="published-day" key={day.value}>
               <h2>{day.label}</h2>
@@ -169,7 +191,8 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
               </div>
             </section>
           ))}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );
