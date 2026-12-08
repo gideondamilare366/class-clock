@@ -37,10 +37,10 @@ No parallel timetable tables or student-side course copies are introduced.
 
 ## Current UI scope and known limits
 
-- Admin Panel: structured draft builder with institution, department, academic session, level, course, time and venue fields; review list; publish action.
+- Admin Panel: structured draft builder plus bounded CSV bulk import (maximum 200 rows / 96 KB), entry-by-entry review, and explicit publish action. The CSV parser validates required columns, levels, weekdays, time ranges and row limits before populating the draft.
 - Student Panel: the existing Timetable section renders the published departmental timetable instead of asking students to manually add every official class.
 - Student onboarding and the Admin timetable builder list active departments only. For the initial rollout, keep Computer Science active and leave other departments archived; activating a department later is the explicit expansion control. The level remains pending until an Admin verifies matric identity and assigns it.
-- The Admin builder supports structured timetable drafts and a separate review step that displays every course, cohort, time and venue before publication. It does not extract course rows from PDF files or perform OCR.
+- The Admin builder supports structured timetable drafts, CSV bulk import and a separate review step that displays every course, cohort, time and venue before publication. It does not extract course rows from PDF files or perform OCR. CSV imports must be prepared from an approved course list and timetable source; they remain drafts until reviewed and published.
 - No Computer Science course catalogue or timetable rows are seeded. The course-code list and exact approved mapping are still required.
 - Source reconciliation is a release blocker: the supplied 200-level departmental timetable image places COS 201 on Monday 12:00–1:00 pm, while the approved university master timetable PDF (page 1) places COS 201 on Monday 10:00–11:00 am. Do not silently choose either time. The master timetable also lists ENT 211 and FUADSI CSC 111 in the same Tuesday 8:00–9:00 am slot; confirm the applicable group before publishing a student schedule.
 - The database now denies student timetable reads for archived departments, even if an old membership or timetable row still references one.
@@ -59,6 +59,7 @@ The migration is committed only to the feature branch. It has not been applied t
 - [ ] Migration applies cleanly after the existing migrations on a fresh isolated database.
 - [ ] Archived departments return no student classes, courses or timetable entries.
 - [ ] Admin can inspect every timetable entry in a review view before publishing.
+- [ ] CSV importer rejects malformed, oversized, unsupported or conflicting input before draft creation.
 - [ ] 100 Level cannot read 200 Level classes, courses or timetable entries, and vice versa.
 - [ ] Unverified, suspended and unassigned students receive no academic timetable data.
 - [ ] Department selection cannot change a verified student's cohort.
