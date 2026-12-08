@@ -129,6 +129,7 @@ export function parseCourseCatalogueCsv(input) {
     const unknown = headers.filter((header) => !allowed.has(header));
     if (unknown.length) throw new Error(`Unsupported course catalogue columns: ${unknown.join(", ")}.`);
     const seen = new Set();
+    const seenScheduleCodes = new Set();
     const entries = rows.slice(1).map((cells, index) => {
       const rowNumber = index + 2;
       if (cells.length !== headers.length) throw new Error(`Course row ${rowNumber}: column count does not match the header.`);
@@ -142,7 +143,10 @@ export function parseCourseCatalogueCsv(input) {
       if (scheduleCode.length < 2 || scheduleCode.length > 40) throw new Error(`Course row ${rowNumber}: schedule_code must be 2–40 characters.`);
       const key = courseCode.replace(/\\s+/g, " ");
       if (seen.has(key)) throw new Error(`Course row ${rowNumber}: duplicate course code ${courseCode}.`);
+      const scheduleKey = scheduleCode.replace(/\\s+/g, " ");
+      if (seenScheduleCodes.has(scheduleKey)) throw new Error(`Course row ${rowNumber}: schedule_code ${scheduleCode} maps to more than one course.`);
       seen.add(key);
+      seenScheduleCodes.add(scheduleKey);
       return { course_code: courseCode, course_title: values.course_title, academic_level: values.academic_level, schedule_code: scheduleCode };
     });
     return { ok: true, courses: entries };
