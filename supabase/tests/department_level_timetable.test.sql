@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -274,6 +274,31 @@ select lives_ok(
   )$$,
   'Admin can create a draft using the approved department, level and session'
 );
+-- Simulate a privileged direct row edit after draft creation. Publication
+-- must recheck the final database state instead of trusting the draft builder.
+reset role;
+insert into public.timetable_entries (
+  timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at, venue
+) values (
+  (select id from public.timetables where title = 'Valid test draft' limit 1),
+  '77000000-0000-4000-8000-000000000002',
+  '72000000-0000-4000-8000-000000000001',
+  3, '12:30', '13:30', 'Hall 6'
+);
+set local role authenticated;
+select throws_ok(
+  $$select public.admin_publish_timetable((select id from public.timetables where title = 'Valid test draft' limit 1))$$,
+  '22023',
+  'Timetable contains overlapping classes for the same academic level',
+  'Publication rechecks cohort overlaps after draft creation'
+);
+reset role;
+delete from public.timetable_entries
+where timetable_id = (select id from public.timetables where title = 'Valid test draft' limit 1)
+  and starts_at = '12:30'
+  and venue = 'Hall 6';
+set local role authenticated;
+
 reset role;
 update public.departments
 set status = 'archived'
