@@ -57,7 +57,7 @@ async function readBody(request: NextRequest) {
   return { body: parsed.value };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const context = await getAdminContext();
   if (!context) return denied();
   if (context.institutionIds.length === 0) {
@@ -65,6 +65,62 @@ export async function GET() {
   }
 
   const ids = context.institutionIds;
+  const requestedTimetableId = request.nextUrl.searchParams.get("timetableId");
+  if (requestedTimetableId) {
+    if (!isUuid(requestedTimetableId)) {
+      return NextResponse.json({ error: "A valid timetable is required." }, { status: 400, headers: PRIVATE_HEADERS });
+    }
+    const { data: timetable, error: timetableError } = await context.supabase
+      .from("timetables")
+      .select("id,institution_id,title,status,department_id,academic_session_id,created_at,published_at")
+      .eq("id", requestedTimetableId)
+      .in("institution_id", ids)
+      .maybeSingle();
+    if (timetableError || !timetable) {
+      return NextResponse.json({ error: "Timetable not found." }, { status: 404, headers: PRIVATE_HEADERS });
+    }
+    const { data: entries, error: entriesError } = await context.supabase
+      .from("timetable_entries")
+      .select("id,class_id,day_of_week,starts_at,ends_at,venue,lecturer_name")
+      .eq("timetable_id", requestedTimetableId)
+      .eq("institution_id", timetable.institution_id)
+      .order("day_of_week")
+      .order("starts_at");
+    if (entriesError) {
+      return NextResponse.json({ error: "Timetable entries could not be loaded." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
+    const classIds = [...new Set((entries ?? []).map((entry) => entry.class_id))];
+    const { data: classes, error: classesError } = classIds.length
+      ? await context.supabase.from("classes").select("id,course_id,academic_level").in("id", classIds)
+      : { data: [], error: null };
+    const courseIds = [...new Set((classes ?? []).map((item) => item.course_id))];
+    const { data: courses, error: coursesError } = courseIds.length
+      ? await context.supabase.from("courses").select("id,code,title").in("id", courseIds)
+      : { data: [], error: null };
+    if (classesError || coursesError) {
+      return NextResponse.json({ error: "Timetable course details could not be loaded." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
+    const courseById = new Map((courses ?? []).map((course) => [course.id, course]));
+    const classById = new Map((classes ?? []).map((classRow) => [classRow.id, classRow]));
+    const resolvedEntries = (entries ?? []).flatMap((entry) => {
+      const classRow = classById.get(entry.class_id);
+      const course = classRow ? courseById.get(classRow.course_id) : null;
+      if (!classRow || !course) return [];
+      return [{
+        id: entry.id,
+        courseCode: course.code,
+        courseTitle: course.title,
+        academicLevel: classRow.academic_level,
+        dayOfWeek: entry.day_of_week,
+        startsAt: entry.starts_at,
+        endsAt: entry.ends_at,
+        venue: entry.venue,
+        lecturerName: entry.lecturer_name,
+      }];
+    });
+    return NextResponse.json({ timetable, entries: resolvedEntries }, { headers: PRIVATE_HEADERS });
+  }
+
   const [institutions, departments, sessions, timetables] = await Promise.all([
     context.supabase.from("institutions").select("id,name").in("id", ids).order("name"),
     context.supabase.from("departments").select("id,institution_id,name,status").in("institution_id", ids).eq("status", "active").order("name"),
