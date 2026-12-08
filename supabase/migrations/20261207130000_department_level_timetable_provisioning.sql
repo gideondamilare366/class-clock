@@ -52,6 +52,10 @@ as $function$
         or exists (
           select 1
           from public.institution_memberships im
+          join public.departments d
+            on d.id = c.department_id
+           and d.institution_id = c.institution_id
+           and d.status = 'active'
           join public.academic_sessions s
             on s.id = c.academic_session_id
            and s.institution_id = c.institution_id
@@ -247,6 +251,12 @@ using (
         and im.status = 'active'
         and im.matric_verification_status = 'verified'
         and im.department_id = timetables.department_id
+    )
+    and exists (
+      select 1 from public.departments d
+      where d.id = timetables.department_id
+        and d.institution_id = timetables.institution_id
+        and d.status = 'active'
     )
     and exists (
       select 1
