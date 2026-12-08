@@ -595,6 +595,16 @@ declare
   target_timetable_id uuid;
 begin
   target_timetable_id := case when tg_op = 'DELETE' then old.timetable_id else new.timetable_id end;
+  if tg_op = 'UPDATE' and old.timetable_id is distinct from new.timetable_id then
+    update public.timetables
+    set conflict_reviewed_at = null,
+        conflict_reviewed_by = null,
+        conflict_review_note = null
+    where id = old.timetable_id
+      and status = 'draft'
+      and conflict_reviewed_at is not null;
+  end if;
+
   update public.timetables
   set conflict_reviewed_at = null,
       conflict_reviewed_by = null,
