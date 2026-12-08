@@ -22,6 +22,20 @@ type WorkspaceData = {
   sessions: AcademicSession[];
   timetables: Timetable[];
 };
+type TimetablePreview = {
+  timetable: Timetable;
+  entries: Array<{
+    id: string;
+    courseCode: string;
+    courseTitle: string;
+    academicLevel: string;
+    dayOfWeek: number;
+    startsAt: string;
+    endsAt: string;
+    venue: string | null;
+    lecturerName: string | null;
+  }>;
+};
 
 const DAYS = [
   { value: 1, label: "Monday" },
@@ -55,6 +69,8 @@ export function TimetableWorkspace() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<TimetablePreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const departments = useMemo(
     () => data.departments.filter((item) => item.institution_id === institutionId),
@@ -103,6 +119,22 @@ export function TimetableWorkspace() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  async function reviewTimetable(timetableId: string) {
+    setPreviewLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/timetables?timetableId=${encodeURIComponent(timetableId)}`, { cache: "no-store" });
+      const payload = await response.json() as TimetablePreview & { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Timetable review could not be loaded.");
+      setPreview(payload);
+    } catch (cause) {
+      setPreview(null);
+      setError(cause instanceof Error ? cause.message : "Timetable review could not be loaded.");
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
 
   function updateEntry(index: number, patch: Partial<EntryDraft>) {
     setEntries((current) => current.map((entry, itemIndex) => itemIndex === index ? { ...entry, ...patch } : entry));
@@ -158,9 +190,10 @@ export function TimetableWorkspace() {
       });
       const payload = await response.json() as { error?: string; timetableId?: string };
       if (!response.ok) throw new Error(payload.error || "Timetable draft could not be created.");
-      setNotice("Draft saved. Review the timetable before publishing it to students.");
+      setNotice("Draft saved. Review every course, level, time and venue before publishing it to students.");
       setEntries([emptyEntry()]);
       await loadWorkspace();
+      if (payload.timetableId) await reviewTimetable(payload.timetableId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Timetable draft could not be created.");
     } finally {
@@ -183,6 +216,7 @@ export function TimetableWorkspace() {
       if (!response.ok) throw new Error(payload.error || "Timetable could not be published.");
       setNotice("Timetable published. Eligible students in the matching department and level can now see their classes.");
       await loadWorkspace();
+      await reviewTimetable(timetableId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Timetable could not be published.");
     } finally {
@@ -304,6 +338,36 @@ export function TimetableWorkspace() {
           <div><p className="eyebrow">STEP 03</p><h2>Review and publication</h2></div>
           <span className="panel-code">LATEST 50</span>
         </div>
+        {previewLoading ? <p role="status">Loading timetable review…</p> : null}
+        {preview ? (
+          <div className="surface-panel" aria-label="Timetable review">
+            <div className="panel-heading">
+              <div><p className="eyebrow">REVIEW BEFORE RELEASE</p><h2>{preview.timetable.title}</h2></div>
+              <span className={preview.timetable.status === "published" ? "status-pill published" : "status-pill"}>{preview.timetable.status}</span>
+            </div>
+            <p className="intro-copy">{departmentName(preview.timetable.department_id)} · {sessionName(preview.timetable.academic_session_id)} · {preview.entries.length} class entries</p>
+            {preview.entries.length ? (
+              <div className="timetable-list">
+                {preview.entries.map((entry) => (
+                  <article className="timetable-list-item" key={entry.id}>
+                    <div>
+                      <strong>{DAYS.find((day) => day.value === entry.dayOfWeek)?.label} · {entry.courseCode}</strong>
+                      <p>{entry.courseTitle} · {entry.academicLevel} Level</p>
+                      <small>{entry.startsAt.slice(0, 5)}–{entry.endsAt.slice(0, 5)} · {entry.venue || "Venue to be confirmed"}{entry.lecturerName ? ` · ${entry.lecturerName}` : ""}</small>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : <p>No class entries were found. This timetable cannot be published.</p>}
+            <div className="timetable-submit-row">
+              <p>Publication replaces the currently published timetable for this department and session. Students see only their verified level.</p>
+              <div className="timetable-list-action">
+                <button type="button" className="secondary-button" onClick={() => setPreview(null)}>Close review</button>
+                {preview.timetable.status === "draft" ? <button type="button" className="primary-button" onClick={() => void publish(preview.timetable.id)} disabled={saving || previewLoading || preview.entries.length === 0}>Publish reviewed timetable</button> : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
         {data.timetables.length === 0 ? (
           <div className="empty-state"><span className="empty-symbol">—</span><div><strong>No timetable drafts yet</strong><p>Save a draft above. Students will not see it until an authorized Admin publishes it.</p></div></div>
         ) : (
@@ -317,7 +381,7 @@ export function TimetableWorkspace() {
                 </div>
                 <div className="timetable-list-action">
                   <span className={item.status === "published" ? "status-pill published" : "status-pill"}>{item.status}</span>
-                  {item.status === "draft" ? <button type="button" className="secondary-button" onClick={() => void publish(item.id)} disabled={saving}>Publish</button> : null}
+                  <button type="button" className="secondary-button" onClick={() => void reviewTimetable(item.id)} disabled={previewLoading}>Review</button>
                 </div>
               </article>
             ))}
