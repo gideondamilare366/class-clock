@@ -479,33 +479,48 @@ begin
       end if;
     end if;
 
-    insert into public.classes (
-      institution_id, course_id, academic_session_id, department_id,
-      academic_level, name, lecturer_name, status, created_by
-    ) values (
-      p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
-      level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
-    )
-    on conflict (institution_id, course_id, academic_session_id, name)
-    do nothing
-    returning id into resolved_class_id;
+    -- Reuse a matching class before attempting INSERT. ON CONFLICT DO NOTHING
+    -- can still invoke INSERT RLS checks for a duplicate row, so a visible
+    -- existing cohort class must be resolved with SELECT first.
+    select c.id into resolved_class_id
+    from public.classes c
+    where c.institution_id = p_institution_id
+      and c.course_id = resolved_course_id
+      and c.academic_session_id = p_academic_session_id
+      and c.department_id = p_department_id
+      and c.academic_level = level_code
+      and c.status = 'active'
+      and c.name = course_code || ' - ' || level_code || ' Level';
 
     if resolved_class_id is null then
-      -- Reuse the existing class row without mutating it. Draft lecturer/time
-      -- details live only in the draft timetable_entries until publication.
-      select c.id into resolved_class_id
-      from public.classes c
-      where c.institution_id = p_institution_id
-        and c.course_id = resolved_course_id
-        and c.academic_session_id = p_academic_session_id
-        and c.department_id = p_department_id
-        and c.academic_level = level_code
-        and c.status = 'active'
-        and c.name = course_code || ' - ' || level_code || ' Level';
+      insert into public.classes (
+        institution_id, course_id, academic_session_id, department_id,
+        academic_level, name, lecturer_name, status, created_by
+      ) values (
+        p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
+        level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+      )
+      on conflict (institution_id, course_id, academic_session_id, name)
+      do nothing
+      returning id into resolved_class_id;
 
       if resolved_class_id is null then
-        raise exception 'The class could not be resolved for %', course_code using errcode = '23503';
+        -- A concurrent insert may have won the unique-key race. Re-read it
+        -- under the same institution/session advisory lock before failing.
+        select c.id into resolved_class_id
+        from public.classes c
+        where c.institution_id = p_institution_id
+          and c.course_id = resolved_course_id
+          and c.academic_session_id = p_academic_session_id
+          and c.department_id = p_department_id
+          and c.academic_level = level_code
+          and c.status = 'active'
+          and c.name = course_code || ' - ' || level_code || ' Level';
       end if;
+    end if;
+
+    if resolved_class_id is null then
+      raise exception 'The class could not be resolved for %', course_code using errcode = '23503';
     end if;
 
     insert into public.timetable_entries (
