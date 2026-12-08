@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(45);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -179,8 +179,29 @@ select throws_ok(
 );
 set local request.jwt.claims = '{"sub":"71000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
+select ok(
+  private.is_institution_admin('72000000-0000-4000-8000-000000000001'),
+  'AAL2 Admin predicate remains valid after student cohort verification'
+);
+select lives_ok(
+  $insert into public.classes (
+    institution_id, course_id, academic_session_id, department_id,
+    academic_level, name, status, created_by
+  ) values (
+    '72000000-0000-4000-8000-000000000001',
+    '76000000-0000-4000-8000-000000000001',
+    '74000000-0000-4000-8000-000000000001',
+    '73000000-0000-4000-8000-000000000001',
+    '100',
+    'CSC101 - 100 Level',
+    'active',
+    '71000000-0000-4000-8000-000000000001'
+  ) on conflict (institution_id, course_id, academic_session_id, name) do nothing$,
+  'Admin can pass RLS for the exact existing cohort class row used by timetable drafting'
+);
+
 select throws_ok(
-  $$select public.admin_create_timetable_draft(
+  $select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000002',
     '73000000-0000-4000-8000-000000000002',
     '74000000-0000-4000-8000-000000000002',
