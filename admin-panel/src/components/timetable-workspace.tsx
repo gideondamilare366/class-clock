@@ -165,7 +165,8 @@ export function TimetableWorkspace() {
   }
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setNotice("");
     setError("");
@@ -181,7 +182,7 @@ export function TimetableWorkspace() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The timetable CSV could not be imported.");
     } finally {
-      event.currentTarget.value = "";
+      input.value = "";
     }
   }
 
