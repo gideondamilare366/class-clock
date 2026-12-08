@@ -118,7 +118,7 @@ export function parseCourseCatalogueCsv(input) {
   if (typeof input !== "string" || input.trim() === "") return { ok: false, error: "The course catalogue CSV is empty." };
   if (input.length > 96 * 1024) return { ok: false, error: "The course catalogue exceeds the 96 KB limit." };
   try {
-    const rows = readCsv(input.replace(/^\\uFEFF/, ""));
+    const rows = readCsv(input.replace(/^\uFEFF/, ""));
     if (rows.length < 2 || rows.length - 1 > 200) throw new Error("The course catalogue must contain 1–200 course rows.");
     const headers = rows[0].map((header) => header.trim().toLowerCase());
     if (new Set(headers).size !== headers.length) throw new Error("The course catalogue contains duplicate columns.");
@@ -141,9 +141,9 @@ export function parseCourseCatalogueCsv(input) {
       }
       if (!LEVELS.has(values.academic_level)) throw new Error(`Course row ${rowNumber}: academic_level must be 100, 200, 300, 400, 500 or 600.`);
       if (scheduleCode.length < 2 || scheduleCode.length > 40) throw new Error(`Course row ${rowNumber}: schedule_code must be 2–40 characters.`);
-      const key = courseCode.replace(/\\s+/g, " ");
+      const key = courseCode.replace(/\s+/g, " ");
       if (seen.has(key)) throw new Error(`Course row ${rowNumber}: duplicate course code ${courseCode}.`);
-      const scheduleKey = scheduleCode.replace(/\\s+/g, " ");
+      const scheduleKey = scheduleCode.replace(/\s+/g, " ");
       if (seenScheduleCodes.has(scheduleKey)) throw new Error(`Course row ${rowNumber}: schedule_code ${scheduleCode} maps to more than one course.`);
       seen.add(key);
       seenScheduleCodes.add(scheduleKey);
@@ -159,7 +159,7 @@ export function parseMasterScheduleCsv(input) {
   if (typeof input !== "string" || input.trim() === "") return { ok: false, error: "The master timetable CSV is empty." };
   if (input.length > 96 * 1024) return { ok: false, error: "The master timetable exceeds the 96 KB limit." };
   try {
-    const rows = readCsv(input.replace(/^\\uFEFF/, ""));
+    const rows = readCsv(input.replace(/^\uFEFF/, ""));
     if (rows.length < 2 || rows.length - 1 > 200) throw new Error("The master timetable must contain 1–200 schedule rows.");
     const headers = rows[0].map((header) => header.trim().toLowerCase());
     if (new Set(headers).size !== headers.length) throw new Error("The master timetable contains duplicate columns.");
@@ -175,7 +175,7 @@ export function parseMasterScheduleCsv(input) {
       const values = Object.fromEntries(headers.map((header, cellIndex) => [header, cells[cellIndex].trim()]));
       const courseCode = values.course_code.toUpperCase();
       if (courseCode.length < 2 || courseCode.length > 40) throw new Error(`Schedule row ${rowNumber}: invalid course_code.`);
-      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(values.starts_at) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(values.ends_at) || values.starts_at >= values.ends_at) {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.starts_at) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.ends_at) || values.starts_at >= values.ends_at) {
         throw new Error(`Schedule row ${rowNumber}: invalid 24-hour start/end time.`);
       }
       if (values.venue.length > 120 || (values.lecturer_name ?? "").length > 120) throw new Error(`Schedule row ${rowNumber}: venue/lecturer exceeds 120 characters.`);
@@ -197,7 +197,7 @@ export function parseMasterScheduleCsv(input) {
 export function matchCourseCatalogueToSchedule(courses, schedule) {
   const scheduleByCode = new Map();
   for (const item of schedule) {
-    const key = item.course_code.toUpperCase().replace(/\\s+/g, " ").trim();
+    const key = item.course_code.toUpperCase().replace(/\s+/g, " ").trim();
     const rows = scheduleByCode.get(key) ?? [];
     rows.push(item);
     scheduleByCode.set(key, rows);
@@ -206,7 +206,7 @@ export function matchCourseCatalogueToSchedule(courses, schedule) {
   const entries = [];
   const coursesWithoutSchedule = [];
   for (const course of courses) {
-    const key = course.schedule_code.toUpperCase().replace(/\\s+/g, " ").trim();
+    const key = course.schedule_code.toUpperCase().replace(/\s+/g, " ").trim();
     const rows = scheduleByCode.get(key) ?? [];
     if (!rows.length) {
       coursesWithoutSchedule.push(course.course_code);
