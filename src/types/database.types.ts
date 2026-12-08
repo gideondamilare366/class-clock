@@ -934,6 +934,9 @@ export type Database = {
         Update: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id?: string
