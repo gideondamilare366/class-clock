@@ -424,3 +424,16 @@ a:focus-visible, button:focus-visible { outline-color: #9c91ff; }
   .timetable-import-panel { align-items: stretch; flex-direction: column; }
   .timetable-import-actions { align-items: stretch; flex-direction: column; }
 }
+
+.form-warning {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #c18b35;
+  border-radius: 12px;
+  background: rgba(193, 139, 53, .09);
+  color: inherit;
+}
+.form-warning p { margin: .4rem 0; }
+.form-warning ul { margin: .5rem 0; padding-left: 1.25rem; }
+.form-warning label { display: grid; gap: .4rem; margin-top: .8rem; }
+.form-warning textarea { width: 100%; min-height: 5rem; padding: .7rem; border: 1px solid var(--line, #cbd5e1); border-radius: 9px; background: var(--surface, #fff); color: inherit; }
