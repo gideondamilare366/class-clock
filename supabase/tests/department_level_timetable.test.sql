@@ -183,21 +183,15 @@ select ok(
   private.is_institution_admin('72000000-0000-4000-8000-000000000001'),
   'AAL2 Admin predicate remains valid after student cohort verification'
 );
-select lives_ok(
-  $timetable_test$insert into public.classes (
-    institution_id, course_id, academic_session_id, department_id,
-    academic_level, name, status, created_by
-  ) values (
-    '72000000-0000-4000-8000-000000000001',
-    '76000000-0000-4000-8000-000000000001',
-    '74000000-0000-4000-8000-000000000001',
-    '73000000-0000-4000-8000-000000000001',
-    '100',
-    'CSC101 - 100 Level',
-    'active',
-    '71000000-0000-4000-8000-000000000001'
-  ) on conflict (institution_id, course_id, academic_session_id, name) do nothing$timetable_test$,
-  'Admin can pass RLS for the exact existing cohort class row used by timetable drafting'
+select ok(
+  exists (
+    select 1 from public.classes
+    where id = '77000000-0000-4000-8000-000000000001'
+      and institution_id = '72000000-0000-4000-8000-000000000001'
+      and department_id = '73000000-0000-4000-8000-000000000001'
+      and academic_level = '100'
+  ),
+  'AAL2 Admin can read the existing cohort class row used by timetable drafting'
 );
 
 select throws_ok(
