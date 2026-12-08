@@ -312,7 +312,7 @@ set local role authenticated;
 select throws_ok(
   $$select public.admin_publish_timetable((select id from public.timetables where title = 'Valid test draft' limit 1))$$,
   '22023',
-  'Timetable contains overlapping classes for the same academic level',
+  'Cohort timetable conflicts require department confirmation before publication',
   'Publication rechecks cohort overlaps after draft creation'
 );
 reset role;
