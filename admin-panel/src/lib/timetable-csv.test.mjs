@@ -46,7 +46,7 @@ test("matches a department course catalogue to a university master timetable", (
   const master = parseMasterScheduleCsv([
     "course_code,day_of_week,starts_at,ends_at,venue,lecturer_name",
     "FUADSI CSC 215,Thursday,10:00,11:00,Hall 3,",
-    "COS 201,Monday,10:00,11:00,Hall 2,",
+    "COS201,Monday,10:00,11:00,Hall 2,",
     "BIO 101,Tuesday,08:00,09:00,Hall 1,",
   ].join("\n"));
   assert.equal(catalogue.ok, true);
