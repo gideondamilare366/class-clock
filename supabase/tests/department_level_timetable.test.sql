@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(40);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -217,7 +217,7 @@ select is(
   'Timetable draft creation is audit-logged with the authenticated Admin actor'
 );
 
-select throws_ok(
+select lives_ok(
   $$select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
@@ -228,9 +228,32 @@ select throws_ok(
       {"course_code":"CSC302","course_title":"Operating Systems","academic_level":"200","day_of_week":2,"starts_at":"09:30","ends_at":"10:30","venue":"Hall 4"}
     ]'::jsonb
   )$$,
+  'Admin can save a draft containing a same-level overlap for group review'
+);
+select throws_ok(
+  $$select public.admin_publish_timetable((select id from public.timetables where title = 'Overlapping test draft' limit 1))$$,
   '22023',
-  'Timetable contains an overlapping cohort or venue booking',
-  'Database rejects overlapping classes for the same academic level'
+  'Cohort timetable conflicts require department confirmation before publication',
+  'Same-level overlaps cannot be published before department confirmation'
+);
+select lives_ok(
+  $$select public.admin_confirm_timetable_conflicts(
+    (select id from public.timetables where title = 'Overlapping test draft' limit 1),
+    'Department confirmed the two courses apply to separate student groups.'
+  )$$,
+  'AAL2 Admin can record department confirmation for a same-level overlap'
+);
+select is(
+  (select count(*)::int from public.audit_logs
+    where action = 'timetable.conflicts_confirmed'
+      and actor_id = '71000000-0000-4000-8000-000000000001'
+      and entity_id = (select id::text from public.timetables where title = 'Overlapping test draft')),
+  1,
+  'Department conflict confirmation is recorded in the audit log'
+);
+select lives_ok(
+  $$select public.admin_publish_timetable((select id from public.timetables where title = 'Overlapping test draft' limit 1))$$,
+  'Confirmed same-level overlap can be published for the approved student groups'
 );
 
 select lives_ok(
