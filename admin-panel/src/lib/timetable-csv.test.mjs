@@ -41,7 +41,7 @@ test("rejects trailing characters after a quoted CSV field", () => {
   const result = parseTimetableCsv([
     "course_code,course_title,academic_level,day_of_week,starts_at,ends_at,venue",
     'CSC201,"Data Structures"x,200,Monday,10:00,11:00,Hall 2',
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(result.ok, false);
   assert.match(result.error, /after a closing CSV quote/);
 });
