@@ -112,3 +112,116 @@ export function parseTimetableCsv(input) {
     return { ok: false, error: error instanceof Error ? error.message : "The CSV file could not be read." };
   }
 }
+
+
+export function parseCourseCatalogueCsv(input) {
+  if (typeof input !== "string" || input.trim() === "") return { ok: false, error: "The course catalogue CSV is empty." };
+  if (input.length > 96 * 1024) return { ok: false, error: "The course catalogue exceeds the 96 KB limit." };
+  try {
+    const rows = readCsv(input.replace(/^\\uFEFF/, ""));
+    if (rows.length < 2 || rows.length - 1 > 200) throw new Error("The course catalogue must contain 1–200 course rows.");
+    const headers = rows[0].map((header) => header.trim().toLowerCase());
+    if (new Set(headers).size !== headers.length) throw new Error("The course catalogue contains duplicate columns.");
+    const required = ["course_code", "course_title", "academic_level"];
+    const missing = required.filter((header) => !headers.includes(header));
+    if (missing.length) throw new Error(`Course catalogue is missing: ${missing.join(", ")}.`);
+    const allowed = new Set([...required, "schedule_code"]);
+    const unknown = headers.filter((header) => !allowed.has(header));
+    if (unknown.length) throw new Error(`Unsupported course catalogue columns: ${unknown.join(", ")}.`);
+    const seen = new Set();
+    const entries = rows.slice(1).map((cells, index) => {
+      const rowNumber = index + 2;
+      if (cells.length !== headers.length) throw new Error(`Course row ${rowNumber}: column count does not match the header.`);
+      const values = Object.fromEntries(headers.map((header, cellIndex) => [header, cells[cellIndex].trim()]));
+      const courseCode = values.course_code.toUpperCase();
+      const scheduleCode = (values.schedule_code || values.course_code).toUpperCase();
+      if (courseCode.length < 2 || courseCode.length > 24 || values.course_title.length < 2 || values.course_title.length > 160) {
+        throw new Error(`Course row ${rowNumber}: provide a valid course code and title.`);
+      }
+      if (!LEVELS.has(values.academic_level)) throw new Error(`Course row ${rowNumber}: academic_level must be 100, 200, 300, 400, 500 or 600.`);
+      if (scheduleCode.length < 2 || scheduleCode.length > 40) throw new Error(`Course row ${rowNumber}: schedule_code must be 2–40 characters.`);
+      const key = courseCode.replace(/\\s+/g, " ");
+      if (seen.has(key)) throw new Error(`Course row ${rowNumber}: duplicate course code ${courseCode}.`);
+      seen.add(key);
+      return { course_code: courseCode, course_title: values.course_title, academic_level: values.academic_level, schedule_code: scheduleCode };
+    });
+    return { ok: true, courses: entries };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "The course catalogue could not be read." };
+  }
+}
+
+export function parseMasterScheduleCsv(input) {
+  if (typeof input !== "string" || input.trim() === "") return { ok: false, error: "The master timetable CSV is empty." };
+  if (input.length > 96 * 1024) return { ok: false, error: "The master timetable exceeds the 96 KB limit." };
+  try {
+    const rows = readCsv(input.replace(/^\\uFEFF/, ""));
+    if (rows.length < 2 || rows.length - 1 > 200) throw new Error("The master timetable must contain 1–200 schedule rows.");
+    const headers = rows[0].map((header) => header.trim().toLowerCase());
+    if (new Set(headers).size !== headers.length) throw new Error("The master timetable contains duplicate columns.");
+    const required = ["course_code", "day_of_week", "starts_at", "ends_at", "venue"];
+    const missing = required.filter((header) => !headers.includes(header));
+    if (missing.length) throw new Error(`Master timetable is missing: ${missing.join(", ")}.`);
+    const allowed = new Set([...required, "lecturer_name"]);
+    const unknown = headers.filter((header) => !allowed.has(header));
+    if (unknown.length) throw new Error(`Unsupported master timetable columns: ${unknown.join(", ")}.`);
+    const entries = rows.slice(1).map((cells, index) => {
+      const rowNumber = index + 2;
+      if (cells.length !== headers.length) throw new Error(`Schedule row ${rowNumber}: column count does not match the header.`);
+      const values = Object.fromEntries(headers.map((header, cellIndex) => [header, cells[cellIndex].trim()]));
+      const courseCode = values.course_code.toUpperCase();
+      if (courseCode.length < 2 || courseCode.length > 40) throw new Error(`Schedule row ${rowNumber}: invalid course_code.`);
+      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(values.starts_at) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(values.ends_at) || values.starts_at >= values.ends_at) {
+        throw new Error(`Schedule row ${rowNumber}: invalid 24-hour start/end time.`);
+      }
+      if (values.venue.length > 120 || (values.lecturer_name ?? "").length > 120) throw new Error(`Schedule row ${rowNumber}: venue/lecturer exceeds 120 characters.`);
+      return {
+        course_code: courseCode,
+        day_of_week: parseDay(values.day_of_week, rowNumber),
+        starts_at: values.starts_at,
+        ends_at: values.ends_at,
+        venue: values.venue,
+        lecturer_name: values.lecturer_name ?? "",
+      };
+    });
+    return { ok: true, schedule: entries };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "The master timetable could not be read." };
+  }
+}
+
+export function matchCourseCatalogueToSchedule(courses, schedule) {
+  const scheduleByCode = new Map();
+  for (const item of schedule) {
+    const key = item.course_code.toUpperCase().replace(/\\s+/g, " ").trim();
+    const rows = scheduleByCode.get(key) ?? [];
+    rows.push(item);
+    scheduleByCode.set(key, rows);
+  }
+  const matchedScheduleCodes = new Set();
+  const entries = [];
+  const coursesWithoutSchedule = [];
+  for (const course of courses) {
+    const key = course.schedule_code.toUpperCase().replace(/\\s+/g, " ").trim();
+    const rows = scheduleByCode.get(key) ?? [];
+    if (!rows.length) {
+      coursesWithoutSchedule.push(course.course_code);
+      continue;
+    }
+    matchedScheduleCodes.add(key);
+    for (const row of rows) {
+      entries.push({
+        course_code: course.course_code,
+        course_title: course.course_title,
+        academic_level: course.academic_level,
+        day_of_week: row.day_of_week,
+        starts_at: row.starts_at,
+        ends_at: row.ends_at,
+        venue: row.venue,
+        lecturer_name: row.lecturer_name,
+      });
+    }
+  }
+  const scheduleCodesNotInCatalogue = [...scheduleByCode.keys()].filter((key) => !matchedScheduleCodes.has(key));
+  return { entries, coursesWithoutSchedule, scheduleCodesNotInCatalogue };
+}
