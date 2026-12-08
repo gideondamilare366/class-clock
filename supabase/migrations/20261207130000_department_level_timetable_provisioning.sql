@@ -493,12 +493,6 @@ begin
       and c.name = course_code || ' - ' || level_code || ' Level';
 
     if resolved_class_id is null then
-      if current_setting('app.test_debug_timetable_class_insert', true) = 'on' then
-        raise notice 'Timetable class insert context: current_user=%, actor=%, aal=%, admin=%, institution=%, course=%, department=%, level=%',
-          current_user, auth.uid(), auth.jwt() ->> 'aal',
-          private.is_institution_admin(p_institution_id), p_institution_id,
-          resolved_course_id, p_department_id, level_code;
-      end if;
       insert into public.classes (
         institution_id, course_id, academic_session_id, department_id,
         academic_level, name, lecturer_name, status, created_by
