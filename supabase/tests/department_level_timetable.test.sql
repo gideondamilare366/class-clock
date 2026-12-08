@@ -269,7 +269,7 @@ select is(
 
 set local app.test_debug_timetable_class_insert = 'on';
 select lives_ok(
-  $select public.admin_create_timetable_draft(
+  $overlap_test$select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000001',
     '73000000-0000-4000-8000-000000000001',
     '74000000-0000-4000-8000-000000000001',
@@ -278,7 +278,7 @@ select lives_ok(
       {"course_code":"CSC301","course_title":"Algorithms","academic_level":"200","day_of_week":2,"starts_at":"09:00","ends_at":"10:00","venue":"Hall 3"},
       {"course_code":"CSC302","course_title":"Operating Systems","academic_level":"200","day_of_week":2,"starts_at":"09:30","ends_at":"10:30","venue":"Hall 4"}
     ]'::jsonb
-  )$$,
+  )$overlap_test$,
   'Admin can save a draft containing a same-level overlap for group review'
 );
 set local app.test_debug_timetable_class_insert = 'off';
