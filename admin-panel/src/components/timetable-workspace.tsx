@@ -6,7 +6,7 @@ import { parseTimetableCsv } from "../lib/timetable-csv.mjs";
 type Institution = { id: string; name: string };
 type Department = { id: string; institution_id: string; name: string };
 type AcademicSession = { id: string; institution_id: string; name: string; is_current: boolean; starts_on: string | null; ends_on: string | null };
-type Timetable = { id: string; institution_id: string; title: string; status: string; department_id: string | null; academic_session_id: string | null; created_at: string; published_at: string | null };
+type Timetable = { id: string; institution_id: string; title: string; status: string; department_id: string | null; academic_session_id: string | null; created_at: string; published_at: string | null; conflict_reviewed_at?: string | null; conflict_review_note?: string | null };
 type EntryDraft = {
   course_code: string;
   course_title: string;
@@ -37,6 +37,21 @@ type TimetablePreview = {
     lecturerName: string | null;
   }>;
 };
+type ConflictCandidate = {
+  courseCode: string;
+  academicLevel: string;
+  dayOfWeek: number;
+  startsAt: string;
+  endsAt: string;
+};
+type CohortConflict = {
+  dayOfWeek: number;
+  academicLevel: string;
+  firstCourseCode: string;
+  secondCourseCode: string;
+  startsAt: string;
+  endsAt: string;
+};
 
 const DAYS = [
   { value: 1, label: "Monday" },
@@ -49,6 +64,28 @@ const DAYS = [
 ];
 
 const CSV_TEMPLATE = "data:text/csv;charset=utf-8,course_code%2Ccourse_title%2Cacademic_level%2Cday_of_week%2Cstarts_at%2Cends_at%2Cvenue%2Clecturer_name%0ACSC201%2CExample%20Course%2C200%2CMonday%2C08%3A00%2C09%3A00%2CHall%201%2C";
+function findCohortConflicts(entries: ConflictCandidate[]): CohortConflict[] {
+  const conflicts: CohortConflict[] = [];
+  for (let first = 0; first < entries.length; first += 1) {
+    for (let second = first + 1; second < entries.length; second += 1) {
+      const a = entries[first];
+      const b = entries[second];
+      if (a.academicLevel !== b.academicLevel || a.dayOfWeek !== b.dayOfWeek) continue;
+      if (a.startsAt < b.endsAt && b.startsAt < a.endsAt) {
+        conflicts.push({
+          dayOfWeek: a.dayOfWeek,
+          academicLevel: a.academicLevel,
+          firstCourseCode: a.courseCode,
+          secondCourseCode: b.courseCode,
+          startsAt: a.startsAt > b.startsAt ? a.startsAt : b.startsAt,
+          endsAt: a.endsAt < b.endsAt ? a.endsAt : b.endsAt,
+        });
+      }
+    }
+  }
+  return conflicts;
+}
+
 const emptyEntry = (): EntryDraft => ({
   course_code: "",
   course_title: "",
@@ -73,6 +110,7 @@ export function TimetableWorkspace() {
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<TimetablePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [conflictReviewNote, setConflictReviewNote] = useState("");
 
   const departments = useMemo(
     () => data.departments.filter((item) => item.institution_id === institutionId),
@@ -130,6 +168,7 @@ export function TimetableWorkspace() {
       const payload = await response.json() as TimetablePreview & { error?: string };
       if (!response.ok) throw new Error(payload.error || "Timetable review could not be loaded.");
       setPreview(payload);
+      setConflictReviewNote(payload.timetable.conflict_review_note ?? "");
     } catch (cause) {
       setPreview(null);
       setError(cause instanceof Error ? cause.message : "Timetable review could not be loaded.");
@@ -152,12 +191,9 @@ export function TimetableWorkspace() {
         const a = candidate[first];
         const b = candidate[second];
         const overlaps = a.day_of_week === b.day_of_week && a.starts_at < b.ends_at && b.starts_at < a.ends_at;
-        const sameCohort = a.academic_level === b.academic_level;
         const sameVenue = a.venue.trim() && b.venue.trim() && a.venue.trim().toLowerCase() === b.venue.trim().toLowerCase();
-        if (overlaps && (sameCohort || sameVenue)) {
-          return sameCohort
-            ? `${a.academic_level} Level has overlapping classes on ${DAYS.find((day) => day.value === a.day_of_week)?.label}.`
-            : `Venue ${a.venue} is booked for overlapping classes.`;
+        if (overlaps && sameVenue) {
+          return `Venue ${a.venue} is booked for overlapping classes.`;
         }
       }
     }
@@ -248,6 +284,39 @@ export function TimetableWorkspace() {
     }
   }
 
+  async function confirmConflicts(timetableId: string) {
+    if (conflictReviewNote.trim().length < 10 || conflictReviewNote.trim().length > 500) {
+      setError("Record the department's confirmation in a 10–500 character note.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/timetables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "confirm_conflicts", timetableId, reviewNote: conflictReviewNote.trim() }),
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Department confirmation could not be saved.");
+      setNotice("Department confirmation recorded. The reviewed timetable can now be published.");
+      await reviewTimetable(timetableId);
+      await loadWorkspace();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Department confirmation could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const formConflicts = findCohortConflicts(entries.map((entry) => ({
+    courseCode: entry.course_code,
+    academicLevel: entry.academic_level,
+    dayOfWeek: entry.day_of_week,
+    startsAt: entry.starts_at,
+    endsAt: entry.ends_at,
+  })));
   const departmentName = (id: string | null) => data.departments.find((item) => item.id === id)?.name ?? "Department";
   const sessionName = (id: string | null) => data.sessions.find((item) => item.id === id)?.name ?? "Academic session";
 
@@ -327,6 +396,16 @@ export function TimetableWorkspace() {
               </div>
             </div>
 
+            {formConflicts.length ? (
+              <div className="form-warning" role="status">
+                <strong>{formConflicts.length} same-level schedule overlap{formConflicts.length === 1 ? "" : "s"} detected</strong>
+                <p>These may represent different course groups. The draft can be saved, but an Admin must confirm the applicable groups with the department before publication.</p>
+                <ul>{formConflicts.map((conflict, index) => (
+                  <li key={index}>{DAYS.find((day) => day.value === conflict.dayOfWeek)?.label}: {conflict.firstCourseCode} / {conflict.secondCourseCode}, {conflict.startsAt}–{conflict.endsAt}, {conflict.academicLevel} Level</li>
+                ))}</ul>
+              </div>
+            ) : null}
+
             {entries.map((entry, index) => (
               <fieldset className="timetable-entry" key={index}>
                 <legend>Class entry {String(index + 1).padStart(2, "0")}</legend>
@@ -398,11 +477,30 @@ export function TimetableWorkspace() {
                 ))}
               </div>
             ) : <p>No class entries were found. This timetable cannot be published.</p>}
+            {findCohortConflicts(preview.entries).length ? (
+              <div className="form-warning" role="status">
+                <strong>Department confirmation required</strong>
+                <p>The following same-level classes overlap. Confirm with the department which student groups each entry applies to. This acknowledgement is recorded in the audit log and is cleared if draft entries change.</p>
+                <ul>{findCohortConflicts(preview.entries).map((conflict, index) => (
+                  <li key={index}>{DAYS.find((day) => day.value === conflict.dayOfWeek)?.label}: {conflict.firstCourseCode} / {conflict.secondCourseCode}, {conflict.startsAt}–{conflict.endsAt}, {conflict.academicLevel} Level</li>
+                ))}</ul>
+                {preview.timetable.conflict_reviewed_at ? (
+                  <p><strong>Confirmed:</strong> {preview.timetable.conflict_review_note}</p>
+                ) : (
+                  <>
+                    <label>Department confirmation note
+                      <textarea value={conflictReviewNote} onChange={(event) => setConflictReviewNote(event.target.value)} minLength={10} maxLength={500} rows={3} placeholder="Record who confirmed the applicable groups and what the department advised." />
+                    </label>
+                    <button type="button" className="secondary-button" onClick={() => void confirmConflicts(preview.timetable.id)} disabled={saving || conflictReviewNote.trim().length < 10}>Record department confirmation</button>
+                  </>
+                )}
+              </div>
+            ) : null}
             <div className="timetable-submit-row">
               <p>Publication replaces the currently published timetable for this department and session. Students see only their verified level.</p>
               <div className="timetable-list-action">
                 <button type="button" className="secondary-button" onClick={() => setPreview(null)}>Close review</button>
-                {preview.timetable.status === "draft" ? <button type="button" className="primary-button" onClick={() => void publish(preview.timetable.id)} disabled={saving || previewLoading || preview.entries.length === 0}>Publish reviewed timetable</button> : null}
+                {preview.timetable.status === "draft" ? <button type="button" className="primary-button" onClick={() => void publish(preview.timetable.id)} disabled={saving || previewLoading || preview.entries.length === 0 || (findCohortConflicts(preview.entries).length > 0 && !preview.timetable.conflict_reviewed_at)}>Publish reviewed timetable</button> : null}
               </div>
             </div>
           </div>
