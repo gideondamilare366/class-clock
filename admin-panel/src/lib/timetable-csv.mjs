@@ -226,6 +226,8 @@ export function matchCourseCatalogueToSchedule(courses, schedule) {
       });
     }
   }
-  const scheduleCodesNotInCatalogue = [...scheduleByCode.keys()].filter((key) => !matchedScheduleCodes.has(key));
+  const scheduleCodesNotInCatalogue = [...scheduleByCode.entries()]
+    .filter(([key]) => !matchedScheduleCodes.has(key))
+    .map(([, rows]) => rows[0].course_code);
   return { entries, coursesWithoutSchedule, scheduleCodesNotInCatalogue };
 }
