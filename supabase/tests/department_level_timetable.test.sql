@@ -108,7 +108,7 @@ select ok(
   'classes_insert_admin RLS policy is installed'
 );
 select lives_ok(
-  $$insert into public.classes (
+  $$timetable_test$insert into public.classes (
     institution_id, course_id, academic_session_id, department_id,
     academic_level, name, status, created_by
   ) values (
@@ -196,18 +196,18 @@ select lives_ok(
     'CSC101 - 100 Level',
     'active',
     '71000000-0000-4000-8000-000000000001'
-  ) on conflict (institution_id, course_id, academic_session_id, name) do nothing$,
+  ) on conflict (institution_id, course_id, academic_session_id, name) do nothing$timetable_test$,
   'Admin can pass RLS for the exact existing cohort class row used by timetable drafting'
 );
 
 select throws_ok(
-  $select public.admin_create_timetable_draft(
+  $timetable_test$select public.admin_create_timetable_draft(
     '72000000-0000-4000-8000-000000000002',
     '73000000-0000-4000-8000-000000000002',
     '74000000-0000-4000-8000-000000000002',
     'Cross institution draft',
     '[{"course_code":"MAT102","course_title":"Calculus","academic_level":"100","day_of_week":4,"starts_at":"10:00","ends_at":"11:00"}]'::jsonb
-  )$$,
+  )$timetable_test$,
   '42501',
   'A verified institution Admin session and complete timetable scope are required',
   'Institution Admin cannot create a timetable for another institution'
