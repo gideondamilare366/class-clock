@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(35);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -274,6 +274,22 @@ select lives_ok(
   )$$,
   'Admin can create a draft using the approved department, level and session'
 );
+reset role;
+update public.departments
+set status = 'archived'
+where id = '73000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok(
+  $$select public.admin_publish_timetable((select id from public.timetables where title = 'Valid test draft' limit 1))$$,
+  '22023',
+  'Only an active department timetable can be published',
+  'Admin cannot publish a draft after its department is archived'
+);
+reset role;
+update public.departments
+set status = 'active'
+where id = '73000000-0000-4000-8000-000000000001';
+set local role authenticated;
 select lives_ok(
   $$select public.admin_publish_timetable((select id from public.timetables where title = 'Valid test draft' limit 1))$$,
   'Admin can publish the reviewed draft'
