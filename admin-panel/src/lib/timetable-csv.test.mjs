@@ -37,6 +37,15 @@ test("rejects broken CSV quoting", () => {
   assert.match(parseTimetableCsv('course_code,course_title,academic_level,day_of_week,starts_at,ends_at,venue\nCSC201,"Data,200,Monday,10:00,11:00,Hall 2').error, /unclosed quoted/);
 });
 
+test("rejects trailing characters after a quoted CSV field", () => {
+  const result = parseTimetableCsv([
+    "course_code,course_title,academic_level,day_of_week,starts_at,ends_at,venue",
+    'CSC201,"Data Structures"x,200,Monday,10:00,11:00,Hall 2',
+  ].join("\\n"));
+  assert.equal(result.ok, false);
+  assert.match(result.error, /after a closing CSV quote/);
+});
+
 test("matches a department course catalogue to a university master timetable", () => {
   const catalogue = parseCourseCatalogueCsv([
     "course_code,course_title,academic_level,schedule_code",
