@@ -57,7 +57,7 @@ export function buildNativeAlarmPlans(
 
   for (const entry of entries) {
     if (!Number.isInteger(entry.dayOfWeek) || entry.dayOfWeek < 0 || entry.dayOfWeek > 6) continue;
-    const match = /^(?:([01]\\d|2[0-3])):([0-5]\\d)(?::[0-5]\\d)?$/.exec(entry.startsAt);
+    const match = /^(?:([01]\d|2[0-3])):([0-5]\d)(?::[0-5]\d)?$/.exec(entry.startsAt);
     if (!match) continue;
 
     for (let offset = 0; offset < MAX_HORIZON_DAYS; offset += 1) {
