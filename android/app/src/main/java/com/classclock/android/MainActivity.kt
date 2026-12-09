@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.work.Constraints
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
+    private val exactAlarmAccess = mutableStateOf(false)
     private lateinit var sessions: SecureSessionStore
     private lateinit var api: ClassClockApi
 
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         sessions = SecureSessionStore(this)
         api = ClassClockApi(sessions)
+        exactAlarmAccess.value = ReminderAlarmScheduler(this).canScheduleExact()
         askForNotifications()
         setContent {
             MaterialTheme {
@@ -52,7 +55,6 @@ class MainActivity : ComponentActivity() {
                     if (api.isConfigured()) "Sign in to sync your verified timetable." else "Build configuration is missing the Supabase URL or publishable key."
                 ) }
                 var busy by remember { mutableStateOf(false) }
-                var exactAllowed by remember { mutableStateOf(ReminderAlarmScheduler(this).canScheduleExact()) }
                 val scope = rememberCoroutineScope()
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
@@ -98,7 +100,6 @@ class MainActivity : ComponentActivity() {
                                         )
                                         "Synced ${entities.size} class reminders for the next 14 days."
                                     }.getOrElse { "Could not sync: ${it.message ?: "Check your connection and try again."}" }
-                                    exactAllowed = ReminderAlarmScheduler(this@MainActivity).canScheduleExact()
                                     busy = false
                                 }
                             }
@@ -112,7 +113,7 @@ class MainActivity : ComponentActivity() {
                             }
                         ) { Text("Enable precise alarms") }
                         Text(
-                            if (exactAllowed) "Precise alarm access: enabled"
+                            if (exactAlarmAccess.value) "Precise alarm access: enabled"
                             else "Precise alarm access: off. Android may delay reminders until this is enabled."
                         )
                         Button(
@@ -143,11 +144,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::sessions.isInitialized) {
             val scheduler = ReminderAlarmScheduler(this)
-            if (scheduler.canScheduleExact()) {
-                kotlinx.coroutines.MainScope().launch {
-                    ReminderDatabase.get(this@MainActivity).reminders()
-                        .upcoming(System.currentTimeMillis()).also(scheduler::scheduleAll)
-                }
+            exactAlarmAccess.value = scheduler.canScheduleExact()
+            lifecycleScope.launch {
+                ReminderDatabase.get(this@MainActivity).reminders()
+                    .upcoming(System.currentTimeMillis()).also(scheduler::scheduleAll)
             }
         }
     }
