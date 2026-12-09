@@ -73,7 +73,7 @@ export async function GET() {
   const classIds = [...new Set(entries.map((entry) => entry.class_id))];
   const timetableIds = [...new Set(entries.map((entry) => entry.timetable_id))];
   const [classesResult, timetablesResult] = await Promise.all([
-    supabase.from("classes").select("id,course_id,academic_level").in("id", classIds),
+    supabase.from("classes").select("id,course_id,academic_level").in("id", classIds).eq("department_id", membership.department_id),
     supabase.from("timetables").select("id,title,academic_session_id").in("id", timetableIds),
   ]);
 
