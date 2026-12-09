@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 class ReminderSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         runCatching {
+            if (!ReminderPreferences(applicationContext).isEnabled()) return@withContext Result.success()
             val api = ClassClockApi(SecureSessionStore(applicationContext))
             if (api.currentSession() == null) return@withContext Result.success()
             val plans = api.loadEligibleTimetable()
