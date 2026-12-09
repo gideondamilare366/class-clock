@@ -39,7 +39,8 @@ The student-facing application is designed to support:
 - Study tasks and personal academic planning.
 - Attendance, exams and habit-tracking workspace areas.
 - A responsive student home/workspace.
-- Installable Progressive Web App (PWA) behaviour and a basic offline recovery screen.\n- A native Android shell that keeps the Student PWA as the interface and adds locally scheduled 30-minute class alarms when installed and configured.
+- Installable Progressive Web App (PWA) behaviour and a basic offline recovery screen.
+- A native Android shell that keeps the Student PWA as the interface and adds locally scheduled 30-minute class alarms when installed and configured.
 
 The workspace uses authenticated, user-scoped cloud persistence in the current implementation. Browser-local storage support exists for validated legacy-data recovery; it should not be treated as the cloud source of truth.
 
@@ -259,7 +260,8 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Frontend secret scanning | Included in both application CI workflows |
 | Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
 | Production RBAC/auth migrations | Approved migration sequence applied and reconciled; owner-level default ACL hardening remains |
-| Native Android PWA shell and local alarm bridge | Implemented on PR #39; CI and physical-device verification pending |\n| Production launch | Not declared ready; owner configuration and device verification remain |
+| Native Android PWA shell and local alarm bridge | Implemented on PR #39; CI and physical-device verification pending |
+| Production launch | Not declared ready; owner configuration and device verification remain |
 
 For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
 
