@@ -5,6 +5,7 @@ A native Android companion for the Student application. It uses the existing Gid
 ## Alarm behaviour
 
 - Email/password sign-in uses Supabase Auth. Session tokens are encrypted with an AES-GCM key held by Android Keystore.
+- The build must be configured with the already-provisioned FUADSI institution UUID. Membership lookup is explicitly institution-scoped; the app never guesses which institution a multi-institution user intends to use.
 - Reminder sync is rejected unless the signed-in user has an active Student membership, verified matric status, department and academic level.
 - Only active classes/courses in the student's department and level, from published timetables in the current academic session, are scheduled.
 - The app calculates the next 14 days in the phone's IANA timezone, 30 minutes before class.
@@ -23,8 +24,9 @@ Pass these Gradle properties from an untracked user-level gradle.properties file
 
     CLASS_CLOCK_SUPABASE_URL=https://mcpaofxjxtardiqiajvr.supabase.co
     CLASS_CLOCK_SUPABASE_PUBLISHABLE_KEY=<project publishable key>
+    CLASS_CLOCK_INSTITUTION_ID=<provisioned FUADSI institution UUID>
 
-The publishable key is safe to embed in a mobile app. Never embed a Supabase secret key, legacy service-role JWT, database password or VAPID private key.
+The institution UUID must be the verified, owner-provisioned FUADSI institution row. Do not invent it. The publishable key is safe to embed in a mobile app. Never embed a Supabase secret key, legacy service-role JWT, database password or VAPID private key.
 
 ## Deliberate platform limits
 
