@@ -34,7 +34,7 @@ class AlarmPlaybackService : Service() {
                 this,
                 id.hashCode(),
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             )
         } else {
             startForeground(id.hashCode(), notification)
