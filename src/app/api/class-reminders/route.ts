@@ -69,10 +69,12 @@ export async function POST(request: NextRequest) {
       .select("id,course_id,department_id,academic_level")
       .in("id", classIds)
       .eq("department_id", membership.department_id)
-      .eq("academic_level", membership.academic_level),
+      .eq("academic_level", membership.academic_level)
+      .eq("status", "active"),
     supabase.from("timetables")
       .select("id,academic_session_id")
       .in("id", timetableIds)
+      .eq("department_id", membership.department_id)
       .eq("status", "published"),
   ]);
   if (classesResult.error || timetablesResult.error) {
@@ -86,7 +88,7 @@ export async function POST(request: NextRequest) {
     .filter((id): id is string => id !== null))];
   const [coursesResult, sessionsResult] = await Promise.all([
     courseIds.length
-      ? supabase.from("courses").select("id,code").in("id", courseIds)
+      ? supabase.from("courses").select("id,code").in("id", courseIds).eq("status", "active")
       : Promise.resolve({ data: [], error: null }),
     sessionIds.length
       ? supabase.from("academic_sessions").select("id,is_current").in("id", sessionIds).eq("is_current", true)
