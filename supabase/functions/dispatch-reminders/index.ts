@@ -68,14 +68,10 @@ Deno.serve(async (request: Request) => {
   });
 
   const now = new Date().toISOString();
+  // Claim due rows atomically in Postgres. SKIP LOCKED prevents overlapping
+  // cron invocations from sending the same reminder concurrently.
   const { data: dueReminders, error: readError } = await supabase
-    .from("reminders")
-    .select("id,user_id,title,remind_at,channel,timetable_entry_id,class_id")
-    .eq("status", "pending")
-    .in("channel", ["in_app", "push"])
-    .lte("remind_at", now)
-    .order("remind_at", { ascending: true })
-    .limit(100);
+    .rpc("claim_due_reminders", { p_limit: 100 });
 
   if (readError) return jsonResponse({ error: "Could not read due reminders" }, 500);
 
@@ -110,12 +106,19 @@ Deno.serve(async (request: Request) => {
       }, { onConflict: "reminder_id", ignoreDuplicates: true });
 
     if (notificationError) {
+      await supabase.from("reminders")
+        .update({ status: "pending", dispatch_claimed_at: null })
+        .eq("id", reminder.id).eq("status", "processing");
       failed += 1;
       continue;
     }
 
     if (reminder.channel === "push") {
       if (!pushConfigured) {
+        // Keep the reminder retryable until the owner configures VAPID secrets.
+        await supabase.from("reminders")
+          .update({ status: "pending", dispatch_claimed_at: null })
+          .eq("id", reminder.id).eq("status", "processing");
         failed += 1;
         continue;
       }
@@ -126,8 +129,9 @@ Deno.serve(async (request: Request) => {
         .eq("user_id", reminder.user_id);
 
       if (subscriptionsError || !subscriptions?.length) {
-        await supabase.from("reminders").update({ status: "failed" })
-          .eq("id", reminder.id).eq("status", "pending");
+        await supabase.from("reminders")
+          .update({ status: "failed", dispatch_claimed_at: null })
+          .eq("id", reminder.id).eq("status", "processing");
         failed += 1;
         continue;
       }
@@ -173,10 +177,12 @@ Deno.serve(async (request: Request) => {
       }
 
       if (!sentToDevice) {
-        if (!transientFailure || validEndpointCount === 0) {
-          await supabase.from("reminders").update({ status: "failed" })
-            .eq("id", reminder.id).eq("status", "pending");
-        }
+        const nextStatus = transientFailure && validEndpointCount > 0
+          ? "pending"
+          : "failed";
+        await supabase.from("reminders")
+          .update({ status: nextStatus, dispatch_claimed_at: null })
+          .eq("id", reminder.id).eq("status", "processing");
         failed += 1;
         continue;
       }
@@ -184,9 +190,9 @@ Deno.serve(async (request: Request) => {
 
     const { error: updateError } = await supabase
       .from("reminders")
-      .update({ status: "sent" })
+      .update({ status: "sent", dispatch_claimed_at: null })
       .eq("id", reminder.id)
-      .eq("status", "pending");
+      .eq("status", "processing");
 
     if (updateError) {
       failed += 1;
