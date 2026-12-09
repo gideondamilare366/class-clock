@@ -26,3 +26,6 @@ vector_port = 55438
 [edge_runtime]
 enabled = true
 inspector_port = 8084
+
+[functions.dispatch-reminders]
+verify_jwt = true

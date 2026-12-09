@@ -1,28 +1,46 @@
-# Class Clock frontend reminders
+# Class Clock class reminders
 
-## User behavior
+## Current behavior
 
-- Students can explicitly enable or disable class reminders from the Student overview.
-- Permission is requested only after the student selects **Enable reminders**.
-- The next reminder is calculated from the published timetable. If no published timetable entries are available, the personal timetable is used.
-- A notification is due 30 minutes before the next class start, using the device's local timezone.
-- A per-class, per-date key prevents the same reminder from being displayed repeatedly after rerenders or route changes.
-- Selecting a notification returns the user to Class Clock.
+- Students opt in from the Student overview.
+- The browser permission prompt appears only after the student enables reminders.
+- The app schedules the next 14 days of reminders from the authenticated student's published timetable.
+- Timetable rows are revalidated server-side against the student's active, matric-verified institution membership, department, and academic level. The browser never chooses the user ID or class scope.
+- Reminder time is calculated as 30 minutes before class start in the device's IANA timezone.
+- Once the VAPID keys, Edge Function, and Cron scheduler are configured, the service worker displays incoming Web Push notifications even when the page is not open, on supported browsers and devices.
+- Notification clicks open Class Clock.
+- Disabling reminders removes the current device's push subscription. Other registered devices remain independent.
 
-## Browser and delivery boundary
+## Delivery requirements
 
-The Student app checks the schedule while the authenticated workspace is open. The existing service worker displays a persistent system notification, which is suitable for supported mobile browsers.
+A service worker alone cannot wake a closed page to calculate a timetable reminder. Closed-app delivery requires all of the following:
 
-This is not a guaranteed background alarm. Closing the app stops the page-side schedule checks, and browser/device power management may delay checks while backgrounded. Reliable closed-app reminders require a separately configured push-delivery path and server-side scheduling. The frontend must not describe this implementation as a guaranteed alarm.
+1. HTTPS and a supported browser with Push API and Notifications support.
+2. A VAPID key pair. Generate it locally with `npx web-push generate-vapid-keys`.
+3. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` in the Vercel project environment for the Student app, then redeploy.
+4. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` as Supabase Edge Function secrets with `supabase secrets set --project-ref mcpaofxjxtardiqiajvr VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:...`. Never put the private key in Git, a browser bundle, or a client-readable database column.
+5. Deploy the `dispatch-reminders` Edge Function to Gideon's existing project:
+   `supabase functions deploy dispatch-reminders --project-ref mcpaofxjxtardiqiajvr`.
+6. Configure Supabase Cron to invoke the function every minute using the service-role JWT from Vault. The SQL template is in `supabase/operations/schedule_class_clock_reminders.sql`.
 
-## Privacy and security
+The VAPID public key must match between Vercel and Supabase. Changing either side requires re-registering device subscriptions. Without these deployment settings, the UI deliberately falls back to while-open reminders and does not claim that closed-app delivery is active. The service-role key must remain in Supabase Vault and Edge Function secrets; it must never be exposed to the browser.
 
-- No new student profile fields, database tables, migrations, API routes, or privileged credentials are introduced.
-- The reminder preference and duplicate-suppression keys are stored locally on the student's device.
-- Timetable details are derived from the same authenticated timetable data already returned to the Student app.
-- Notification permission is opt-in and controlled by the browser.
-- No notification is sent to an external provider by this frontend feature.
+## Scheduler setup
+
+Before running the SQL template, a project owner must store the service-role key in Supabase Vault under the exact name `class_clock_service_role_key` (for example, `select vault.create_secret('<SERVICE_ROLE_JWT>', 'class_clock_service_role_key');` in the SQL Editor), enable `pg_cron` and `pg_net`, and review the SQL. Replace the placeholder locally; never commit or share the JWT. The scheduled job invokes only the existing `dispatch-reminders` function. Do not run it against another Supabase project.
+
+## Security boundaries
+
+- Subscription registration uses the authenticated Supabase user ID; clients cannot choose another user's ID.
+- The API accepts only HTTPS push endpoints from known browser push-provider domains and validates the subscription key shape.
+- The subscription table's owner-only write policies remain in force. The client cannot read stored subscription secrets.
+- The Edge Function requires a verified JWT and additionally checks for the service-role role.
+- The service-role key and VAPID private key are read only from Edge Function secrets.
+- The server rechecks institution, department, academic level, current academic session, and published timetable status before scheduling.
+- Duplicate reminder rows are prevented by a unique index on user, timetable entry, and reminder time. A timetable sync cancels obsolete pending reminders and reactivates still-valid reminders without resending already-sent alerts.
+- Expired push endpoints (HTTP 404/410) are removed for that same user.
+- Push delivery is best-effort. Notifications request persistent display and vibration where supported, but sound follows the device's notification settings. Android battery optimization, browser settings, revoked permission, offline devices, and vendor push-service outages can delay or prevent delivery. A PWA cannot guarantee an alarm-style full-screen ring or override Do Not Disturb; that requires a native Android app with OS-level alarm permissions.
 
 ## Verification
 
-Pure scheduling logic is covered by Vitest for weekday rollover, same-day upcoming classes, past classes, invalid timetable values, reminder-window boundaries, and stable occurrence keys.
+Vitest covers reminder timezone conversion and VAPID public-key decoding. CI must also pass lint, TypeScript, all unit tests, production build, migration/pgTAP checks, dependency audit, and secret scanning before merge.

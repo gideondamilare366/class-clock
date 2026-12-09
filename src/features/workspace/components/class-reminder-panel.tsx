@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ClassSession, Course, PublishedTimetableEntry } from "../types";
+import { isPushSubscriptionSupported, urlBase64ToUint8Array } from "../lib/push-subscription";
 import {
   getClassReminderOccurrenceKey,
   getNextClassOccurrence,
@@ -133,6 +134,22 @@ export function ClassReminderPanel({
   );
 
   useEffect(() => {
+    if (!enabled || permission !== "granted" || !("serviceWorker" in navigator)) return;
+    let active = true;
+    void navigator.serviceWorker.ready.then(async (registration) => {
+      if (!active || !("pushManager" in registration)) return;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription || !active) return;
+      await fetch("/api/class-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [enabled, permission]);
+
+  useEffect(() => {
     if (!enabled || permission !== "granted" || reminderClasses.length === 0) return;
 
     let checking = false;
@@ -161,6 +178,8 @@ export function ClassReminderPanel({
             badge: "/icons/class-clock-192.png",
             tag: occurrenceKey,
             data: { url: "/" },
+            requireInteraction: true,
+            silent: false,
           },
         );
         window.localStorage.setItem(occurrenceKey, "sent");
@@ -179,11 +198,26 @@ export function ClassReminderPanel({
   async function toggleReminders() {
     if (enabled) {
       try {
+        if ("serviceWorker" in navigator) {
+          const registration = await navigator.serviceWorker.ready;
+          if ("pushManager" in registration) {
+            const subscription = await registration.pushManager.getSubscription();
+            if (subscription) {
+              const response = await fetch("/api/push-subscriptions", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ endpoint: subscription.endpoint }),
+              });
+              if (!response.ok) throw new Error("Subscription removal failed.");
+              await subscription.unsubscribe();
+            }
+          }
+        }
         window.localStorage.removeItem(PREFERENCE_KEY);
         window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
-        setMessage("Class reminders are turned off.");
+        setMessage("Class reminders are turned off on this device.");
       } catch {
-        setMessage("The reminder preference could not be updated in this browser.");
+        setMessage("The device reminder could not be fully disabled. Check your connection and try again.");
       }
       return;
     }
@@ -207,11 +241,36 @@ export function ClassReminderPanel({
         return;
       }
 
+      const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (publicKey && isPushSubscriptionSupported()) {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription() ??
+          await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+          });
+        const response = await fetch("/api/push-subscriptions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(subscription.toJSON()),
+        });
+        if (!response.ok) throw new Error("Device subscription could not be saved.");
+        const scheduleResponse = await fetch("/api/class-reminders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        });
+        if (!scheduleResponse.ok) throw new Error("The timetable reminders could not be scheduled.");
+        const scheduleResult = await scheduleResponse.json() as { scheduled?: number };
+        setMessage(`This device is registered. ${scheduleResult.scheduled ?? 0} upcoming class reminders were queued; the server scheduler must be active for closed-app delivery.`);
+      } else {
+        setMessage("Only while-open reminders are available on this deployment. Background push is not configured yet.");
+      }
+
       window.localStorage.setItem(PREFERENCE_KEY, "true");
       window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
-      setMessage("Class reminders are enabled on this device.");
     } catch {
-      setMessage("Notification permission could not be requested in this browser.");
+      setMessage("Notifications could not be enabled. Check browser permission and try again.");
     }
   }
 
@@ -223,7 +282,7 @@ export function ClassReminderPanel({
       <div className="class-reminder-copy">
         <p className="eyebrow">30-MINUTE CLASS ALERT</p>
         <h2 id="class-reminder-title">Class reminders</h2>
-        <p>Get a notification before your next scheduled class.</p>
+        <p>Get a notification 30 minutes before your next scheduled class.</p>
         <div className="class-reminder-next">
           <span>Next class</span>
           <strong>{nextClass ? `${nextClass.courseCode} · ${nextLabel}` : nextLabel}</strong>
@@ -239,7 +298,7 @@ export function ClassReminderPanel({
           {enabled ? "Turn reminders off" : "Enable reminders"}
         </button>
         <p className="class-reminder-limit">
-          Reminders are checked while Class Clock is open. Closing the app stops checks; reliable closed-app alarms need push delivery, which is not enabled yet.
+          While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery.
         </p>
         {message ? <p className="class-reminder-message" role="status" aria-live="polite">{message}</p> : null}
       </div>

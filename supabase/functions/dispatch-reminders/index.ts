@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import webpush from "npm:web-push@3.6.7";
 
 function tokenRole(authorization: string | null): string | null {
   if (!authorization?.startsWith("Bearer ")) return null;
@@ -14,29 +15,52 @@ function tokenRole(authorization: string | null): string | null {
   }
 }
 
+function isAllowedPushEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const allowedHost =
+      host === "fcm.googleapis.com" ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".push.apple.com") ||
+      host === "notify.windows.com" ||
+      host.endsWith(".notify.windows.com");
+    return url.protocol === "https:" &&
+      url.port === "" &&
+      allowedHost &&
+      !url.username &&
+      !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: { "Content-Type": "application/json", "Allow": "POST" },
-    });
+    return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
-  // Scheduled privileged task: only service-role JWTs may trigger delivery.
+  // Supabase's Edge gateway verifies the JWT signature. This second check
+  // restricts this scheduled dispatcher to the service-role caller only.
   if (tokenRole(request.headers.get("Authorization")) !== "service_role") {
-    return new Response(JSON.stringify({ error: "Forbidden" }), {
-      status: 403,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Forbidden" }, 403);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
+  const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
+  const vapidSubject = Deno.env.get("VAPID_SUBJECT");
+
   if (!supabaseUrl || !serviceRoleKey) {
-    return new Response(JSON.stringify({ error: "Function secrets are not configured" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Reminder dispatcher secrets are not configured" }, 503);
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -46,22 +70,29 @@ Deno.serve(async (request: Request) => {
   const now = new Date().toISOString();
   const { data: dueReminders, error: readError } = await supabase
     .from("reminders")
-    .select("id,user_id,title,remind_at")
+    .select("id,user_id,title,remind_at,channel,timetable_entry_id,class_id")
     .eq("status", "pending")
-    .eq("channel", "in_app")
+    .in("channel", ["in_app", "push"])
     .lte("remind_at", now)
     .order("remind_at", { ascending: true })
     .limit(100);
 
-  if (readError) {
-    return new Response(JSON.stringify({ error: "Could not read due reminders" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+  if (readError) return jsonResponse({ error: "Could not read due reminders" }, 500);
+
+  let pushConfigured = false;
+  if (vapidPublicKey && vapidPrivateKey && vapidSubject) {
+    try {
+      webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+      pushConfigured = true;
+    } catch {
+      console.error("Web Push VAPID configuration is invalid.");
+    }
   }
 
   let delivered = 0;
   let failed = 0;
+  let expiredSubscriptions = 0;
+
   for (const reminder of dueReminders ?? []) {
     const { error: notificationError } = await supabase
       .from("notifications")
@@ -71,11 +102,84 @@ Deno.serve(async (request: Request) => {
         title: reminder.title,
         body: "Your scheduled Class Clock reminder is due.",
         category: "reminder",
+        data: {
+          url: "/",
+          timetableEntryId: reminder.timetable_entry_id,
+          classId: reminder.class_id,
+        },
       }, { onConflict: "reminder_id", ignoreDuplicates: true });
 
     if (notificationError) {
       failed += 1;
       continue;
+    }
+
+    if (reminder.channel === "push") {
+      if (!pushConfigured) {
+        failed += 1;
+        continue;
+      }
+
+      const { data: subscriptions, error: subscriptionsError } = await supabase
+        .from("user_push_subscriptions")
+        .select("id,endpoint,p256dh,auth_secret")
+        .eq("user_id", reminder.user_id);
+
+      if (subscriptionsError || !subscriptions?.length) {
+        await supabase.from("reminders").update({ status: "failed" })
+          .eq("id", reminder.id).eq("status", "pending");
+        failed += 1;
+        continue;
+      }
+
+      const payload = JSON.stringify({
+        title: reminder.title,
+        body: "Your class starts in 30 minutes. Open Class Clock to view your timetable.",
+        url: "/",
+        tag: `class-clock-reminder-${reminder.id}`,
+      });
+
+      let sentToDevice = false;
+      let transientFailure = false;
+      let validEndpointCount = 0;
+      for (const subscription of subscriptions) {
+        if (!isAllowedPushEndpoint(subscription.endpoint)) {
+          await supabase.from("user_push_subscriptions").delete()
+            .eq("id", subscription.id).eq("user_id", reminder.user_id);
+          expiredSubscriptions += 1;
+          continue;
+        }
+        validEndpointCount += 1;
+        try {
+          await webpush.sendNotification({
+            endpoint: subscription.endpoint,
+            keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
+          }, payload, { TTL: 60 * 60 });
+          sentToDevice = true;
+        } catch (error) {
+          const statusCode = typeof error === "object" && error !== null && "statusCode" in error
+            ? Number((error as { statusCode: unknown }).statusCode)
+            : 0;
+          if (statusCode === 400 || statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 410) {
+            await supabase.from("user_push_subscriptions").delete()
+              .eq("id", subscription.id).eq("user_id", reminder.user_id);
+            validEndpointCount -= 1;
+            expiredSubscriptions += 1;
+          } else {
+            transientFailure = true;
+            console.error("Push delivery failed for a subscription.", statusCode || "unknown");
+          }
+        }
+      }
+
+      if (!sentToDevice) {
+        if (!transientFailure || validEndpointCount === 0) {
+          await supabase.from("reminders").update({ status: "failed" })
+            .eq("id", reminder.id).eq("status", "pending");
+        }
+        failed += 1;
+        continue;
+      }
     }
 
     const { error: updateError } = await supabase
@@ -91,14 +195,11 @@ Deno.serve(async (request: Request) => {
     delivered += 1;
   }
 
-  return new Response(JSON.stringify({
+  return jsonResponse({
     processed: (dueReminders ?? []).length,
     delivered,
     failed,
-    channel: "in_app",
+    expiredSubscriptions,
     checked_at: now,
-  }), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
   });
 });
