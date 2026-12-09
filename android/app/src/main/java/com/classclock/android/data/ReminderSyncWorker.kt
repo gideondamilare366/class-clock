@@ -20,8 +20,7 @@ class ReminderSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             val nextIds = next.map { it.id }.toSet()
             val scheduler = ReminderAlarmScheduler(applicationContext)
             old.filter { it.id !in nextIds }.forEach(scheduler::cancel)
-            dao.clear()
-            dao.replaceAll(next)
+            dao.replaceAllAtomically(next)
             scheduler.scheduleAll(next)
             Result.success()
         }.getOrElse { Result.retry() }
