@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import com.classclock.android.MainActivity
 import android.os.Build
 import com.classclock.android.data.ReminderEntity
 
@@ -25,8 +26,18 @@ class ReminderAlarmScheduler(private val context: Context) {
         }
         val pending = PendingIntent.getBroadcast(context, item.id.hashCode() + if (snooze) 1 else 0,
             intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (canScheduleExact()) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        if (canScheduleExact()) {
+            val showIntent = PendingIntent.getActivity(
+                context, item.id.hashCode(),
+                Intent(context, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                ),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pending)
+        } else {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        }
     }
 
     fun cancel(item: ReminderEntity) {
