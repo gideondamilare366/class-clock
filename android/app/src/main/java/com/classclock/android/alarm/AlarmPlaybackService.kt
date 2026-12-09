@@ -105,7 +105,7 @@ class AlarmPlaybackService : Service() {
                 start()
             }
         }.onSuccess { created ->
-            player?.runCatching { stop(); release() }
+            player?.let { existing -> runCatching { existing.stop(); existing.release() } }
             player = created
         }
     }
