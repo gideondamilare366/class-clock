@@ -53,3 +53,21 @@ export function isValidTimeZone(value: unknown): value is string {
     return false;
   }
 }
+
+
+export type ClockTimeParts = {
+  hour: number;
+  minute: number;
+};
+
+export function parseClockTime(value: unknown): ClockTimeParts | null {
+  if (typeof value !== "string") return null;
+
+  const match = /^(?:([01]\d|2[0-3])):([0-5]\d)(?::[0-5]\d)?$/.exec(value);
+  if (!match) return null;
+
+  return {
+    hour: Number(match[1]),
+    minute: Number(match[2]),
+  };
+}
