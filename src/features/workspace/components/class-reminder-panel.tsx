@@ -134,7 +134,26 @@ export function ClassReminderPanel({
   );
 
   useEffect(() => {
-    if (!enabled || permission !== "granted" || !("serviceWorker" in navigator)) return;
+    if (!enabled || !hasNativeAlarmBridge()) return;
+    if (entries.length === 0) {
+      setMessage("Native class alarms need your published, verified timetable. Personal timetable entries are not used for academic alarms.");
+      return;
+    }
+    let active = true;
+    const plans = buildNativeAlarmPlans(entries, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    void sendNativeAlarmCommand("schedule", plans)
+      .then((result) => {
+        if (!active) return;
+        setMessage(`Android has scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarm access is enabled." : "Android may delay alarms until precise alarm access is enabled."}`);
+      })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Android could not refresh your class alarms.");
+      });
+    return () => { active = false; };
+  }, [enabled, entries]);
+
+  useEffect(() => {
+    if (!enabled || hasNativeAlarmBridge() || permission !== "granted" || !("serviceWorker" in navigator)) return;
     let active = true;
     void navigator.serviceWorker.ready.then(async (registration) => {
       if (!active || !("pushManager" in registration)) return;
@@ -150,7 +169,7 @@ export function ClassReminderPanel({
   }, [enabled, permission]);
 
   useEffect(() => {
-    if (!enabled || permission !== "granted" || reminderClasses.length === 0) return;
+    if (!enabled || hasNativeAlarmBridge() || permission !== "granted" || reminderClasses.length === 0) return;
 
     let checking = false;
     async function checkForReminder() {
@@ -196,6 +215,18 @@ export function ClassReminderPanel({
   }, [enabled, permission, reminderClasses]);
 
   async function toggleReminders() {
+    if (enabled && hasNativeAlarmBridge()) {
+      try {
+        await sendNativeAlarmCommand("disable");
+        window.localStorage.removeItem(PREFERENCE_KEY);
+        window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
+        setMessage("Native class alarms are disabled and all scheduled alarms were cancelled.");
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Android could not disable class alarms.");
+      }
+      return;
+    }
+
     if (enabled) {
       try {
         if ("serviceWorker" in navigator) {
@@ -218,6 +249,23 @@ export function ClassReminderPanel({
         setMessage("Class reminders are turned off on this device.");
       } catch {
         setMessage("The device reminder could not be fully disabled. Check your connection and try again.");
+      }
+      return;
+    }
+
+    if (hasNativeAlarmBridge()) {
+      if (entries.length === 0) {
+        setMessage("Your published, verified timetable is required before Android alarms can be enabled.");
+        return;
+      }
+      try {
+        const plans = buildNativeAlarmPlans(entries, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+        const result = await sendNativeAlarmCommand("schedule", plans);
+        window.localStorage.setItem(PREFERENCE_KEY, "true");
+        window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
+        setMessage(`Android scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarms are enabled." : "Enable precise alarm access in Android settings for the most reliable delivery."}`);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Android could not enable class alarms.");
       }
       return;
     }
@@ -274,7 +322,7 @@ export function ClassReminderPanel({
     }
   }
 
-  const unavailable = permission === "unsupported" || permission === "denied";
+  const nativeAlarms = hasNativeAlarmBridge();\n  const unavailable = !nativeAlarms && (permission === "unsupported" || permission === "denied");
   const nextLabel = nextClass ? formatDateTime(nextClass.startAt) : "No classes found in your timetable.";
 
   return (
@@ -298,7 +346,7 @@ export function ClassReminderPanel({
           {enabled ? "Turn reminders off" : "Enable reminders"}
         </button>
         <p className="class-reminder-limit">
-          While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery.
+          {nativeAlarms\n            ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."\n            : "While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery."}
         </p>
         {message ? <p className="class-reminder-message" role="status" aria-live="polite">{message}</p> : null}
       </div>
