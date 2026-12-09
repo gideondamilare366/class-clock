@@ -15,6 +15,26 @@ function tokenRole(authorization: string | null): string | null {
   }
 }
 
+function isAllowedPushEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const allowedHost =
+      host === "fcm.googleapis.com" ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".push.apple.com") ||
+      host === "notify.windows.com" ||
+      host.endsWith(".notify.windows.com");
+    return url.protocol === "https:" &&
+      url.port === "" &&
+      allowedHost &&
+      !url.username &&
+      !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -112,6 +132,12 @@ Deno.serve(async (request: Request) => {
 
       let sentToDevice = false;
       for (const subscription of subscriptions) {
+        if (!isAllowedPushEndpoint(subscription.endpoint)) {
+          await supabase.from("user_push_subscriptions").delete()
+            .eq("id", subscription.id).eq("user_id", reminder.user_id);
+          expiredSubscriptions += 1;
+          continue;
+        }
         try {
           await webpush.sendNotification({
             endpoint: subscription.endpoint,
