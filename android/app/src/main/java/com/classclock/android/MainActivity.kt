@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
                 var email by remember { mutableStateOf("") }
                 var password by remember { mutableStateOf("") }
                 var message by remember { mutableStateOf(
-                    if (api.isConfigured()) "Sign in to sync your verified timetable." else "Build configuration is missing the Supabase URL or publishable key."
+                    if (api.isConfigured()) "Sign in to sync your verified timetable." else "Build configuration needs the Supabase URL, publishable key and provisioned FUADSI institution ID."
                 ) }
                 var busy by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
