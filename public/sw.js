@@ -79,6 +79,7 @@ self.addEventListener("push", (event) => {
   } catch {
     payload = {};
   }
+  if (!payload || typeof payload !== "object") payload = {};
 
   const title =
     typeof payload.title === "string" && payload.title.length <= 120
