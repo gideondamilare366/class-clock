@@ -247,7 +247,7 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({
-    scheduled: newReminders.length + reactivationIds.length,
+    scheduled: reminders.length,
     horizonDays: SCHEDULE_DAYS,
   }, { headers: PRIVATE_HEADERS });
 }
