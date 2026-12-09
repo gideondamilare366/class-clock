@@ -19,6 +19,7 @@ import {
 } from "../types";
 import { calculateAttendanceSummary, getAttendanceMonthGrid } from "../lib/attendance";
 import { PublishedTimetableSection } from "./published-timetable-section";
+import { ClassReminderPanel } from "./class-reminder-panel";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
 import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
@@ -34,9 +35,7 @@ const NAVIGATION: ReadonlyArray<{
   { id: "attendance", label: "Attendance", icon: "◷" },
   { id: "exams", label: "Exams", icon: "⌁" },
   { id: "courses", label: "My courses", icon: "▤" },
-  { id: "planner", label: "Study planner", icon: "✓" },
-  { id: "focus", label: "Focus timer", icon: "◴" },
-  { id: "habits", label: "Habits", icon: "✦" },
+  { id: "planner", label: "Assignments", icon: "✓" },
 ];
 
 function createId(): string {
@@ -585,6 +584,15 @@ export function StudentWorkspace() {
               onToggleTask={toggleTask}
             />
           ) : null}
+
+          <ClassReminderPanel
+            hidden={activeSection !== "overview"}
+            entries={publishedEntries}
+            sessions={workspace.sessions}
+            courses={workspace.courses}
+            now={currentTime}
+          />
+
             </>
           )}
         </div>
@@ -641,7 +649,7 @@ function OverviewSection({
         <div className="welcome-copy">
           <span className="banner-kicker">A LITTLE MORE CLARITY. A LOT MORE CONTROL.</span>
           <h2>Your semester, in one place.</h2>
-          <p>Keep your classes, courses and study plans organised so you can focus on what matters.</p>
+          <p>Keep your classes, courses, assignments and deadlines organised in one place.</p>
           <button className="banner-link" type="button" onClick={() => onNavigate("courses")}>
             Set up your courses <span aria-hidden="true">↗</span>
           </button>
@@ -1005,24 +1013,24 @@ function PlannerSection({
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">TURN PLANS INTO PROGRESS</p><h1>Study planner<span>.</span></h1><p className="heading-subtitle">Keep track of assignments, revision and the next thing to do.</p></div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add task</button>
+        <div><p className="eyebrow">ASSIGNMENTS & DEADLINES</p><h1>Assignments & deadlines<span>.</span></h1><p className="heading-subtitle">Track coursework, submissions and due dates in one place.</p></div>
+        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add assignment</button>
       </div>
 
       {isFormOpen ? (
         <form className="form-panel" onSubmit={handleSubmit}>
-          <div className="form-heading"><div><p className="eyebrow">MAKE A PLAN</p><h2>New study task</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
+          <div className="form-heading"><div><p className="eyebrow">MAKE A PLAN</p><h2>New assignment</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
           <div className="form-grid">
             <label className="field-wide">Task or assignment<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Review lecture notes" /></label>
             <label>Due date<input required type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
           </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Add to planner</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Save assignment</button></div>
         </form>
       ) : null}
 
       <div className="planner-grid">
-        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there&apos;s something you want to work on." action="Create a task" onAction={() => setIsFormOpen(true)} />}</section>
+        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there&apos;s something you want to work on." action="Add an assignment" onAction={() => setIsFormOpen(true)} />}</section>
         <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">LOOK HOW FAR YOU&apos;VE COME</p><h2>Completed <span className="count-pill">{completedTasks.length}</span></h2></div></div>{completedTasks.length ? <div className="task-list">{completedTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <div className="completed-empty"><span aria-hidden="true">✳</span><p>Finished tasks will show up here.</p></div>}</section>
       </div>
     </>
