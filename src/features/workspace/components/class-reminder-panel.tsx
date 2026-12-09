@@ -107,6 +107,11 @@ export function ClassReminderPanel({
   );
   const [message, setMessage] = useState("");
   const [nativeExactAlarmAccess, setNativeExactAlarmAccess] = useState<boolean | null>(null);
+  const [nativeAlarms, setNativeAlarms] = useState(false);
+
+  useEffect(() => {
+    setNativeAlarms(hasNativeAlarmBridge());
+  }, []);
 
   const reminderClasses = useMemo<ReminderClass[]>(() => {
     if (entries.length > 0) {
@@ -337,7 +342,6 @@ export function ClassReminderPanel({
     }
   }
 
-  const nativeAlarms = hasNativeAlarmBridge();
   const unavailable = !nativeAlarms && (permission === "unsupported" || permission === "denied");
   const nextLabel = nextClass ? formatDateTime(nextClass.startAt) : "No classes found in your timetable.";
 
