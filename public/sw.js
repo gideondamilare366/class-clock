@@ -104,6 +104,9 @@ self.addEventListener("push", (event) => {
       badge: "/icons/class-clock-192.png",
       tag: typeof payload.tag === "string" ? payload.tag.slice(0, 160) : "class-clock-reminder",
       data: { url: targetPath },
+      requireInteraction: true,
+      vibrate: [250, 100, 250],
+      silent: false,
       renotify: false,
     }),
   );
