@@ -39,7 +39,7 @@ Before running the SQL template, a project owner must store the service-role key
 - The server rechecks institution, department, academic level, current academic session, and published timetable status before scheduling.
 - Duplicate reminder rows are prevented by a unique index on user, timetable entry, and reminder time.
 - Expired push endpoints (HTTP 404/410) are removed for that same user.
-- Push delivery is best-effort. Android battery optimization, browser settings, revoked permission, offline devices, and vendor push-service outages can delay or prevent delivery. It is not a substitute for a critical emergency alarm.
+- Push delivery is best-effort. Notifications request persistent display and vibration where supported, but sound follows the device's notification settings. Android battery optimization, browser settings, revoked permission, offline devices, and vendor push-service outages can delay or prevent delivery. A PWA cannot guarantee an alarm-style full-screen ring or override Do Not Disturb; that requires a native Android app with OS-level alarm permissions.
 
 ## Verification
 
