@@ -16,8 +16,10 @@ android {
         versionName = "1.0.0"
         val projectUrl = providers.gradleProperty("CLASS_CLOCK_SUPABASE_URL").orNull.orEmpty()
         val publishableKey = providers.gradleProperty("CLASS_CLOCK_SUPABASE_PUBLISHABLE_KEY").orNull.orEmpty()
+        val institutionId = providers.gradleProperty("CLASS_CLOCK_INSTITUTION_ID").orNull.orEmpty()
         buildConfigField("String", "SUPABASE_URL", "\"$projectUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$publishableKey\"")
+        buildConfigField("String", "INSTITUTION_ID", "\"$institutionId\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
