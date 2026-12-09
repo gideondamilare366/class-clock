@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ClassSession, Course, PublishedTimetableEntry } from "../types";
 import {
   getClassReminderOccurrenceKey,
@@ -10,6 +10,54 @@ import {
 } from "../lib/class-reminders";
 
 const PREFERENCE_KEY = "class-clock.class-reminders.enabled.v1";
+const PREFERENCE_CHANGE_EVENT = "class-clock:reminder-preference-change";
+
+function subscribeToReminderPreference(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(PREFERENCE_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(PREFERENCE_CHANGE_EVENT, onChange);
+  };
+}
+
+function getReminderPreferenceSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(PREFERENCE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function getServerReminderPreferenceSnapshot(): boolean {
+  return false;
+}
+
+function subscribeToNotificationPermission(onChange: () => void): () => void {
+  if (!("Notification" in window) || !navigator.permissions?.query) return () => undefined;
+
+  let active = true;
+  let permissionStatus: PermissionStatus | null = null;
+  void navigator.permissions.query({ name: "notifications" as PermissionName }).then((status) => {
+    if (!active) return;
+    permissionStatus = status;
+    permissionStatus.addEventListener("change", onChange);
+    onChange();
+  }).catch(() => undefined);
+
+  return () => {
+    active = false;
+    permissionStatus?.removeEventListener("change", onChange);
+  };
+}
+
+function getNotificationPermissionSnapshot(): NotificationPermission | "unsupported" {
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+function getServerNotificationPermissionSnapshot(): NotificationPermission | "unsupported" {
+  return "default";
+}
 
 function formatTime(date: Date): string {
   return new Intl.DateTimeFormat("en-NG", {
@@ -41,8 +89,16 @@ export function ClassReminderPanel({
   now: number;
   hidden?: boolean;
 }) {
-  const [enabled, setEnabled] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
+  const enabled = useSyncExternalStore(
+    subscribeToReminderPreference,
+    getReminderPreferenceSnapshot,
+    getServerReminderPreferenceSnapshot,
+  );
+  const permission = useSyncExternalStore(
+    subscribeToNotificationPermission,
+    getNotificationPermissionSnapshot,
+    getServerNotificationPermissionSnapshot,
+  );
   const [message, setMessage] = useState("");
 
   const reminderClasses = useMemo<ReminderClass[]>(() => {
@@ -75,16 +131,6 @@ export function ClassReminderPanel({
     () => getNextClassOccurrence(reminderClasses, new Date(now)),
     [now, reminderClasses],
   );
-
-  useEffect(() => {
-    try {
-      setEnabled(window.localStorage.getItem(PREFERENCE_KEY) === "true");
-    } catch {
-      setMessage("This browser is not allowing reminder preferences to be saved.");
-    }
-
-    setPermission("Notification" in window ? Notification.permission : "unsupported");
-  }, []);
 
   useEffect(() => {
     if (!enabled || permission !== "granted" || reminderClasses.length === 0) return;
@@ -132,13 +178,13 @@ export function ClassReminderPanel({
 
   async function toggleReminders() {
     if (enabled) {
-      setEnabled(false);
       try {
         window.localStorage.removeItem(PREFERENCE_KEY);
+        window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
+        setMessage("Class reminders are turned off.");
       } catch {
-        // The in-memory preference still turns reminders off for this session.
+        setMessage("The reminder preference could not be updated in this browser.");
       }
-      setMessage("Class reminders are turned off.");
       return;
     }
 
@@ -148,14 +194,12 @@ export function ClassReminderPanel({
     }
 
     if (!("Notification" in window)) {
-      setPermission("unsupported");
       setMessage("This browser does not support system notifications.");
       return;
     }
 
     try {
       const nextPermission = await Notification.requestPermission();
-      setPermission(nextPermission);
       if (nextPermission !== "granted") {
         setMessage(nextPermission === "denied"
           ? "Notifications are blocked. Allow them for Class Clock in your browser settings."
@@ -164,7 +208,7 @@ export function ClassReminderPanel({
       }
 
       window.localStorage.setItem(PREFERENCE_KEY, "true");
-      setEnabled(true);
+      window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
       setMessage("Class reminders are enabled on this device.");
     } catch {
       setMessage("Notification permission could not be requested in this browser.");
