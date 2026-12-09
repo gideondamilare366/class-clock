@@ -7,7 +7,7 @@
 - The app schedules the next 14 days of reminders from the authenticated student's published timetable.
 - Timetable rows are revalidated server-side against the student's active, matric-verified institution membership, department, and academic level. The browser never chooses the user ID or class scope.
 - Reminder time is calculated as 30 minutes before class start in the device's IANA timezone.
-- The service worker displays incoming Web Push notifications, including when the page is not open, on supported browsers and devices.
+- Once the VAPID keys, Edge Function, and Cron scheduler are configured, the service worker displays incoming Web Push notifications even when the page is not open, on supported browsers and devices.
 - Notification clicks open Class Clock.
 - Disabling reminders removes the current device's push subscription. Other registered devices remain independent.
 
@@ -23,7 +23,7 @@ A service worker alone cannot wake a closed page to calculate a timetable remind
    `supabase functions deploy dispatch-reminders --project-ref mcpaofxjxtardiqiajvr`.
 6. Configure Supabase Cron to invoke the function every minute using the service-role JWT from Vault. The SQL template is in `supabase/operations/schedule_class_clock_reminders.sql`.
 
-The VAPID public key must match between Vercel and Supabase. Changing either side requires re-registering device subscriptions. The service-role key must remain in Supabase Vault and Edge Function secrets; it must never be exposed to the browser.
+The VAPID public key must match between Vercel and Supabase. Changing either side requires re-registering device subscriptions. Without these deployment settings, the UI deliberately falls back to while-open reminders and does not claim that closed-app delivery is active. The service-role key must remain in Supabase Vault and Edge Function secrets; it must never be exposed to the browser.
 
 ## Scheduler setup
 
