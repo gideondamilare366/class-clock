@@ -178,6 +178,9 @@ export function ClassReminderPanel({
             badge: "/icons/class-clock-192.png",
             tag: occurrenceKey,
             data: { url: "/" },
+            requireInteraction: true,
+            vibrate: [250, 100, 250],
+            silent: false,
           },
         );
         window.localStorage.setItem(occurrenceKey, "sent");
