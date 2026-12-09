@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <application android:allowBackup="false" android:label="Class Clock"
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
@@ -17,7 +17,7 @@
             </intent-filter>
         </activity>
         <service android:name=".alarm.AlarmPlaybackService" android:exported="false"
-            android:foregroundServiceType="systemExempted" />
+            android:foregroundServiceType="mediaPlayback" />
         <receiver android:name=".alarm.ClassReminderReceiver" android:exported="false" />
         <receiver android:name=".alarm.ReminderActionReceiver" android:exported="false" />
         <receiver android:name=".alarm.SystemScheduleReceiver" android:exported="true"
