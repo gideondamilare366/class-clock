@@ -51,6 +51,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "A verified student timetable is required before scheduling class reminders." }, { status: 403, headers: PRIVATE_HEADERS });
   }
 
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const { data: existingReminders, error: existingError } = await supabase
+    .from("reminders")
+    .select("id,timetable_entry_id,remind_at,status")
+    .eq("user_id", userId)
+    .eq("channel", "push")
+    .not("timetable_entry_id", "is", null)
+    .gte("remind_at", nowIso);
+  if (existingError) {
+    return NextResponse.json({ error: "Existing class reminders could not be checked." }, { status: 503, headers: PRIVATE_HEADERS });
+  }
+
+  const { error: expiredError } = await supabase
+    .from("reminders")
+    .update({ status: "cancelled" })
+    .eq("user_id", userId)
+    .eq("channel", "push")
+    .eq("status", "pending")
+    .not("timetable_entry_id", "is", null)
+    .lt("remind_at", nowIso);
+  if (expiredError) {
+    return NextResponse.json({ error: "Expired class reminders could not be cleared." }, { status: 503, headers: PRIVATE_HEADERS });
+  }
+
   const { data: entries, error: entriesError } = await supabase
     .from("timetable_entries")
     .select("id,timetable_id,class_id,day_of_week,starts_at,venue")
@@ -60,7 +85,19 @@ export async function POST(request: NextRequest) {
   if (entriesError) {
     return NextResponse.json({ error: "Your timetable could not be checked." }, { status: 503, headers: PRIVATE_HEADERS });
   }
-  if (!entries?.length) return NextResponse.json({ scheduled: 0 }, { headers: PRIVATE_HEADERS });
+  if (!entries?.length) {
+    const { error } = await supabase.from("reminders")
+      .update({ status: "cancelled" })
+      .eq("user_id", userId)
+      .eq("channel", "push")
+      .eq("status", "pending")
+      .not("timetable_entry_id", "is", null)
+      .gte("remind_at", nowIso);
+    if (error) {
+      return NextResponse.json({ error: "Obsolete class reminders could not be cleared." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
+    return NextResponse.json({ scheduled: 0 }, { headers: PRIVATE_HEADERS });
+  }
 
   const classIds = [...new Set(entries.map((entry) => entry.class_id))];
   const timetableIds = [...new Set(entries.map((entry) => entry.timetable_id))];
@@ -105,7 +142,6 @@ export async function POST(request: NextRequest) {
     .filter((item) => item.academic_session_id && currentSessionIds.has(item.academic_session_id))
     .map((item) => item.id));
 
-  const now = new Date();
   const today = getZonedDateParts(now, timeZone);
   const localToday = new Date(Date.UTC(today.year, today.month - 1, today.day));
   const reminders: Array<{
@@ -151,16 +187,67 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (!reminders.length) return NextResponse.json({ scheduled: 0 }, { headers: PRIVATE_HEADERS });
-  const { error: insertError } = await supabase
-    .from("reminders")
-    .upsert(reminders, {
-      onConflict: "user_id,timetable_entry_id,remind_at",
-      ignoreDuplicates: true,
-    });
+  const reminderKey = (entryId: string, remindAt: string) =>
+    `${entryId}:${Date.parse(remindAt)}`;
+  const desiredByKey = new Map(reminders.map((reminder) => [
+    reminderKey(reminder.timetable_entry_id, reminder.remind_at),
+    reminder,
+  ]));
+  const existingByKey = new Map((existingReminders ?? []).map((reminder) => [
+    reminderKey(reminder.timetable_entry_id!, reminder.remind_at),
+    reminder,
+  ]));
 
-  if (insertError) {
-    return NextResponse.json({ error: "Class reminders could not be scheduled." }, { status: 503, headers: PRIVATE_HEADERS });
+  const staleIds = (existingReminders ?? [])
+    .filter((reminder) =>
+      reminder.status === "pending" &&
+      !desiredByKey.has(reminderKey(reminder.timetable_entry_id!, reminder.remind_at))
+    )
+    .map((reminder) => reminder.id);
+  if (staleIds.length) {
+    const { error } = await supabase.from("reminders")
+      .update({ status: "cancelled" })
+      .eq("user_id", userId)
+      .in("id", staleIds);
+    if (error) {
+      return NextResponse.json({ error: "Obsolete class reminders could not be cancelled." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
   }
-  return NextResponse.json({ scheduled: reminders.length, horizonDays: SCHEDULE_DAYS }, { headers: PRIVATE_HEADERS });
+
+  const reactivationIds = (existingReminders ?? [])
+    .filter((reminder) =>
+      (reminder.status === "cancelled" || reminder.status === "failed") &&
+      desiredByKey.has(reminderKey(reminder.timetable_entry_id!, reminder.remind_at))
+    )
+    .map((reminder) => reminder.id);
+  if (reactivationIds.length) {
+    const { error } = await supabase.from("reminders")
+      .update({ status: "pending" })
+      .eq("user_id", userId)
+      .in("id", reactivationIds);
+    if (error) {
+      return NextResponse.json({ error: "Existing class reminders could not be reactivated." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
+  }
+
+  const newReminders = reminders.filter((reminder) =>
+    !existingByKey.has(reminderKey(reminder.timetable_entry_id, reminder.remind_at))
+  );
+  if (newReminders.length) {
+    const { error: insertError } = await supabase
+      .from("reminders")
+      .upsert(newReminders, {
+        onConflict: "user_id,timetable_entry_id,remind_at",
+        ignoreDuplicates: true,
+      });
+
+    if (insertError) {
+      return NextResponse.json({ error: "Class reminders could not be scheduled." }, { status: 503, headers: PRIVATE_HEADERS });
+    }
+  }
+
+  return NextResponse.json({
+    scheduled: newReminders.length + reactivationIds.length,
+    horizonDays: SCHEDULE_DAYS,
+  }, { headers: PRIVATE_HEADERS });
 }
