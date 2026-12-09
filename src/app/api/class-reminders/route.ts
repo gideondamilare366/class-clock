@@ -1,61 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOrigin, readBoundedJsonBody } from "@/lib/security/request-validation";
+import { getZonedDateParts, isValidTimeZone, localDateTimeToUtc } from "@/features/workspace/lib/reminder-timezone";
 
 export const dynamic = "force-dynamic";
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 const REMINDER_LEAD_MS = 30 * 60_000;
 const SCHEDULE_DAYS = 14;
-
-type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number };
-
-function getZonedParts(date: Date, timeZone: string): ZonedParts {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return {
-    year: Number(values.year),
-    month: Number(values.month),
-    day: Number(values.day),
-    hour: Number(values.hour),
-    minute: Number(values.minute),
-  };
-}
-
-function localDateTimeToUtc(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  minute: number,
-  timeZone: string,
-): Date {
-  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute);
-  let candidate = desiredUtc;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const local = getZonedParts(new Date(candidate), timeZone);
-    const representedUtc = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute);
-    candidate -= representedUtc - desiredUtc;
-  }
-  return new Date(candidate);
-}
-
-function isTimeZone(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 64) return false;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request.headers.get("origin"), request.nextUrl.origin)) {
@@ -69,7 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid reminder schedule request." }, { status: 400, headers: PRIVATE_HEADERS });
   }
   const timeZone = (parsed.value as Record<string, unknown>).timeZone;
-  if (!isTimeZone(timeZone)) {
+  if (!isValidTimeZone(timeZone)) {
     return NextResponse.json({ error: "A valid device timezone is required." }, { status: 400, headers: PRIVATE_HEADERS });
   }
 
@@ -153,7 +104,7 @@ export async function POST(request: NextRequest) {
     .map((item) => item.id));
 
   const now = new Date();
-  const today = getZonedParts(now, timeZone);
+  const today = getZonedDateParts(now, timeZone);
   const localToday = new Date(Date.UTC(today.year, today.month - 1, today.day));
   const reminders: Array<{
     user_id: string;
