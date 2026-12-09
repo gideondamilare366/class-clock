@@ -13,6 +13,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(ReminderAlarmScheduler.EXTRA_ID) ?: return
         context.getSystemService(NotificationManager::class.java).cancel(id.hashCode())
+        context.stopService(Intent(context, AlarmPlaybackService::class.java))
         if (intent.action != ACTION_SNOOZE) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
