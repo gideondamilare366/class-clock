@@ -15,6 +15,18 @@ import {
   type ReminderClass,
 } from "../lib/class-reminders";
 
+function subscribeToNativeBridge(): () => void {
+  return () => undefined;
+}
+
+function getNativeBridgeSnapshot(): boolean {
+  return hasNativeAlarmBridge();
+}
+
+function getServerNativeBridgeSnapshot(): boolean {
+  return false;
+}
+
 const PREFERENCE_KEY = "class-clock.class-reminders.enabled.v1";
 const PREFERENCE_CHANGE_EVENT = "class-clock:reminder-preference-change";
 
@@ -107,11 +119,11 @@ export function ClassReminderPanel({
   );
   const [message, setMessage] = useState("");
   const [nativeExactAlarmAccess, setNativeExactAlarmAccess] = useState<boolean | null>(null);
-  const [nativeAlarms, setNativeAlarms] = useState(false);
-
-  useEffect(() => {
-    setNativeAlarms(hasNativeAlarmBridge());
-  }, []);
+  const nativeAlarms = useSyncExternalStore(
+    subscribeToNativeBridge,
+    getNativeBridgeSnapshot,
+    getServerNativeBridgeSnapshot,
+  );
 
   const reminderClasses = useMemo<ReminderClass[]>(() => {
     if (entries.length > 0) {
@@ -146,10 +158,7 @@ export function ClassReminderPanel({
 
   useEffect(() => {
     if (!enabled || !hasNativeAlarmBridge()) return;
-    if (entries.length === 0) {
-      setMessage("Native class alarms need your published, verified timetable. Personal timetable entries are not used for academic alarms.");
-      return;
-    }
+    if (entries.length === 0) return;
     let active = true;
     const syncNativeAlarms = () => {
       const plans = buildNativeAlarmPlans(entries, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -386,7 +395,11 @@ export function ClassReminderPanel({
             ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
             : "While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery."}
         </p>
-        {message ? <p className="class-reminder-message" role="status" aria-live="polite">{message}</p> : null}
+        {message || (nativeAlarms && enabled && entries.length === 0) ? (
+          <p className="class-reminder-message" role="status" aria-live="polite">
+            {message || "Native class alarms need your published, verified timetable. Personal timetable entries are not used for academic alarms."}
+          </p>
+        ) : null}
       </div>
     </section>
   );
