@@ -29,6 +29,7 @@ import com.classclock.android.data.ReminderPreferences
 import com.classclock.android.data.toEntity
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.Instant
