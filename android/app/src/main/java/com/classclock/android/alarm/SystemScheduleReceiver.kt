@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit
 
 class SystemScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (!com.classclock.android.data.ReminderPreferences(context).isEnabled()) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
