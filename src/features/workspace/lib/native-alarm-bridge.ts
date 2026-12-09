@@ -1,4 +1,5 @@
 import type { PublishedTimetableEntry } from "../types";
+import { getZonedDateParts, localDateTimeToUtc } from "./reminder-timezone";
 
 export type NativeAlarmPlan = {
   id: string;
@@ -51,8 +52,8 @@ export function buildNativeAlarmPlans(
   if (!zone) return [];
 
   const plans: NativeAlarmPlan[] = [];
-  const firstDay = new Date(now);
-  firstDay.setHours(0, 0, 0, 0);
+  const today = getZonedDateParts(now, zone);
+  const firstDay = new Date(Date.UTC(today.year, today.month - 1, today.day));
 
   for (const entry of entries) {
     if (!Number.isInteger(entry.dayOfWeek) || entry.dayOfWeek < 0 || entry.dayOfWeek > 6) continue;
@@ -61,10 +62,14 @@ export function buildNativeAlarmPlans(
 
     for (let offset = 0; offset < MAX_HORIZON_DAYS; offset += 1) {
       const classDate = new Date(firstDay);
-      classDate.setDate(firstDay.getDate() + offset);
-      if (classDate.getDay() !== entry.dayOfWeek) continue;
-      classDate.setHours(Number(match[1]), Number(match[2]), 0, 0);
-      const startsAtEpochMillis = classDate.getTime();
+      classDate.setUTCDate(firstDay.getUTCDate() + offset);
+      if (classDate.getUTCDay() !== entry.dayOfWeek) continue;
+      const year = classDate.getUTCFullYear();
+      const month = classDate.getUTCMonth() + 1;
+      const day = classDate.getUTCDate();
+      const startsAtEpochMillis = localDateTimeToUtc(
+        year, month, day, Number(match[1]), Number(match[2]), zone,
+      ).getTime();
       const remindAtEpochMillis = startsAtEpochMillis - LEAD_TIME_MS;
       if (startsAtEpochMillis <= now.getTime() || remindAtEpochMillis <= now.getTime()) continue;
 
@@ -76,16 +81,12 @@ export function buildNativeAlarmPlans(
         venue: entry.venue?.slice(0, 120) ?? null,
         startsAtEpochMillis,
         remindAtEpochMillis,
-        localDate: classDate.getFullYear() + "-" +
-          String(classDate.getMonth() + 1).padStart(2, "0") + "-" +
-          String(classDate.getDate()).padStart(2, "0"),
-        localStartTime: String(classDate.getHours()).padStart(2, "0") + ":" +
-          String(classDate.getMinutes()).padStart(2, "0"),
+        localDate: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+        localStartTime: `${String(Number(match[1])).padStart(2, "0")}:${match[2]}`,
         timeZone: zone,
       });
     }
   }
-
   return plans.sort((a, b) => a.remindAtEpochMillis - b.remindAtEpochMillis);
 }
 
