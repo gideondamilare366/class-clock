@@ -4,6 +4,11 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ClassSession, Course, PublishedTimetableEntry } from "../types";
 import { isPushSubscriptionSupported, urlBase64ToUint8Array } from "../lib/push-subscription";
 import {
+  buildNativeAlarmPlans,
+  hasNativeAlarmBridge,
+  sendNativeAlarmCommand,
+} from "../lib/native-alarm-bridge";
+import {
   getClassReminderOccurrenceKey,
   getNextClassOccurrence,
   isClassReminderDue,
@@ -322,7 +327,8 @@ export function ClassReminderPanel({
     }
   }
 
-  const nativeAlarms = hasNativeAlarmBridge();\n  const unavailable = !nativeAlarms && (permission === "unsupported" || permission === "denied");
+  const nativeAlarms = hasNativeAlarmBridge();
+  const unavailable = !nativeAlarms && (permission === "unsupported" || permission === "denied");
   const nextLabel = nextClass ? formatDateTime(nextClass.startAt) : "No classes found in your timetable.";
 
   return (
@@ -346,7 +352,9 @@ export function ClassReminderPanel({
           {enabled ? "Turn reminders off" : "Enable reminders"}
         </button>
         <p className="class-reminder-limit">
-          {nativeAlarms\n            ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."\n            : "While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery."}
+          {nativeAlarms
+            ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
+            : "While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery."}
         </p>
         {message ? <p className="class-reminder-message" role="status" aria-live="polite">{message}</p> : null}
       </div>
