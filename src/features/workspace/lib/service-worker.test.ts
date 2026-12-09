@@ -35,6 +35,7 @@ function createServiceWorkerHarness(fetchImplementation: typeof fetch = fetch) {
   };
   const selfApi = {
     location: { origin: "https://classclock.test" },
+    registration: { showNotification: vi.fn(async () => undefined) },
     clients: { claim: vi.fn(async () => undefined) },
     skipWaiting: vi.fn(async () => undefined),
     addEventListener: vi.fn((name: string, callback: (event: ServiceWorkerEvent) => void) => {
@@ -113,6 +114,31 @@ describe("Class Clock service worker", () => {
     const response = await event.pending as Response;
 
     expect(await response.text()).toContain("Saved Class Clock shell");
+  });
+
+  it("displays a server-delivered class reminder through the service worker", async () => {
+    const harness = createServiceWorkerHarness();
+    const event = {
+      ...createEvent({ method: "POST", mode: "cors", url: "https://classclock.test/" }),
+      data: { json: () => ({
+        title: "Class in 30 minutes: COS 201",
+        body: "Your class starts soon.",
+        url: "/",
+        tag: "class-clock-reminder-123",
+      }) },
+    };
+
+    harness.listeners.get("push")?.(event);
+    await event.pending;
+
+    expect(harness.selfApi.registration.showNotification).toHaveBeenCalledWith(
+      "Class in 30 minutes: COS 201",
+      expect.objectContaining({
+        body: "Your class starts soon.",
+        tag: "class-clock-reminder-123",
+        data: { url: "/" },
+      }),
+    );
   });
 
   it("does not intercept API or authentication requests", () => {
