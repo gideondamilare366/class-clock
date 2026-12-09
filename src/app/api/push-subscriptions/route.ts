@@ -19,8 +19,9 @@ function isAllowedPushEndpoint(value: unknown): value is string {
       host === "fcm.googleapis.com" ||
       host.endsWith(".push.services.mozilla.com") ||
       host.endsWith(".push.apple.com") ||
+      host === "notify.windows.com" ||
       host.endsWith(".notify.windows.com");
-    return url.protocol === "https:" && allowedHost && !url.username && !url.password;
+    return url.protocol === "https:" && url.port === "" && allowedHost && !url.username && !url.password;
   } catch {
     return false;
   }
