@@ -41,7 +41,7 @@ class SystemScheduleReceiver : BroadcastReceiver() {
                             val start = LocalDateTime.of(date, time).atZone(zone).toInstant()
                             val reminder = start.minusSeconds(30 * 60L)
                             old.copy(
-                                id = "\${old.entryId}:\${start.toEpochMilli()}",
+                                id = "${old.entryId}:${start.toEpochMilli()}",
                                 startsAtEpochMillis = start.toEpochMilli(),
                                 remindAtEpochMillis = reminder.toEpochMilli(),
                                 timeZone = zone.id
