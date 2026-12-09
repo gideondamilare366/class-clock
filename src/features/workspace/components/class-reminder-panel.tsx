@@ -179,7 +179,6 @@ export function ClassReminderPanel({
             tag: occurrenceKey,
             data: { url: "/" },
             requireInteraction: true,
-            vibrate: [250, 100, 250],
             silent: false,
           },
         );
