@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOrigin, readBoundedJsonBody } from "@/lib/security/request-validation";
+import { isClassInStudentScope } from "@/features/workspace/lib/timetable-access";
 
 export const dynamic = "force-dynamic";
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
@@ -73,7 +74,7 @@ export async function GET() {
   const classIds = [...new Set(entries.map((entry) => entry.class_id))];
   const timetableIds = [...new Set(entries.map((entry) => entry.timetable_id))];
   const [classesResult, timetablesResult] = await Promise.all([
-    supabase.from("classes").select("id,course_id,academic_level").in("id", classIds),
+    supabase.from("classes").select("id,course_id,department_id,academic_level").in("id", classIds).eq("department_id", membership.department_id),
     supabase.from("timetables").select("id,title,academic_session_id").in("id", timetableIds),
   ]);
 
@@ -104,7 +105,7 @@ export async function GET() {
     const timetable = timetableById.get(entry.timetable_id);
     const session = timetable?.academic_session_id ? sessionById.get(timetable.academic_session_id) : null;
     if (!classRecord || !course || !timetable || !session || !session.is_current) return [];
-    if (classRecord.academic_level !== membership.academic_level) return [];
+    if (!isClassInStudentScope(classRecord, { departmentId: membership.department_id, academicLevel: membership.academic_level })) return [];
     return [{
       id: entry.id,
       classId: classRecord.id,
