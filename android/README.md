@@ -1,40 +1,45 @@
 # Class Clock Android
 
-A native Android companion for the Student application. It uses the existing Gideon-owned Supabase project and authenticated student session. It does not create a backend, use service-role credentials, or replace either Next.js application.
+The Android app is a native shell for the existing Student PWA. Students keep the same Class Clock interface and authenticate through the existing web application. A narrowly scoped AndroidX WebKit message bridge adds native local alarms without exposing Supabase credentials or accepting arbitrary native commands.
 
-## Alarm behaviour
+## Architecture
 
-- Email/password sign-in uses Supabase Auth. Session tokens are encrypted with an AES-GCM key held by Android Keystore.
-- The build must be configured with the already-provisioned FUADSI institution UUID. Membership lookup is explicitly institution-scoped; the app never guesses which institution a multi-institution user intends to use.
-- Reminder sync is rejected unless the signed-in user has an active Student membership, verified matric status, department and academic level.
-- Only active classes/courses in the student's department and level, from published timetables in the current academic session, are scheduled.
-- The app calculates the next 14 days in the phone's IANA timezone, 30 minutes before class.
-- Reminder plans are stored in Room. Android AlarmManager owns the scheduled events, so a synced reminder does not depend on the app process, browser, push provider or an internet connection at delivery time.
-- With Android "Alarms & reminders" special access, the app uses exact-and-idle-allowed alarms. Without it, the app falls back to inexact idle-allowed alarms and tells the student that timing is weaker.
-- A high-importance notification channel uses the device's default alarm sound and a vibration pattern. Students can change or mute that channel in Android settings. Notifications offer Snooze (10 minutes) and Dismiss.
-- A 12-hour WorkManager task refreshes the timetable when network access is available. A reboot/time/timezone/exact-permission receiver re-registers stored alarms and requests a refresh when needed.
+- The Student PWA remains the UI and authentication surface.
+- The PWA loads its verified, published timetable through the existing authenticated `/api/student-timetable` route.
+- When the student enables reminders inside the PWA, it sends only the next 14 days of verified timetable occurrences to the Android bridge.
+- The bridge is available only to the configured HTTPS app origin and main frame. External navigation is blocked by default. The bridge accepts only typed schedule/disable/exact-alarm commands.
+- Android validates every plan, stores it locally in Room and schedules it with AlarmManager. The app does not trust a client-supplied role, institution, class scope or arbitrary URL.
+- Exact access uses `AlarmManager.setAlarmClock()`. If the student has not granted Alarms & reminders access, the app falls back to an inexact idle-allowed alarm and reports that limitation.
+- A native media-playback foreground service plays the alarm sound until Snooze or Dismiss. Reboot, time and timezone changes restore locally stored alarms.
+- Timetable changes are synchronized when the student opens or returns to Class Clock. A background refresh cannot rely on an expired WebView session, so this implementation does not pretend it can silently refresh authenticated data while the app is closed.
 
-## Build
+## Build configuration
 
-Use Android Studio, JDK 17 and Android SDK 36. Generate a Gradle wrapper with the Android Studio/Gradle installation, then run:
+Use Android Studio, JDK 17 and Android SDK 36. Build with:
 
-    gradle :app:assembleDebug
+    gradle :app:testDebugUnitTest :app:assembleDebug
 
-Pass these Gradle properties from an untracked user-level gradle.properties file or local build configuration:
+Set the following Gradle property in an untracked user-level `~/.gradle/gradle.properties` file or local build configuration:
 
-    CLASS_CLOCK_SUPABASE_URL=https://mcpaofxjxtardiqiajvr.supabase.co
-    CLASS_CLOCK_SUPABASE_PUBLISHABLE_KEY=<project publishable key>
-    CLASS_CLOCK_INSTITUTION_ID=<provisioned FUADSI institution UUID>
+    CLASS_CLOCK_WEB_URL=https://<verified-student-app-domain>
 
-The institution UUID must be the verified, owner-provisioned FUADSI institution row. Do not invent it. The publishable key is safe to embed in a mobile app. Never embed a Supabase secret key, legacy service-role JWT, database password or VAPID private key.
+The URL must be the real HTTPS Student PWA origin. Do not guess a production domain. The app refuses to load HTTP, file URLs, credentials in URLs or unconfigured origins. The CI build intentionally compiles with an empty URL and displays a setup message; it does not invent a deployment address.
 
-## Deliberate platform limits
+No Supabase service-role key, database password, VAPID private key or other privileged credential is required by the Android shell.
 
-- Native sign-in currently supports email/password. Google sign-in and account registration remain in the existing Student web app.
-- The app does not request USE_FULL_SCREEN_INTENT. Android 14+ and Google Play limit full-screen intents to apps whose qualifying core function is alarms or calls. Class Clock reminders use high-priority alarm-category notifications instead of bypassing the lock screen.
-- Android still controls exact-alarm special access, notification permission, channel sound, volume, Do Not Disturb and battery restrictions. Delivery cannot be guaranteed after a force-stop, notification disablement or restrictive OEM battery management.
-- The current implementation schedules locally and complements rather than replaces the existing Web Push system.
+## Permissions and platform limits
 
-## Privacy
+- Android 13+ notification permission is requested when the student enables native alarms.
+- Exact-alarm access is optional but strongly recommended for reliable timing. The PWA exposes a direct Android settings action when access is missing.
+- Notifications, alarm volume, Do Not Disturb, manufacturer battery controls and force-stop behaviour remain controlled by Android. No app can guarantee delivery after the user force-stops it or disables notifications.
+- The app does not request `USE_FULL_SCREEN_INTENT`; Google Play restricts that permission to qualifying alarm/calling apps.
+- Google OAuth redirects and all alarm behaviour still require physical-device verification with the actual Student PWA domain and Android System WebView version.
 
-The app stores the minimum timetable details needed for offline alarms and an encrypted Auth session. It does not collect location, contacts, usage statistics, message contents or device activity.
+## Verification still required before release
+
+1. Set `CLASS_CLOCK_WEB_URL` to the verified Student PWA domain.
+2. Build and install the APK on a real Android device.
+3. Verify email/password and Google sign-in, notification permission, exact-alarm settings, screen-off playback, Snooze, Dismiss, reboot recovery, timezone changes and manufacturer battery restrictions.
+4. Confirm timetable updates replace old alarms and disabling reminders cancels every pending alarm.
+
+A green CI build verifies compilation and unit tests. It is not a substitute for these device checks.
