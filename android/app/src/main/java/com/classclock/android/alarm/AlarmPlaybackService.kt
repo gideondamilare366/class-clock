@@ -111,7 +111,7 @@ class AlarmPlaybackService : Service() {
     }
 
     override fun onDestroy() {
-        player?.runCatching { stop(); release() }
+        player?.let { existing -> runCatching { existing.stop(); existing.release() } }
         player = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
