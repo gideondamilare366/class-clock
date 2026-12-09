@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class Membership(
     @SerialName("institution_id") val institutionId: String,
     @SerialName("department_id") val departmentId: String? = null,
-    @SerialName("academic_level") val academicLevel: Int? = null,
+    @SerialName("academic_level") val academicLevel: String? = null,
     val role: String, val status: String,
     @SerialName("matric_verification_status") val matricVerificationStatus: String? = null
 )
@@ -27,7 +27,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ClassRecord(
     val id: String, @SerialName("course_id") val courseId: String, val name: String,
     @SerialName("department_id") val departmentId: String? = null,
-    @SerialName("academic_level") val academicLevel: Int? = null, val status: String
+    @SerialName("academic_level") val academicLevel: String? = null, val status: String
 )
 @Serializable data class CourseRecord(val id: String, val code: String, val title: String, val status: String)
 @Serializable data class TimetableRecord(
