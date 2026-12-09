@@ -8,6 +8,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
@@ -35,6 +36,11 @@ interface ReminderDao {
     suspend fun clear()
     @Query("SELECT * FROM class_reminders ORDER BY remindAtEpochMillis")
     suspend fun all(): List<ReminderEntity>
+    @Transaction
+    suspend fun replaceAllAtomically(items: List<ReminderEntity>) {
+        clear()
+        replaceAll(items)
+    }
 }
 
 @Database(entities = [ReminderEntity::class], version = 1, exportSchema = false)
