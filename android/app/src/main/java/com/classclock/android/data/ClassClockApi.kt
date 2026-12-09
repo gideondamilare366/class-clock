@@ -84,21 +84,22 @@ class ClassClockApi(private val sessions: SecureSessionStore) {
         val classes = getList<ClassRecord>(session, "classes", mapOf(
             "select" to "id,course_id,name,department_id,academic_level,status",
             "id" to inFilter(entries.map { it.classId }.distinct()),
-            "department_id" to "eq.$department", "academic_level" to "eq.$level", "status" to "eq.active"
+            "institution_id" to "eq.$institutionId", "department_id" to "eq.$department", "academic_level" to "eq.$level", "status" to "eq.active"
         ))
         val courses = getList<CourseRecord>(session, "courses", mapOf(
             "select" to "id,code,title,status",
-            "id" to inFilter(classes.map { it.courseId }.distinct()), "status" to "eq.active"
+            "id" to inFilter(classes.map { it.courseId }.distinct()),
+            "institution_id" to "eq.$institutionId", "status" to "eq.active"
         ))
         val timetables = getList<TimetableRecord>(session, "timetables", mapOf(
             "select" to "id,academic_session_id,department_id,status",
             "id" to inFilter(entries.map { it.timetableId }.distinct()),
-            "department_id" to "eq.$department", "status" to "eq.published"
+            "institution_id" to "eq.$institutionId", "department_id" to "eq.$department", "status" to "eq.published"
         ))
         val currentSessions = getList<AcademicSession>(session, "academic_sessions", mapOf(
             "select" to "id,is_current",
             "id" to inFilter(timetables.mapNotNull { it.academicSessionId }.distinct()),
-            "is_current" to "eq.true"
+            "institution_id" to "eq.$institutionId", "is_current" to "eq.true"
         )).map { it.id }.toSet()
 
         val classById = classes.associateBy { it.id }
