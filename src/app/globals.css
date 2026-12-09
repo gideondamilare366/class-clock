@@ -767,3 +767,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-calendar-legend span{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px}
 @media(max-width:760px){.attendance-today-row{grid-template-columns:1fr}.attendance-quick-actions{justify-content:flex-start}.attendance-course-target{align-items:flex-start;flex-direction:column}.attendance-course-target>span{text-align:left}}
 @media(max-width:480px){.attendance-calendar-grid{gap:3px}.attendance-calendar-day{min-height:54px;padding:6px}.attendance-calendar-empty{min-height:54px}.attendance-calendar-nav{gap:4px}.attendance-calendar-nav>strong{min-width:92px;font-size:10px}.attendance-calendar-nav button{width:27px;height:27px}.attendance-calendar-nav .attendance-calendar-today{padding:0 6px}.attendance-calendar-heading{align-items:flex-start;flex-direction:column}}
+
+
+.class-reminder-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(240px, .8fr);
+  align-items: center;
+  gap: 24px;
+  margin-top: 20px;
+  padding: 22px 24px;
+  border: 1px solid #dce7da;
+  border-radius: 12px;
+  background: #f8fbf6;
+}
+.class-reminder-panel[hidden] { display: none; }
+.class-reminder-copy h2 { margin: 0; color: var(--ink); font-size: 19px; letter-spacing: -.5px; }
+.class-reminder-copy > p:not(.eyebrow) { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.class-reminder-next { display: grid; gap: 5px; margin-top: 15px; }
+.class-reminder-next span { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
+.class-reminder-next strong { color: var(--ink); font-size: 12px; line-height: 1.5; }
+.class-reminder-actions { display: grid; justify-items: start; gap: 9px; }
+.class-reminder-limit, .class-reminder-message { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.class-reminder-message { color: var(--green); }
+@media (max-width: 680px) {
+  .class-reminder-panel { grid-template-columns: 1fr; gap: 16px; padding: 18px; }
+}
