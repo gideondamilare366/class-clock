@@ -1,6 +1,6 @@
 export type StudentAcademicScope = {
-  departmentId: string;
-  academicLevel: string;
+  departmentId: string | null;
+  academicLevel: string | null;
 };
 
 export type TimetableClassScope = {
