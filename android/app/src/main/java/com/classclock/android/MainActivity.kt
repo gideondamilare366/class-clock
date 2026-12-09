@@ -7,8 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -61,7 +59,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
     private var pendingPermissionCommand: Pair<NativeAlarmCommand, JavaScriptReplyProxy>? = null
     private var webView: WebView? = null
-    private var allowedOrigin: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,8 +88,7 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        val origin = "${uri.scheme}://${uri.authority}"
-        allowedOrigin = origin
+        val origin = normalizedOrigin(uri)
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             showConfigurationMessage("This Android System WebView is too old for the secure Class Clock alarm bridge. Update Android System WebView and try again.")
             return
@@ -114,9 +110,7 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url
-                    val sameOrigin = target.scheme == uri.scheme &&
-                        target.host == uri.host && target.port == uri.port
-                    return !sameOrigin
+                    return normalizedOrigin(target) != origin
                 }
 
                 override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
@@ -170,6 +164,14 @@ class MainActivity : ComponentActivity() {
                 if (view.canGoBack()) view.goBack() else finish()
             }
         })
+    }
+
+    private fun normalizedOrigin(uri: Uri): String {
+        val scheme = uri.scheme ?: return ""
+        val host = uri.host ?: return ""
+        val defaultPort = if (scheme == "https") 443 else 80
+        return if (uri.port == -1 || uri.port == defaultPort) "$scheme://$host"
+        else "$scheme://$host:${uri.port}"
     }
 
     private fun showConfigurationMessage(message: String) {
