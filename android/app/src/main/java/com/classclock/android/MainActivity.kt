@@ -111,7 +111,11 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url
-                    return normalizedOrigin(target) != origin
+                    val sameAppOrigin = normalizedOrigin(target) == origin
+                    val trustedOAuthNavigation = target.scheme == "https" && (
+                        target.host == BuildConfig.SUPABASE_AUTH_HOST || target.host == "accounts.google.com"
+                    )
+                    return !sameAppOrigin && !trustedOAuthNavigation
                 }
 
                 override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
