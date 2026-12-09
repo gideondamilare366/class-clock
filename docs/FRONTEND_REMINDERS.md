@@ -37,7 +37,7 @@ Before running the SQL template, a project owner must store the service-role key
 - The Edge Function requires a verified JWT and additionally checks for the service-role role.
 - The service-role key and VAPID private key are read only from Edge Function secrets.
 - The server rechecks institution, department, academic level, current academic session, and published timetable status before scheduling.
-- Duplicate reminder rows are prevented by a unique index on user, timetable entry, and reminder time.
+- Duplicate reminder rows are prevented by a unique index on user, timetable entry, and reminder time. A timetable sync cancels obsolete pending reminders and reactivates still-valid reminders without resending already-sent alerts.
 - Expired push endpoints (HTTP 404/410) are removed for that same user.
 - Push delivery is best-effort. Notifications request persistent display and vibration where supported, but sound follows the device's notification settings. Android battery optimization, browser settings, revoked permission, offline devices, and vendor push-service outages can delay or prevent delivery. A PWA cannot guarantee an alarm-style full-screen ring or override Do Not Disturb; that requires a native Android app with OS-level alarm permissions.
 
