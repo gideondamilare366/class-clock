@@ -116,8 +116,7 @@ class MainActivity : ComponentActivity() {
                                         val plans = api.loadEligibleTimetable()
                                         val entities = plans.map { it.toEntity() }
                                         val dao = ReminderDatabase.get(this@MainActivity).reminders()
-                                        dao.clear()
-                                        dao.replaceAll(entities)
+                                        dao.replaceAllAtomically(entities)
                                         ReminderAlarmScheduler(this@MainActivity).scheduleAll(entities)
                                         preferences.setEnabled(true)
                                         val periodic = PeriodicWorkRequestBuilder<ReminderSyncWorker>(12, TimeUnit.HOURS)
