@@ -106,6 +106,7 @@ export function ClassReminderPanel({
     getServerNotificationPermissionSnapshot,
   );
   const [message, setMessage] = useState("");
+  const [nativeExactAlarmAccess, setNativeExactAlarmAccess] = useState<boolean | null>(null);
 
   const reminderClasses = useMemo<ReminderClass[]>(() => {
     if (entries.length > 0) {
@@ -145,16 +146,24 @@ export function ClassReminderPanel({
       return;
     }
     let active = true;
-    const plans = buildNativeAlarmPlans(entries, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-    void sendNativeAlarmCommand("schedule", plans)
-      .then((result) => {
-        if (!active) return;
-        setMessage(`Android has scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarm access is enabled." : "Android may delay alarms until precise alarm access is enabled."}`);
-      })
-      .catch((error: unknown) => {
-        if (active) setMessage(error instanceof Error ? error.message : "Android could not refresh your class alarms.");
-      });
-    return () => { active = false; };
+    const syncNativeAlarms = () => {
+      const plans = buildNativeAlarmPlans(entries, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+      void sendNativeAlarmCommand("schedule", plans)
+        .then((result) => {
+          if (!active) return;
+          setNativeExactAlarmAccess(result.exactAlarmAccess ?? false);
+          setMessage(`Android has scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarm access is enabled." : "Android may delay alarms until precise alarm access is enabled."}`);
+        })
+        .catch((error: unknown) => {
+          if (active) setMessage(error instanceof Error ? error.message : "Android could not refresh your class alarms.");
+        });
+    };
+    syncNativeAlarms();
+    window.addEventListener("focus", syncNativeAlarms);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", syncNativeAlarms);
+    };
   }, [enabled, entries]);
 
   useEffect(() => {
@@ -268,6 +277,7 @@ export function ClassReminderPanel({
         const result = await sendNativeAlarmCommand("schedule", plans);
         window.localStorage.setItem(PREFERENCE_KEY, "true");
         window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
+        setNativeExactAlarmAccess(result.exactAlarmAccess ?? false);
         setMessage(`Android scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarms are enabled." : "Enable precise alarm access in Android settings for the most reliable delivery."}`);
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "Android could not enable class alarms.");
@@ -351,6 +361,22 @@ export function ClassReminderPanel({
         >
           {enabled ? "Turn reminders off" : "Enable reminders"}
         </button>
+        {nativeAlarms && enabled && nativeExactAlarmAccess === false ? (
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={() => {
+              void sendNativeAlarmCommand("request_exact_alarm")
+                .then((result) => {
+                  setNativeExactAlarmAccess(result.exactAlarmAccess ?? false);
+                  setMessage("Return to Class Clock after enabling Alarms & reminders. Your schedule will then be refreshed.");
+                })
+                .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Android settings could not be opened."));
+            }}
+          >
+            Enable precise alarms
+          </button>
+        ) : null}
         <p className="class-reminder-limit">
           {nativeAlarms
             ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
