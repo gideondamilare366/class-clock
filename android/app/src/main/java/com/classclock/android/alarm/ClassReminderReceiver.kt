@@ -10,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.classclock.android.MainActivity
 
 class ClassReminderReceiver : BroadcastReceiver() {
@@ -19,6 +20,15 @@ class ClassReminderReceiver : BroadcastReceiver() {
         val code = intent.getStringExtra(ReminderAlarmScheduler.EXTRA_COURSE) ?: "Class"
         val title = intent.getStringExtra(ReminderAlarmScheduler.EXTRA_TITLE) ?: "Starts in 30 minutes"
         val venue = intent.getStringExtra(ReminderAlarmScheduler.EXTRA_VENUE)
+        if (ReminderAlarmScheduler(context).canScheduleExact()) {
+            val playback = Intent(context, AlarmPlaybackService::class.java).apply { putExtras(intent) }
+            try {
+                ContextCompat.startForegroundService(context, playback)
+                return
+            } catch (_: Exception) {
+                // Fall back to a normal alarm notification if Android rejects playback startup.
+            }
+        }
         val manager = context.getSystemService(NotificationManager::class.java)
         ensureChannel(manager)
         val open = PendingIntent.getActivity(context, id.hashCode(),
