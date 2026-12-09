@@ -24,15 +24,17 @@ import java.time.ZoneId
 class ClassClockApi(private val sessions: SecureSessionStore) {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+    private val institutionId = BuildConfig.INSTITUTION_ID
     private val http = HttpClient(Android) {
         expectSuccess = true
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
     }
 
-    fun isConfigured() = baseUrl.startsWith("https://") && apiKey.isNotBlank()
+    fun isConfigured() = baseUrl.startsWith("https://") && apiKey.isNotBlank() &&
+        institutionId.matches(Regex("^[0-9a-fA-F-]{36}$"))
 
     suspend fun signIn(email: String, password: String) {
-        require(isConfigured()) { "This build has no Supabase URL or publishable key. Configure Gradle properties and rebuild." }
+        require(isConfigured()) { "This build needs the Supabase URL, publishable key and provisioned institution ID." }
         val response = http.post("$baseUrl/auth/v1/token?grant_type=password") {
             header("apikey", apiKey)
             contentType(ContentType.Application.Json)
@@ -64,8 +66,10 @@ class ClassClockApi(private val sessions: SecureSessionStore) {
         val session = currentSession() ?: error("Your session expired. Sign in again.")
         val membership = getList<Membership>(session, "institution_memberships", mapOf(
             "select" to "institution_id,department_id,academic_level,role,status,matric_verification_status",
-            "user_id" to "eq.${session.userId}", "role" to "eq.student", "status" to "eq.active", "limit" to "1"
-        )).firstOrNull() ?: error("No active Student membership was found.")
+            "user_id" to "eq.${session.userId}", "institution_id" to "eq.$institutionId",
+            "role" to "eq.student", "status" to "eq.active", "limit" to "1"
+        )).firstOrNull() ?: error("No active Student membership exists in this institution.")
+        require(membership.institutionId == institutionId) { "Institution scope mismatch." }
         require(membership.matricVerificationStatus == "verified") {
             "Your matric number must be verified before native class alarms can be enabled."
         }
@@ -73,7 +77,7 @@ class ClassClockApi(private val sessions: SecureSessionStore) {
         val level = membership.academicLevel ?: error("Your academic level is not assigned.")
         val entries = getList<TimetableEntry>(session, "timetable_entries", mapOf(
             "select" to "id,timetable_id,class_id,day_of_week,starts_at,venue",
-            "institution_id" to "eq.${membership.institutionId}"
+            "institution_id" to "eq.$institutionId"
         ))
         if (entries.isEmpty()) return emptyList()
 
