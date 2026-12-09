@@ -49,8 +49,7 @@ class SystemScheduleReceiver : BroadcastReceiver() {
                         }.getOrNull()
                     }
                     stored.forEach(scheduler::cancel)
-                    dao.clear()
-                    dao.replaceAll(recalculated)
+                    dao.replaceAllAtomically(recalculated)
                     scheduler.scheduleAll(recalculated)
                 } else {
                     scheduler.scheduleAll(stored)
