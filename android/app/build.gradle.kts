@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,7 +16,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         val supabaseUrl = providers.gradleProperty("CLASS_CLOCK_SUPABASE_URL").orNull.orEmpty()
-        val supabaseAuthHost = runCatching { java.net.URI(supabaseUrl).host.orEmpty() }.getOrDefault("")
+        val supabaseAuthHost = runCatching { URI(supabaseUrl).host.orEmpty() }.getOrDefault("")
         val webAppUrl = providers.gradleProperty("CLASS_CLOCK_WEB_URL").orNull.orEmpty()
             .replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "WEB_APP_URL", "\"$webAppUrl\"")
