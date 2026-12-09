@@ -18,7 +18,7 @@ A service worker alone cannot wake a closed page to calculate a timetable remind
 1. HTTPS and a supported browser with Push API and Notifications support.
 2. A VAPID key pair. Generate it locally with `npx web-push generate-vapid-keys`.
 3. Set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` in the Vercel project environment for the Student app, then redeploy.
-4. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` as Supabase Edge Function secrets. Never put the private key in Git, a browser bundle, or a client-readable database column.
+4. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` as Supabase Edge Function secrets with `supabase secrets set --project-ref mcpaofxjxtardiqiajvr VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:...`. Never put the private key in Git, a browser bundle, or a client-readable database column.
 5. Deploy the `dispatch-reminders` Edge Function to Gideon's existing project:
    `supabase functions deploy dispatch-reminders --project-ref mcpaofxjxtardiqiajvr`.
 6. Configure Supabase Cron to invoke the function every minute using the service-role JWT from Vault. The SQL template is in `supabase/operations/schedule_class_clock_reminders.sql`.
@@ -27,7 +27,7 @@ The VAPID public key must match between Vercel and Supabase. Changing either sid
 
 ## Scheduler setup
 
-Before running the SQL template, a project owner must store the service-role key in Supabase Vault under the exact name `class_clock_service_role_key`, enable `pg_cron` and `pg_net`, and review the SQL. The scheduled job invokes only the existing `dispatch-reminders` function. Do not run it against another Supabase project.
+Before running the SQL template, a project owner must store the service-role key in Supabase Vault under the exact name `class_clock_service_role_key` (for example, `select vault.create_secret('<SERVICE_ROLE_JWT>', 'class_clock_service_role_key');` in the SQL Editor), enable `pg_cron` and `pg_net`, and review the SQL. Replace the placeholder locally; never commit or share the JWT. The scheduled job invokes only the existing `dispatch-reminders` function. Do not run it against another Supabase project.
 
 ## Security boundaries
 
