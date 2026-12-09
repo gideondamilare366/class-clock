@@ -22,10 +22,11 @@ Use Android Studio, JDK 17 and Android SDK 36. Build with:
 Set the following Gradle property in an untracked user-level `~/.gradle/gradle.properties` file or local build configuration:
 
     CLASS_CLOCK_WEB_URL=https://<verified-student-app-domain>
+    CLASS_CLOCK_SUPABASE_URL=https://<existing-project-ref>.supabase.co
 
 The URL must be the real HTTPS Student PWA origin. Do not guess a production domain. The app refuses to load HTTP, file URLs, credentials in URLs or unconfigured origins. The CI build intentionally compiles with an empty URL and displays a setup message; it does not invent a deployment address.
 
-No Supabase service-role key, database password, VAPID private key or other privileged credential is required by the Android shell.
+The Supabase URL is used only to allow the exact OAuth callback host; the Android shell does not receive a Supabase publishable key, service-role key, database password, VAPID private key or other privileged credential. The secure bridge remains exposed only to the Student PWA origin, not to Google or Supabase pages.
 
 ## Permissions and platform limits
 
