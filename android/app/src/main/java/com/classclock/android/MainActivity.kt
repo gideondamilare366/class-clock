@@ -1,209 +1,280 @@
 package com.classclock.android
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.view.View
+import android.webkit.SafeBrowsingResponse
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.unit.dp
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.classclock.android.alarm.ReminderAlarmScheduler
-import com.classclock.android.data.ClassClockApi
+import com.classclock.android.data.AlarmPlan
 import com.classclock.android.data.ReminderDatabase
 import com.classclock.android.data.ReminderPreferences
-import com.classclock.android.data.ReminderSyncWorker
-import com.classclock.android.data.SecureSessionStore
 import com.classclock.android.data.toEntity
 import kotlinx.coroutines.launch
-import java.util.concurrent.TimeUnit
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.UUID
+
+@Serializable
+private data class NativeAlarmCommand(
+    val requestId: String,
+    val action: String,
+    val plans: List<AlarmPlan> = emptyList()
+)
+
+@Serializable
+private data class NativeAlarmReply(
+    val requestId: String,
+    val ok: Boolean,
+    val message: String,
+    val scheduled: Int? = null,
+    val exactAlarmAccess: Boolean? = null
+)
 
 class MainActivity : ComponentActivity() {
-    private val exactAlarmAccess = mutableStateOf(false)
-    private lateinit var sessions: SecureSessionStore
-    private lateinit var api: ClassClockApi
+    private val json = Json { ignoreUnknownKeys = false }
     private lateinit var preferences: ReminderPreferences
+    private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
+    private var pendingPermissionCommand: Pair<NativeAlarmCommand, JavaScriptReplyProxy>? = null
+    private var webView: WebView? = null
+    private var allowedOrigin: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sessions = SecureSessionStore(this)
-        api = ClassClockApi(sessions)
         preferences = ReminderPreferences(this)
-        exactAlarmAccess.value = ReminderAlarmScheduler(this).canScheduleExact()
-        setContent {
-            MaterialTheme {
-                var email by remember { mutableStateOf("") }
-                var password by remember { mutableStateOf("") }
-                var signedIn by remember { mutableStateOf(sessions.read() != null) }
-                var remindersEnabled by remember { mutableStateOf(preferences.isEnabled()) }
-                var message by remember { mutableStateOf(
-                    if (api.isConfigured()) "Sign in first. Enabling reminders is a separate, explicit action."
-                    else "Build configuration needs the Supabase URL, publishable key and provisioned FUADSI institution ID."
-                ) }
-                var busy by remember { mutableStateOf(false) }
-                val scope = rememberCoroutineScope()
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(
-                        Modifier.fillMaxSize().padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Text("Class Clock", style = MaterialTheme.typography.headlineLarge)
-                        Text("Native class reminders", style = MaterialTheme.typography.titleMedium)
-                        Text("After you enable reminders, Android stores the next 14 days locally and can alert you without an internet connection.")
-                        OutlinedTextField(
-                            value = email, onValueChange = { email = it },
-                            label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                        )
-                        OutlinedTextField(
-                            value = password, onValueChange = { password = it },
-                            label = { Text("Password") }, modifier = Modifier.fillMaxWidth(),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            visualTransformation = PasswordVisualTransformation()
-                        )
-                        Button(
-                            enabled = !busy && api.isConfigured() && email.isNotBlank() && password.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                scope.launch {
-                                    busy = true
-                                    message = runCatching {
-                                        api.signIn(email, password)
-                                        signedIn = true
-                                        "Signed in. Reminders are still off until you explicitly enable them."
-                                    }.getOrElse { "Sign-in failed: ${it.message ?: "Check your details and try again."}" }
-                                    busy = false
-                                }
-                            }
-                        ) { Text(if (busy) "Signing in…" else if (signedIn) "Sign in again" else "Sign in") }
-
-                        Button(
-                            enabled = !busy && signedIn && !remindersEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= 33 &&
-                                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
-                                    message = "Grant notification permission, then tap Enable class reminders again."
-                                    return@Button
-                                }
-                                scope.launch {
-                                    busy = true
-                                    message = runCatching {
-                                        val plans = api.loadEligibleTimetable()
-                                        val entities = plans.map { it.toEntity() }
-                                        val dao = ReminderDatabase.get(this@MainActivity).reminders()
-                                        dao.replaceAllAtomically(entities)
-                                        ReminderAlarmScheduler(this@MainActivity).scheduleAll(entities)
-                                        preferences.setEnabled(true)
-                                        val periodic = PeriodicWorkRequestBuilder<ReminderSyncWorker>(12, TimeUnit.HOURS)
-                                            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                                            .build()
-                                        WorkManager.getInstance(this@MainActivity).enqueueUniquePeriodicWork(
-                                            "class-clock-timetable-sync", ExistingPeriodicWorkPolicy.UPDATE, periodic
-                                        )
-                                        remindersEnabled = true
-                                        "Enabled and scheduled ${entities.size} upcoming class reminders."
-                                    }.getOrElse { "Could not enable reminders: ${it.message ?: "Try again."}" }
-                                    busy = false
-                                    exactAlarmAccess.value = ReminderAlarmScheduler(this@MainActivity).canScheduleExact()
-                                }
-                            }
-                        ) { Text(if (busy) "Working…" else "Enable class reminders") }
-
-                        Button(
-                            enabled = !busy && remindersEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                scope.launch {
-                                    val dao = ReminderDatabase.get(this@MainActivity).reminders()
-                                    dao.all().forEach(ReminderAlarmScheduler(this@MainActivity)::cancel)
-                                    dao.clear()
-                                    preferences.setEnabled(false)
-                                    WorkManager.getInstance(this@MainActivity).cancelUniqueWork("class-clock-timetable-sync")
-                                    remindersEnabled = false
-                                    message = "Class reminders are off. All locally scheduled alarms were cancelled."
-                                }
-                            }
-                        ) { Text("Disable class reminders") }
-
-                        Button(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
-                                }
-                            }
-                        ) { Text("Enable precise alarms") }
-                        Text(
-                            if (exactAlarmAccess.value) "Precise alarm access: enabled"
-                            else "Precise alarm access: off. Android may delay reminders; the app will use inexact alarms."
-                        )
-                        Text(
-                            "Class reminders use a high-priority alarm notification with the device alarm sound and vibration. Notification permission and exact-alarm access improve delivery. Volume and Do Not Disturb remain under your control."
-                        )
-                        Button(
-                            enabled = !busy && signedIn,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                scope.launch {
-                                    val dao = ReminderDatabase.get(this@MainActivity).reminders()
-                                    dao.all().forEach(ReminderAlarmScheduler(this@MainActivity)::cancel)
-                                    dao.clear()
-                                    preferences.setEnabled(false)
-                                    WorkManager.getInstance(this@MainActivity).cancelUniqueWork("class-clock-timetable-sync")
-                                    sessions.clear()
-                                    remindersEnabled = false
-                                    signedIn = false
-                                    message = "Signed out. Session data and local reminders were cleared."
-                                }
-                            }
-                        ) { Text("Sign out") }
-                        Text(message, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Android may still delay alerts under manufacturer battery restrictions. A force-stopped app cannot restore alarms until it is opened again.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+        notificationPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            val pending = pendingPermissionCommand
+            pendingPermissionCommand = null
+            if (pending != null) {
+                lifecycleScope.launch {
+                    if (granted) executeCommand(pending.first, pending.second)
+                    else reply(pending.second, NativeAlarmReply(
+                        pending.first.requestId, false,
+                        "Allow notifications for Class Clock in Android settings before enabling class alarms."
+                    ))
                 }
             }
+        }
+
+        val configuredUrl = BuildConfig.WEB_APP_URL.trim()
+        val uri = runCatching { Uri.parse(configuredUrl) }.getOrNull()
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) {
+            showConfigurationMessage(
+                "Class Clock needs its Student web address configured. Set CLASS_CLOCK_WEB_URL to the verified HTTPS Student app URL in the Android Gradle properties."
+            )
+            return
+        }
+
+        val origin = "${uri.scheme}://${uri.authority}"
+        allowedOrigin = origin
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            showConfigurationMessage("This Android System WebView is too old for the secure Class Clock alarm bridge. Update Android System WebView and try again.")
+            return
+        }
+
+        @SuppressLint("SetJavaScriptEnabled")
+        val view = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
+            WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val target = request.url
+                    val sameOrigin = target.scheme == uri.scheme &&
+                        target.host == uri.host && target.port == uri.port
+                    return !sameOrigin
+                }
+
+                override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
+                    handler.cancel()
+                }
+            }
+        }
+
+        WebViewCompat.addWebMessageListener(
+            view,
+            "ClassClockNative",
+            setOf(origin),
+            WebViewCompat.WebMessageListener { _, message, sourceOrigin, isMainFrame, replyProxy ->
+                if (!isMainFrame || sourceOrigin.toString() != origin) {
+                    reply(replyProxy, NativeAlarmReply("", false, "Untrusted page origin."))
+                    return@WebMessageListener
+                }
+                val raw = message.data ?: ""
+                if (raw.length > MAX_BRIDGE_MESSAGE_LENGTH) {
+                    reply(replyProxy, NativeAlarmReply("", false, "Reminder request is too large."))
+                    return@WebMessageListener
+                }
+                val command = runCatching { json.decodeFromString<NativeAlarmCommand>(raw) }.getOrNull()
+                if (command == null || command.requestId.length !in 1..80) {
+                    reply(replyProxy, NativeAlarmReply("", false, "Invalid native alarm request."))
+                    return@WebMessageListener
+                }
+                if (
+                    command.action == "schedule" &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    if (pendingPermissionCommand != null) {
+                        reply(replyProxy, NativeAlarmReply(command.requestId, false, "Another notification permission request is already open."))
+                    } else {
+                        pendingPermissionCommand = command to replyProxy
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                } else {
+                    lifecycleScope.launch { executeCommand(command, replyProxy) }
+                }
+            }
+        )
+
+        webView = view
+        setContentView(view)
+        view.loadUrl(configuredUrl)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (view.canGoBack()) view.goBack() else finish()
+            }
+        })
+    }
+
+    private fun showConfigurationMessage(message: String) {
+        setContentView(TextView(this).apply {
+            text = message
+            textSize = 16f
+            setPadding(48, 48, 48, 48)
+            contentDescription = message
+        })
+    }
+
+    private suspend fun executeCommand(command: NativeAlarmCommand, replyProxy: JavaScriptReplyProxy) {
+        try {
+            when (command.action) {
+                "schedule" -> {
+                    validatePlans(command.plans)
+                    val dao = ReminderDatabase.get(this).reminders()
+                    val previous = dao.all()
+                    val scheduler = ReminderAlarmScheduler(this)
+                    previous.forEach(scheduler::cancel)
+                    try {
+                        val next = command.plans.map { it.toEntity() }
+                        dao.replaceAllAtomically(next)
+                        scheduler.scheduleAll(next)
+                        preferences.setEnabled(true)
+                        reply(replyProxy, NativeAlarmReply(
+                            command.requestId, true, "Native class alarms updated.",
+                            scheduled = next.size, exactAlarmAccess = scheduler.canScheduleExact()
+                        ))
+                    } catch (error: Throwable) {
+                        scheduler.scheduleAll(previous)
+                        throw error
+                    }
+                }
+                "disable" -> {
+                    val dao = ReminderDatabase.get(this).reminders()
+                    val scheduler = ReminderAlarmScheduler(this)
+                    dao.all().forEach(scheduler::cancel)
+                    dao.clear()
+                    preferences.setEnabled(false)
+                    reply(replyProxy, NativeAlarmReply(command.requestId, true, "All native class alarms were cancelled.", 0, scheduler.canScheduleExact()))
+                }
+                "request_exact_alarm" -> {
+                    val scheduler = ReminderAlarmScheduler(this)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !scheduler.canScheduleExact()) {
+                        startActivity(Intent(
+                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:$packageName")
+                        ))
+                    }
+                    reply(replyProxy, NativeAlarmReply(
+                        command.requestId, true, "Check Android's exact-alarm access setting.",
+                        exactAlarmAccess = scheduler.canScheduleExact()
+                    ))
+                }
+                else -> reply(replyProxy, NativeAlarmReply(command.requestId, false, "Unsupported native alarm action."))
+            }
+        } catch (error: Throwable) {
+            reply(replyProxy, NativeAlarmReply(
+                command.requestId, false, error.message ?: "Android could not update class alarms."
+            ))
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (::sessions.isInitialized) {
-            val scheduler = ReminderAlarmScheduler(this)
-            exactAlarmAccess.value = scheduler.canScheduleExact()
-            if (preferences.isEnabled()) {
-                lifecycleScope.launch {
-                    ReminderDatabase.get(this@MainActivity).reminders()
-                        .upcoming(System.currentTimeMillis()).also(scheduler::scheduleAll)
-                }
-            }
+    private fun validatePlans(plans: List<AlarmPlan>) {
+        require(plans.size <= MAX_REMINDERS) { "The timetable produced too many reminders. Refresh and try again." }
+        val now = System.currentTimeMillis()
+        val maximum = now + MAX_HORIZON_MILLIS
+        require(plans.map { it.id }.distinct().size == plans.size) { "Duplicate class reminders were received." }
+        plans.forEach { plan ->
+            require(runCatching { UUID.fromString(plan.entryId) }.isSuccess) { "Invalid timetable entry." }
+            require(plan.id == "${plan.entryId}:${plan.startsAtEpochMillis}") { "Invalid reminder identifier." }
+            require(plan.courseCode.isNotBlank() && plan.courseCode.length <= 32) { "Invalid course code." }
+            require(plan.courseTitle.isNotBlank() && plan.courseTitle.length <= 120) { "Invalid course title." }
+            require(plan.venue == null || plan.venue.length <= 120) { "Invalid class venue." }
+            require(plan.remindAtEpochMillis > now && plan.startsAtEpochMillis <= maximum) { "A reminder is outside the allowed 14-day schedule." }
+            require(plan.startsAtEpochMillis - plan.remindAtEpochMillis == THIRTY_MINUTES_MILLIS) { "Class alarms must use the 30-minute lead time." }
+            val zone = ZoneId.of(plan.timeZone)
+            val start = Instant.ofEpochMilli(plan.startsAtEpochMillis).atZone(zone)
+            require(start.toLocalDate() == LocalDate.parse(plan.localDate)) { "Class date does not match the selected timezone." }
+            require(start.toLocalTime().withSecond(0).withNano(0) == LocalTime.parse(plan.localStartTime)) { "Class time does not match the selected timezone." }
         }
+    }
+
+    private fun reply(proxy: JavaScriptReplyProxy, value: NativeAlarmReply) {
+        runCatching { proxy.postMessage(json.encodeToString(value)) }
+    }
+
+    override fun onDestroy() {
+        webView?.apply {
+            stopLoading()
+            WebViewCompat.removeWebMessageListener(this, "ClassClockNative")
+            loadUrl("about:blank")
+            clearHistory()
+            removeAllViews()
+            destroy()
+        }
+        webView = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val MAX_BRIDGE_MESSAGE_LENGTH = 100_000
+        private const val MAX_REMINDERS = 200
+        private const val MAX_HORIZON_MILLIS = 15L * 24 * 60 * 60 * 1000
+        private const val THIRTY_MINUTES_MILLIS = 30L * 60 * 1000
     }
 }
