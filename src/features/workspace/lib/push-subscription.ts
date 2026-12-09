@@ -4,7 +4,7 @@ export function urlBase64ToUint8Array(value: string): Uint8Array {
     throw new Error("Invalid application server key.");
   }
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  const raw = window.atob(padded);
+  const raw = atob(padded);
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
