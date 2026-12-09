@@ -35,6 +35,7 @@ declare global {
 
 const LEAD_TIME_MS = 30 * 60_000;
 const MAX_HORIZON_DAYS = 14;
+let nativeCommandQueue: Promise<void> = Promise.resolve();
 
 export function buildNativeAlarmPlans(
   entries: readonly PublishedTimetableEntry[],
@@ -103,15 +104,14 @@ export function sendNativeAlarmCommand(
     return Promise.reject(new Error("Native Android alarm support is not available in this app."));
   }
 
-  const bridge = window.ClassClockNative!;
-  const requestId = globalThis.crypto.randomUUID();
-
-  return new Promise((resolve, reject) => {
+  const run = () => new Promise<NativeAlarmReply>((resolve, reject) => {
+    const bridge = window.ClassClockNative!;
+    const requestId = globalThis.crypto.randomUUID();
+    const previousHandler = bridge.onmessage;
     const timeout = window.setTimeout(() => {
       bridge.onmessage = previousHandler;
       reject(new Error("Android did not respond. Reopen Class Clock and try again."));
     }, 15_000);
-    const previousHandler = bridge.onmessage;
 
     bridge.onmessage = (event) => {
       previousHandler?.(event);
@@ -136,4 +136,8 @@ export function sendNativeAlarmCommand(
       reject(new Error("Android could not receive the reminder schedule."));
     }
   });
+
+  const result = nativeCommandQueue.then(run, run);
+  nativeCommandQueue = result.then(() => undefined, () => undefined);
+  return result;
 }
