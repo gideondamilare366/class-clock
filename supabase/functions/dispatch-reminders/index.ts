@@ -59,14 +59,8 @@ Deno.serve(async (request: Request) => {
   const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
   const vapidSubject = Deno.env.get("VAPID_SUBJECT");
 
-  if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
-    return jsonResponse({ error: "Reminder delivery secrets are not configured" }, 503);
-  }
-
-  try {
-    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
-  } catch {
-    return jsonResponse({ error: "Reminder delivery keys are invalid" }, 503);
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({ error: "Reminder dispatcher secrets are not configured" }, 503);
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -84,6 +78,16 @@ Deno.serve(async (request: Request) => {
     .limit(100);
 
   if (readError) return jsonResponse({ error: "Could not read due reminders" }, 500);
+
+  let pushConfigured = false;
+  if (vapidPublicKey && vapidPrivateKey && vapidSubject) {
+    try {
+      webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+      pushConfigured = true;
+    } catch {
+      console.error("Web Push VAPID configuration is invalid.");
+    }
+  }
 
   let delivered = 0;
   let failed = 0;
@@ -111,6 +115,11 @@ Deno.serve(async (request: Request) => {
     }
 
     if (reminder.channel === "push") {
+      if (!pushConfigured) {
+        failed += 1;
+        continue;
+      }
+
       const { data: subscriptions, error: subscriptionsError } = await supabase
         .from("user_push_subscriptions")
         .select("id,endpoint,p256dh,auth_secret")
@@ -131,6 +140,8 @@ Deno.serve(async (request: Request) => {
       });
 
       let sentToDevice = false;
+      let transientFailure = false;
+      let validEndpointCount = 0;
       for (const subscription of subscriptions) {
         if (!isAllowedPushEndpoint(subscription.endpoint)) {
           await supabase.from("user_push_subscriptions").delete()
@@ -138,6 +149,7 @@ Deno.serve(async (request: Request) => {
           expiredSubscriptions += 1;
           continue;
         }
+        validEndpointCount += 1;
         try {
           await webpush.sendNotification({
             endpoint: subscription.endpoint,
@@ -148,19 +160,23 @@ Deno.serve(async (request: Request) => {
           const statusCode = typeof error === "object" && error !== null && "statusCode" in error
             ? Number((error as { statusCode: unknown }).statusCode)
             : 0;
-          if (statusCode === 404 || statusCode === 410) {
+          if (statusCode === 400 || statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 410) {
             await supabase.from("user_push_subscriptions").delete()
               .eq("id", subscription.id).eq("user_id", reminder.user_id);
+            validEndpointCount -= 1;
             expiredSubscriptions += 1;
           } else {
+            transientFailure = true;
             console.error("Push delivery failed for a subscription.", statusCode || "unknown");
           }
         }
       }
 
       if (!sentToDevice) {
-        await supabase.from("reminders").update({ status: "failed" })
-          .eq("id", reminder.id).eq("status", "pending");
+        if (!transientFailure || validEndpointCount === 0) {
+          await supabase.from("reminders").update({ status: "failed" })
+            .eq("id", reminder.id).eq("status", "pending");
+        }
         failed += 1;
         continue;
       }
