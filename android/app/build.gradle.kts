@@ -17,9 +17,12 @@ android {
         val projectUrl = providers.gradleProperty("CLASS_CLOCK_SUPABASE_URL").orNull.orEmpty()
         val publishableKey = providers.gradleProperty("CLASS_CLOCK_SUPABASE_PUBLISHABLE_KEY").orNull.orEmpty()
         val institutionId = providers.gradleProperty("CLASS_CLOCK_INSTITUTION_ID").orNull.orEmpty()
+        val webAppUrl = providers.gradleProperty("CLASS_CLOCK_WEB_URL").orNull.orEmpty()
+            .replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "SUPABASE_URL", "\"$projectUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$publishableKey\"")
         buildConfigField("String", "INSTITUTION_ID", "\"$institutionId\"")
+        buildConfigField("String", "WEB_APP_URL", "\"$webAppUrl\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -36,6 +39,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.04.01"))
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
