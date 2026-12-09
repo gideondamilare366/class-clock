@@ -134,6 +134,22 @@ export function ClassReminderPanel({
   );
 
   useEffect(() => {
+    if (!enabled || permission !== "granted" || !("serviceWorker" in navigator)) return;
+    let active = true;
+    void navigator.serviceWorker.ready.then(async (registration) => {
+      if (!active || !("pushManager" in registration)) return;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription || !active) return;
+      await fetch("/api/class-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [enabled, permission]);
+
+  useEffect(() => {
     if (!enabled || permission !== "granted" || reminderClasses.length === 0) return;
 
     let checking = false;
@@ -233,7 +249,14 @@ export function ClassReminderPanel({
           body: JSON.stringify(subscription.toJSON()),
         });
         if (!response.ok) throw new Error("Device subscription could not be saved.");
-        setMessage("This device is registered for push reminders. Background delivery still requires the server scheduler to be enabled.");
+        const scheduleResponse = await fetch("/api/class-reminders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        });
+        if (!scheduleResponse.ok) throw new Error("The timetable reminders could not be scheduled.");
+        const scheduleResult = await scheduleResponse.json() as { scheduled?: number };
+        setMessage(`This device is registered. ${scheduleResult.scheduled ?? 0} upcoming class reminders were queued; the server scheduler must be active for closed-app delivery.`);
       } else {
         setMessage("Only while-open reminders are available on this deployment. Background push is not configured yet.");
       }
