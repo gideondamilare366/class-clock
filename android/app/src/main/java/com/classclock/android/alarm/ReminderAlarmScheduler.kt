@@ -30,12 +30,18 @@ class ReminderAlarmScheduler(private val context: Context) {
     }
 
     fun cancel(item: ReminderEntity) {
-        val intent = Intent(context, ClassReminderReceiver::class.java).apply {
-            action = ACTION_CLASS_REMINDER; putExtra(EXTRA_ID, item.id)
+        listOf(item.id.hashCode(), item.id.hashCode() + 1).forEach { requestCode ->
+            val intent = Intent(context, ClassReminderReceiver::class.java).apply {
+                action = ACTION_CLASS_REMINDER
+                putExtra(EXTRA_ID, item.id)
+            }
+            val pending = PendingIntent.getBroadcast(
+                context, requestCode, intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            ) ?: return@forEach
+            manager.cancel(pending)
+            pending.cancel()
         }
-        val pending = PendingIntent.getBroadcast(context, item.id.hashCode(), intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) ?: return
-        manager.cancel(pending); pending.cancel()
     }
 
     companion object {
