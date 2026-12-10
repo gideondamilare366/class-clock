@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOrigin, readBoundedJsonBody } from "@/lib/security/request-validation";
-import { getZonedDateParts, isValidTimeZone, localDateTimeToUtc } from "@/features/workspace/lib/reminder-timezone";
+import { getZonedDateParts, isValidTimeZone, localDateTimeToUtc, parseClockTime } from "@/features/workspace/lib/reminder-timezone";
 
 export const dynamic = "force-dynamic";
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
@@ -158,8 +158,8 @@ export async function POST(request: NextRequest) {
     const classRecord = classById.get(entry.class_id);
     const course = classRecord ? courseById.get(classRecord.course_id) : null;
     if (!classRecord || !course || !publishedTimetableIds.has(entry.timetable_id)) continue;
-    const timeMatch = /^(?:([01]\\d|2[0-3])):([0-5]\\d)(?::[0-5]\\d)?$/.exec(entry.starts_at);
-    if (!timeMatch || !Number.isInteger(entry.day_of_week) || entry.day_of_week < 0 || entry.day_of_week > 6) continue;
+    const classStartTime = parseClockTime(entry.starts_at);
+    if (!classStartTime || !Number.isInteger(entry.day_of_week) || entry.day_of_week < 0 || entry.day_of_week > 6) continue;
 
     for (let offset = 0; offset < SCHEDULE_DAYS; offset += 1) {
       const localDay = new Date(localToday);
@@ -169,8 +169,8 @@ export async function POST(request: NextRequest) {
         localDay.getUTCFullYear(),
         localDay.getUTCMonth() + 1,
         localDay.getUTCDate(),
-        Number(timeMatch[1]),
-        Number(timeMatch[2]),
+        classStartTime.hour,
+        classStartTime.minute,
         timeZone,
       );
       const remindAt = new Date(startsAt.getTime() - REMINDER_LEAD_MS);
