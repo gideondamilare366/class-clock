@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import { MagneticButton } from "@/components/ui/magnetic-button";
 import {
   EMPTY_WORKSPACE,
@@ -103,6 +104,7 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
   const [workspaceLoadFailed, setWorkspaceLoadFailed] = useState(false);
   const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(false);
   const [isWorkspaceSaving, setIsWorkspaceSaving] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const saveRevisionRef = useRef(0);
 
@@ -371,6 +373,18 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
     }));
   }
 
+  async function signOut() {
+    setIsSigningOut(true);
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+      window.location.assign("/login");
+    } catch {
+      setIsSigningOut(false);
+      showNotice("Sign out failed. Check your connection and try again.");
+    }
+  }
+
   return (
     <main className="app-shell">
       {previewMode ? (
@@ -430,6 +444,9 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
             ) : isWorkspaceLoaded && !isWorkspaceSaved && !isWorkspaceSaving ? (
               <button className="sync-retry-button" type="button" onClick={() => saveWorkspaceChange((current) => current, "Workspace synced.")}>Retry sync</button>
             ) : null}
+            <button className="sync-retry-button" type="button" onClick={() => void signOut()} disabled={isSigningOut}>
+              {isSigningOut ? "Signing out…" : "Sign out"}
+            </button>
             <div className="avatar avatar-small" aria-hidden="true">S</div>
           </div>
         </header>
