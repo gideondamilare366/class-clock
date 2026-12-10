@@ -18,7 +18,7 @@ The current live target is still Gideon's Supabase project `mcpaofxjxtardiqiajvr
 - Both Vercel projects currently contain only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is absent because the institution row has not been provisioned.
 - Google OAuth, email confirmation, redirect allowlists, recovery templates, and SMTP delivery require owner-side dashboard verification; the connected read-only project interface does not expose those Auth provider settings.
 
-One additive production migration was applied on 10 December 2026: department timetable RPC hardening, archived-department visibility enforcement, conflict-review fields, draft-review invalidation, and conflict-confirmation audit logging. The live migration history was re-read afterward and contains 16 versions. Do not re-run this migration or any earlier migration. The `supabase_admin` default-ACL operation remains a managed-platform limitation described in Section 3, not a task to work around.
+One additive production migration was applied on 10 December 2026: department timetable RPC hardening, archived-department visibility enforcement, conflict-review fields, draft-review invalidation, and conflict-confirmation audit logging. The live migration history was re-read afterward and contains 16 versions. Do not re-run this migration or any earlier migration. The owner-level `supabase_admin` default-ACL operation remains outstanding; live read-only inspection currently finds 24 broad default-privilege entries. This is a managed-platform ownership limitation described in Section 3, not a task to work around.
 
 ## Account and role provisioning model
 
