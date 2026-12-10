@@ -12,7 +12,7 @@
 - `pg_cron` and `pg_net` are available but not installed; the Vault has zero secrets and `cron.job` does not exist. Scheduled push dispatch is therefore not operational. VAPID secrets are absent.
 - Read-only inspection finds 24 broad default-privilege entries owned by `supabase_admin`; the owner-level ACL hardening operation remains outstanding.
 - The Student and Admin Vercel verification previews are READY. Admin Vercel SSO protection is disabled so the app's own Supabase login is reachable; the app's server-side role and MFA guards remain active. This is not a production release.
-- The Student and Admin Vercel projects have the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is not configured because the FUADSI institution row has not been provisioned.
+- The Student and Admin Vercel projects have only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID`, `CLASS_CLOCK_PILOT_INSTITUTION_ID`, and `CLASS_CLOCK_PILOT_DEPARTMENT_ID` are not configured because the FUADSI institution and Computer Science department rows have not been provisioned.
 - Google OAuth, email confirmation, SMTP/recovery delivery, and Supabase redirect allowlists still require owner-side dashboard verification. The connected project interface does not expose those Auth provider settings.
 
 **Release remains blocked on institution provisioning, Auth configuration, the first privileged account grants, and the scheduler setup.** Do not re-run or duplicate the applied migration. No user data was seeded by the migration.
