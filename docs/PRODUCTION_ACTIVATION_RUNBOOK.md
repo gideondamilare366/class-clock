@@ -8,16 +8,17 @@
 
 The current live target is still Gideon's Supabase project `mcpaofxjxtardiqiajvr` in `eu-west-2`. Inspection on 10 December 2026 found:
 
-- **15 recorded migrations** applied, through `atomic_reminder_dispatch_claims`.
+- **16 recorded migrations** applied, through `20261210083717_harden_timetable_admin_rpcs` (the repository file is `20261210083717_harden_timetable_admin_rpcs.sql`). This additive migration was applied after the isolated migration/RLS suite passed.
 - **19/19 public tables** have both RLS and FORCE RLS enabled.
 - The three configured Storage buckets are private.
-- The `dispatch-reminders` Edge Function is deployed and ACTIVE (version 2).
+- The `dispatch-reminders` Edge Function is deployed and ACTIVE (version 2); its deployed `index.ts` exactly matches the repository source.
+- Security Advisor currently reports five authenticated `SECURITY DEFINER` RPCs and one multiple-permissive-policy performance warning. The five RPCs are intentionally callable by authenticated clients and each performs its own identity, AAL2, institution-scope or service-role checks; review the function definitions and tests rather than blindly revoking them.
 - **Zero institutions, zero Auth users, zero institution memberships, and zero platform roles.** No student, Admin, or Super Admin account currently exists.
 - `pg_cron` and `pg_net` are not installed; `cron.job` is absent; the Vault contains no secrets. The scheduled dispatcher therefore is not operational.
 - Both Vercel projects currently contain only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is absent because the institution row has not been provisioned.
 - Google OAuth, email confirmation, redirect allowlists, recovery templates, and SMTP delivery require owner-side dashboard verification; the connected read-only project interface does not expose those Auth provider settings.
 
-No production database writes were made during this inspection. Do not re-run old migrations merely because this document's historical section lists them as pending. Compare the actual remote migration history before any further migration operation.
+One additive production migration was applied on 10 December 2026: department timetable RPC hardening, archived-department visibility enforcement, conflict-review fields, draft-review invalidation, and conflict-confirmation audit logging. The live migration history was re-read afterward and contains 16 versions. Do not re-run this migration or any earlier migration. The `supabase_admin` default-ACL operation remains a managed-platform limitation described in Section 3, not a task to work around.
 
 ## Account and role provisioning model
 
