@@ -1,0 +1,39 @@
+name: iOS CI
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "src/features/workspace/lib/native-alarm-bridge.ts"
+      - "src/features/workspace/components/class-reminder-panel.tsx"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/**"
+      - "src/features/workspace/lib/native-alarm-bridge.ts"
+      - "src/features/workspace/components/class-reminder-panel.tsx"
+      - ".github/workflows/ios-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run shared reminder validation tests
+        run: swift test --package-path ios/ClassClockCore
+      - name: Build iOS simulator application
+        run: |
+          xcodebuild \
+            -project ios/ClassClock.xcodeproj \
+            -scheme ClassClock \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CLASS_CLOCK_WEB_URL=https://example.invalid \
+            CLASS_CLOCK_SUPABASE_URL=https://example.supabase.co \
+            build
