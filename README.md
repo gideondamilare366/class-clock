@@ -40,6 +40,7 @@ The student-facing application is designed to support:
 - Attendance, exams and habit-tracking workspace areas.
 - A responsive student home/workspace.
 - Installable Progressive Web App (PWA) behaviour and a basic offline recovery screen.
+- A native Android shell that keeps the Student PWA as the interface and adds locally scheduled 30-minute class alarms when installed and configured.
 
 The workspace uses authenticated, user-scoped cloud persistence in the current implementation. Browser-local storage support exists for validated legacy-data recovery; it should not be treated as the cloud source of truth.
 
@@ -115,7 +116,7 @@ Security is enforced at more than the UI layer:
 
 **Supabase project:** Gideon's Class Clock project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Use this project only. Do not substitute a personal Supabase project.
 
-The candidate migration sequence implements the approved email/password + Google design, verified matric access gate, class-scoped Storage rules, private-bucket MIME/size limits, and runtime privilege restrictions. It remains unapproved for production pending CI, owner-level ACL hardening, Auth configuration, and institution verification evidence. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The candidate migration sequence is:
+The live Supabase project has been reconciled with the approved email/password + Google identity design, verified matric access gate, class-scoped Storage rules, private-bucket MIME/size limits, department/level timetable scoping and atomic reminder-dispatch claims. The owner-level `supabase_admin` default-privilege hardening operation remains a separate owner-controlled step. Auth provider configuration, the institution record and verification evidence still require the project owner. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The original foundational migration sequence was:
 
 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
 2. `supabase/migrations/20261206160000_email_first_student_identity.sql`
@@ -124,7 +125,7 @@ The candidate migration sequence implements the approved email/password + Google
 5. `supabase/migrations/20261206190000_restrict_runtime_default_privileges.sql`
 6. `supabase/migrations/20261206200000_restrict_storage_bucket_upload_types.sql`
 
-None has been applied to the live project. The exact current-head isolated migration/pgTAP run and all Student/Admin quality checks are still required. Production application requires explicit approval naming the target project and exact migration sequence.
+The foundational and subsequent approved migrations have been applied to Gideon’s live project and reconciled in migration history. The latest code changes still require isolated CI/pgTAP verification. Do not apply additional production migrations without explicit approval naming the target project and exact migration sequence.
 
 Read [Supabase Architecture](docs/SUPABASE_ARCHITECTURE.md) and [Architecture](docs/ARCHITECTURE.md) for the detailed design and rollout notes.
 
@@ -252,14 +253,15 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Separate Admin/Super Admin application | Implemented; ongoing feature development |
 | Supabase clients and shared backend foundation | Integrated |
 | Server-side role and route protection | Implemented in the current RBAC branch |
-| Course Representative assign/revoke workflow | Implemented in the current RBAC branch; awaits live migration |
-| Student workspace cloud persistence | Implemented in the current RBAC branch; awaits live migration |
+| Course Representative assign/revoke workflow | Merged to main; live schema reconciled; owner-level default ACL hardening remains |
+| Student workspace cloud persistence | Merged to main; live schema reconciled |
 | RBAC, auth, Storage and privilege tests | 120 pgTAP assertions declared; exact current-head rerun pending |
 | Student and Admin CI checks | Earlier heads passed; exact current head must pass all quality gates again |
 | Frontend secret scanning | Included in both application CI workflows |
 | Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
-| Production RBAC/auth migrations | Not applied; five-migration approval gate required |
-| Production launch | Not declared ready |
+| Production RBAC/auth migrations | Approved migration sequence applied and reconciled; owner-level default ACL hardening remains |
+| Native Android PWA shell and local alarm bridge | Implemented on PR #39; CI and physical-device verification pending |
+| Production launch | Not declared ready; owner configuration and device verification remain |
 
 For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
 
@@ -301,4 +303,4 @@ Core rules:
 Do not claim a feature, integration, test, deployment or production change is complete unless it has actually been verified.
 
 
-**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. The candidate least-privilege migration and class-scoped Storage policies are now in `feat/class-clock-rbac` with pgTAP coverage. The postgres defaults are restricted in the candidate migration. The separate supabase_admin defaults require an owner-level operation in `supabase/operations/restrict_supabase_admin_default_privileges.sql`; it has not been executed. No production changes have been made.
+**Current migration security note:** approved runtime least-privilege and class-scoped Storage migrations have been applied to Gideon’s live project. The separate `supabase_admin` default privileges still require the owner-level operation in `supabase/operations/restrict_supabase_admin_default_privileges.sql`. Do not claim that owner-level defaults are fully hardened until Gideon executes and verifies that operation.
