@@ -472,19 +472,6 @@ begin
     raise exception 'Timetable draft could not be confirmed' using errcode = '40001';
   end if;
 
-  insert into public.audit_logs (
-    institution_id, actor_id, action, entity_type, entity_id, details
-  ) values (
-    target_institution,
-    actor_id,
-    'timetable.conflicts_confirmed',
-    'timetable',
-    p_timetable_id::text,
-    jsonb_build_object(
-      'review_note', btrim(p_review_note),
-      'reviewed_at', now()
-    )
-  );
 end;
 $function$;
 
