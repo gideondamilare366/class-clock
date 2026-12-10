@@ -298,8 +298,13 @@ using (
   private.can_view_timetable_entry(timetable_id, class_id, institution_id)
 );
 
--- Draft creation is a single invoker-rights transaction. RLS and the existing
--- AAL2 Admin predicate remain authoritative; no service-role key is involved.
+-- These three public RPCs are narrowly scoped SECURITY DEFINER transactions.
+-- Each verifies auth.uid(), AAL2 and active institution Admin membership before
+-- writing. This is required because timetable creation inserts related courses,
+-- cohort classes and entries atomically; class INSERT ... RETURNING is otherwise
+-- blocked by the row-level SELECT visibility policy during the same transaction.
+-- No service-role credential is used, and execute remains restricted to authenticated.
+-- Draft creation is a single validated transaction with no client-controlled role.
 create or replace function public.admin_create_timetable_draft(
   p_institution_id uuid,
   p_department_id uuid,
@@ -309,7 +314,7 @@ create or replace function public.admin_create_timetable_draft(
 )
 returns uuid
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $function$
 declare
@@ -544,7 +549,7 @@ create or replace function public.admin_confirm_timetable_conflicts(
 )
 returns void
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $function$
 declare
@@ -643,7 +648,7 @@ for each row execute function private.reset_timetable_conflict_review();
 create or replace function public.admin_publish_timetable(p_timetable_id uuid)
 returns void
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $function$
 declare
