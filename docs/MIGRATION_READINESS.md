@@ -9,7 +9,8 @@
 - **19/19 public tables** have RLS and FORCE RLS enabled. The three Storage buckets remain private.
 - `dispatch-reminders` is ACTIVE at Edge Function version 2, and its deployed source matches the repository. The database claim function and duplicate-reminder migrations are present in the live migration history.
 - Live counts remain **zero institutions, zero Auth users, zero institution memberships, and zero platform roles**. No student, Admin, or Super Admin account exists yet.
-- `pg_cron` and `pg_net` are not installed; the Vault has no secrets and no `cron.job` exists. Scheduled push dispatch is therefore not operational. VAPID secrets are absent.
+- `pg_cron` and `pg_net` are available but not installed; the Vault has zero secrets and `cron.job` does not exist. Scheduled push dispatch is therefore not operational. VAPID secrets are absent.
+- Read-only inspection finds 24 broad default-privilege entries owned by `supabase_admin`; the owner-level ACL hardening operation remains outstanding.
 - The Student and Admin Vercel verification previews are READY. Admin Vercel SSO protection is disabled so the app's own Supabase login is reachable; the app's server-side role and MFA guards remain active. This is not a production release.
 - The Student and Admin Vercel projects have the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is not configured because the FUADSI institution row has not been provisioned.
 - Google OAuth, email confirmation, SMTP/recovery delivery, and Supabase redirect allowlists still require owner-side dashboard verification. The connected project interface does not expose those Auth provider settings.
