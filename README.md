@@ -1,6 +1,6 @@
 # Class Clock
 
-Class Clock is an academic organisation platform for students and the people responsible for managing academic operations. It brings course and class information, timetables, study planning and institution-level administration into one system.
+Class Clock is an academic organisation platform for students and the people responsible for managing academic operations. It brings course and class information, timetables, attendance, assessments, assignments and institution-level administration into one system.
 
 The repository contains two separately maintained Next.js applications that share one Supabase backend:
 
