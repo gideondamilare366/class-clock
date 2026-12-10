@@ -15,18 +15,13 @@ begin;
 
 insert into public.institutions (name, slug, country_code, status)
 values ('FUADSI', 'fuadsi', 'NG', 'active')
-on conflict (slug) do update
-set name = excluded.name,
-    country_code = excluded.country_code,
-    status = 'active',
-    updated_at = now();
+on conflict (slug) do nothing;
 
 insert into public.departments (institution_id, name, code, status)
 select i.id, 'Computer Science', null, 'active'
 from public.institutions i
 where i.slug = 'fuadsi'
-on conflict (institution_id, name) do update
-set status = 'active';
+on conflict (institution_id, name) do nothing;
 
 insert into public.academic_sessions (
   institution_id, name, starts_on, ends_on, is_current
@@ -34,8 +29,7 @@ insert into public.academic_sessions (
 select i.id, '2026/2027', null, null, true
 from public.institutions i
 where i.slug = 'fuadsi'
-on conflict (institution_id, name) do update
-set is_current = true;
+on conflict (institution_id, name) do nothing;
 
 select
   i.id as institution_id,
