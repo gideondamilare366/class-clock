@@ -9,7 +9,7 @@ The repository contains two separately maintained Next.js applications that shar
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The candidate branch now contains email/password and Google Student authentication, optional institution-scoped matric onboarding with uppercase-trimmed uniqueness, AAL2 Admin verification with required audit evidence reference, Course Representative assignment/revocation, class-scoped Storage policies, and expanded security tests. These changes are not production-activated: no real student data has been imported, no Auth settings or secrets have been changed, and no candidate migration has been applied to Gideon's live Supabase project. The exact latest CI run and owner-level supabase_admin ACL operation remain pending.
+> **Project status (10 December 2026):** Gideon's live Supabase project has 16 recorded migrations, including the additive timetable Admin-RPC hardening migration applied after the isolated database suite passed. All 19 public tables have RLS and FORCE RLS; all three Storage buckets are private; `dispatch-reminders` Edge Function is ACTIVE (version 2) and matches the repository source. Student and Admin verification previews are deployed, and the Admin app's Vercel SSO gate is disabled so its own Supabase login can be reached. This is not a production release: there are still zero institutions, Auth users, institution memberships or platform roles. FUADSI/Computer Science provisioning, Auth provider/email/redirect configuration, initial Admin/Super Admin account grants, and `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` remain outstanding. `pg_cron`/`pg_net` and the Vault scheduler secrets are also not configured, so scheduled push dispatch is not operational. The current feature PR remains under review; do not treat preview deployment as a production release.
 
 ## Contents
 
@@ -37,8 +37,8 @@ The student-facing application is designed to support:
 
 - Course and class organisation.
 - Weekly timetable management and class-conflict checks.
-- Study tasks and personal academic planning.
-- Attendance, exams and habit-tracking workspace areas.
+- Attendance tracking and attendance summaries.
+- Exams/tests, assignments and deadline tracking.
 - A responsive student home/workspace.
 - Installable Progressive Web App (PWA) behaviour and a basic offline recovery screen.
 
