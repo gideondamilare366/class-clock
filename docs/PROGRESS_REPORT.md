@@ -1,5 +1,22 @@
 # Class Clock — Delivery Progress Report
 
+## Current live status — 10 December 2026
+
+> This section supersedes the historical status, migration-count, and release statements below. Those sections describe earlier snapshots and must not be treated as the current live state.
+
+- Gideon's project `mcpaofxjxtardiqiajvr`, region `eu-west-2`, has **16 recorded migrations**, through `20261210083717_harden_timetable_admin_rpcs`. The repository migration filename matches that recorded version.
+- The additive timetable hardening migration was applied after the isolated Supabase migration/RLS test suite passed. It adds the Admin timetable RPC protections, active-department visibility checks, conflict-review state, review invalidation on draft-entry changes, and conflict-confirmation audit logging.
+- **19/19 public tables** have RLS and FORCE RLS enabled. The three Storage buckets remain private.
+- `dispatch-reminders` is ACTIVE at Edge Function version 2, and its deployed source matches the repository. The database claim function and duplicate-reminder migrations are present in the live migration history.
+- Live counts remain **zero institutions, zero Auth users, zero institution memberships, and zero platform roles**. No student, Admin, or Super Admin account exists yet.
+- `pg_cron` and `pg_net` are not installed; the Vault has no secrets and no `cron.job` exists. Scheduled push dispatch is therefore not operational. VAPID secrets are absent.
+- The Student and Admin Vercel verification previews are READY. Admin Vercel SSO protection is disabled so the app's own Supabase login is reachable; the app's server-side role and MFA guards remain active. This is not a production release.
+- The Student and Admin Vercel projects have the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is not configured because the FUADSI institution row has not been provisioned.
+- Google OAuth, email confirmation, SMTP/recovery delivery, and Supabase redirect allowlists still require owner-side dashboard verification. The connected project interface does not expose those Auth provider settings.
+
+**Release remains blocked on institution provisioning, Auth configuration, the first privileged account grants, and the scheduler setup.** Do not re-run or duplicate the applied migration. No user data was seeded by the migration.
+
+
 **Date:** 6 December 2026  
 **Repository:** gideondamilare366/class-clock  
 **Branch:** feat/class-clock-rbac  
