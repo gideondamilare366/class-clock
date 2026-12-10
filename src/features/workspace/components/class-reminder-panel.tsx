@@ -119,6 +119,7 @@ export function ClassReminderPanel({
   );
   const [message, setMessage] = useState("");
   const [nativeExactAlarmAccess, setNativeExactAlarmAccess] = useState<boolean | null>(null);
+  const [nativePlatform, setNativePlatform] = useState<"android" | "ios" | null>(null);
   const nativeAlarms = useSyncExternalStore(
     subscribeToNativeBridge,
     getNativeBridgeSnapshot,
@@ -165,11 +166,13 @@ export function ClassReminderPanel({
       void sendNativeAlarmCommand("schedule", plans)
         .then((result) => {
           if (!active) return;
+          const platform = result.platform ?? "android";
+          setNativePlatform(platform);
           setNativeExactAlarmAccess(result.exactAlarmAccess ?? false);
-          setMessage(`Android has scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarm access is enabled." : "Android may delay alarms until precise alarm access is enabled."}`);
+          setMessage(`${platform === "ios" ? "iPhone" : "Android"} has scheduled ${result.scheduled ?? plans.length} upcoming class reminders. ${platform === "ios" ? "Delivery follows iOS notification settings." : result.exactAlarmAccess ? "Precise alarm access is enabled." : "Android may delay alarms until precise alarm access is enabled."}`);
         })
         .catch((error: unknown) => {
-          if (active) setMessage(error instanceof Error ? error.message : "Android could not refresh your class alarms.");
+          if (active) setMessage(error instanceof Error ? error.message : "The device could not refresh your class reminders.");
         });
     };
     syncNativeAlarms();
@@ -250,7 +253,7 @@ export function ClassReminderPanel({
         window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
         setMessage("Native class alarms are disabled and all scheduled alarms were cancelled.");
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Android could not disable class alarms.");
+        setMessage(error instanceof Error ? error.message : "The device could not disable class reminders.");
       }
       return;
     }
@@ -283,7 +286,7 @@ export function ClassReminderPanel({
 
     if (hasNativeAlarmBridge()) {
       if (entries.length === 0) {
-        setMessage("Your published, verified timetable is required before Android alarms can be enabled.");
+        setMessage("Your published, verified timetable is required before native class reminders can be enabled.");
         return;
       }
       try {
@@ -291,10 +294,12 @@ export function ClassReminderPanel({
         const result = await sendNativeAlarmCommand("schedule", plans);
         window.localStorage.setItem(PREFERENCE_KEY, "true");
         window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
+        const platform = result.platform ?? "android";
+        setNativePlatform(platform);
         setNativeExactAlarmAccess(result.exactAlarmAccess ?? false);
-        setMessage(`Android scheduled ${result.scheduled ?? plans.length} class alarms for the next 14 days. ${result.exactAlarmAccess ? "Precise alarms are enabled." : "Enable precise alarm access in Android settings for the most reliable delivery."}`);
+        setMessage(`${platform === "ios" ? "iPhone" : "Android"} scheduled ${result.scheduled ?? plans.length} upcoming class reminders. ${platform === "ios" ? "Delivery follows iOS notification settings." : result.exactAlarmAccess ? "Precise alarms are enabled." : "Enable precise alarm access in Android settings for the most reliable delivery."}`);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Android could not enable class alarms.");
+        setMessage(error instanceof Error ? error.message : "The device could not enable class reminders.");
       }
       return;
     }
@@ -374,7 +379,7 @@ export function ClassReminderPanel({
         >
           {enabled ? "Turn reminders off" : "Enable reminders"}
         </button>
-        {nativeAlarms && enabled && nativeExactAlarmAccess === false ? (
+        {nativeAlarms && enabled && nativePlatform !== "ios" && nativeExactAlarmAccess === false ? (
           <button
             className="button button-secondary"
             type="button"
@@ -392,7 +397,9 @@ export function ClassReminderPanel({
         ) : null}
         <p className="class-reminder-limit">
           {nativeAlarms
-            ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
+            ? nativePlatform === "ios"
+              ? "iPhone schedules local notifications for upcoming verified classes. iOS queues up to 64 at a time; notifications follow Focus, sound and permission settings. Timetable changes sync when Class Clock is opened."
+              : "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
             : "While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery."}
         </p>
         {message || (nativeAlarms && enabled && entries.length === 0) ? (
