@@ -57,7 +57,7 @@ export function StudentLoginForm() {
       <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
         <span className="h-px flex-1 bg-neutral-200" /><span>or use email</span><span className="h-px flex-1 bg-neutral-200" />
       </div>
-      <form className="space-y-3" onSubmit={submit}>
+      <form className="space-y-3" onSubmit={submit} aria-busy={busy}>
         <label className="block text-sm font-medium" htmlFor="student-email">Email address</label>
         <input id="student-email" type="email" autoComplete="email" required maxLength={254}
           value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy}

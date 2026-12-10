@@ -277,3 +277,27 @@ This progress log applies only to the student application. It does not report th
 - [x] Add unit coverage for storage write success and quota/access failure.
 - [ ] Verify lint, TypeScript, unit tests, and production build in CI after this change.
 - [ ] Add browser-level tests for storage denial and cross-tab updates.
+
+
+---
+
+## Department- and level-based automatic timetable
+
+**Status:** Feature-branch implementation in progress; isolated migration and application verification pending.  
+**Initial department:** Computer Science.  
+**Reference:** `docs/DEPARTMENT_LEVEL_TIMETABLE_DESIGN.md`.
+
+- [x] Reuse the existing institution, department, academic-session, course, class and timetable schema.
+- [x] Add a department selection workflow for students without allowing students to self-assign their academic level.
+- [x] Assign the academic level through the AAL2 Admin matric-verification workflow and record the change in the audit log.
+- [x] Add level-scoped class/course/timetable RLS policies so 100 Level and 200 Level data remain isolated.
+- [x] Add transactional Admin timetable draft creation, cohort/venue overlap checks and an explicit publish action.
+- [x] Replace the student Timetable section's manual official-class entry with the published departmental schedule view.
+- [x] Add pgTAP coverage for level isolation, unverified students, draft visibility, department selection, Admin cohort assignment and overlap rejection.
+- [ ] Run the migration and pgTAP tests on a fresh isolated database; do not apply to production without separate approval.
+- [ ] Run lint, typecheck and production builds for the student and Admin applications.
+- [ ] Complete the Computer Science course-code mapping and verify every entry against the approved timetable.
+- [ ] Confirm the institution's 2026/2027 session and department records exist before publishing.
+- [ ] Review the timetable preview with the product owner before publication.
+
+**Current limitation:** The Admin interface creates a structured draft from course rows entered by an authorized Admin. It does not yet parse PDF uploads or seed official Computer Science courses. The student application remains in its existing preview mode until the separate authentication integration is completed.

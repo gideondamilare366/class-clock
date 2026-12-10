@@ -97,6 +97,7 @@ export type Database = {
       }
       classes: {
         Row: {
+          academic_level: string | null
           academic_session_id: string | null
           capacity: number | null
           course_id: string
@@ -112,6 +113,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          academic_level?: string | null
           academic_session_id?: string | null
           capacity?: number | null
           course_id: string
@@ -126,6 +128,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          academic_level?: string | null
           academic_session_id?: string | null
           capacity?: number | null
           course_id?: string
@@ -338,6 +341,7 @@ export type Database = {
       }
       institution_memberships: {
         Row: {
+          academic_level: string | null
           created_at: string
           department_id: string | null
           id: string
@@ -356,6 +360,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          academic_level?: string | null
           created_at?: string
           department_id?: string | null
           id?: string
@@ -373,6 +378,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          academic_level?: string | null
           created_at?: string
           department_id?: string | null
           id?: string
@@ -893,6 +899,9 @@ export type Database = {
         Row: {
           academic_session_id: string | null
           created_at: string
+          conflict_reviewed_at: string | null
+          conflict_reviewed_by: string | null
+          conflict_review_note: string | null
           department_id: string | null
           id: string
           institution_id: string
@@ -908,6 +917,9 @@ export type Database = {
         Insert: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id: string
@@ -922,6 +934,9 @@ export type Database = {
         Update: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id?: string
@@ -1002,6 +1017,29 @@ export type Database = {
       }
       verify_student_matric_number: {
         Args: { p_membership_id: string; p_verified: boolean; p_method: string; p_evidence_reference: string }
+        Returns: boolean
+      }
+      admin_create_timetable_draft: {
+        Args: { p_institution_id: string; p_department_id: string; p_academic_session_id: string; p_title: string; p_entries: Json }
+        Returns: string
+      }
+      admin_publish_timetable: {
+        Args: { p_timetable_id: string }
+        Returns: undefined
+      }
+      student_select_department: {
+        Args: { p_department_id: string }
+        Returns: undefined
+      }
+      admin_verify_student_and_assign_cohort: {
+        Args: {
+          p_membership_id: string
+          p_verified: boolean
+          p_method: string
+          p_evidence_reference: string
+          p_department_id: string | null
+          p_academic_level: string | null
+        }
         Returns: boolean
       }
     }

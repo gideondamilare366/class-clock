@@ -1,6 +1,36 @@
 # Class Clock Production Backend Activation Runbook
 
-**Status:** Prepared for owner review. No production writes authorized by this document.  
+**Status:** Prepared for owner review. No production writes authorized by this document.
+
+## Live project correction — 10 December 2026
+
+> This read-only snapshot supersedes the historical baseline and migration-count statements in the sections below. Those sections document the earlier release plan and must not be used as a description of the current live database.
+
+The current live target is still Gideon's Supabase project `mcpaofxjxtardiqiajvr` in `eu-west-2`. Inspection on 10 December 2026 found:
+
+- **15 recorded migrations** applied, through `atomic_reminder_dispatch_claims`.
+- **19/19 public tables** have both RLS and FORCE RLS enabled.
+- The three configured Storage buckets are private.
+- The `dispatch-reminders` Edge Function is deployed and ACTIVE (version 2).
+- **Zero institutions, zero Auth users, zero institution memberships, and zero platform roles.** No student, Admin, or Super Admin account currently exists.
+- `pg_cron` and `pg_net` are not installed; `cron.job` is absent; the Vault contains no secrets. The scheduled dispatcher therefore is not operational.
+- Both Vercel projects currently contain only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is absent because the institution row has not been provisioned.
+- Google OAuth, email confirmation, redirect allowlists, recovery templates, and SMTP delivery require owner-side dashboard verification; the connected read-only project interface does not expose those Auth provider settings.
+
+No production database writes were made during this inspection. Do not re-run old migrations merely because this document's historical section lists them as pending. Compare the actual remote migration history before any further migration operation.
+
+## Account and role provisioning model
+
+All people authenticate through the same Supabase Auth service. Supabase Auth stores and hashes passwords; Class Clock must never store a second plaintext password or invent an application-managed password hash.
+
+- **Student:** create an account through the Student `/signup` flow, verify the email, then complete institution onboarding. Matric number is optional at signup and remains pending until an authorized FUADSI Admin verifies it.
+- **Institution Admin:** the person first creates/verifies an Auth account. The project owner then grants that Auth UUID an active `admin` membership for the correct institution. The Admin app requires AAL2 authenticator MFA.
+- **Super Admin:** the person first creates/verifies an Auth account. The project owner grants that Auth UUID the `super_admin` row in `public.platform_roles`. Super Admin access is platform-wide and also requires AAL2 MFA.
+
+Admin and Super Admin are separate authorization roles, not separate password databases. If different people hold those roles, they should have separate Auth accounts and their own passwords. A user must never be able to self-assign either role from signup or user metadata. For the first Super Admin, use a documented owner-controlled bootstrap after the intended email has been verified; do not embed a shared bootstrap password in the app or repository.
+
+Before student onboarding can complete, the owner must provision the approved FUADSI institution and Computer Science department, then add the resulting institution UUID as `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` to the Student Vercel project. Until then, signup and email authentication can work, but institution onboarding and protected academic data cannot.
+  
 **Target project:** `mcpaofxjxtardiqiajvr` (Gideon's project, `eu-west-2`, PostgreSQL 17).  
 **Candidate branch:** `integration/student-backend-frontend`  
 **Candidate commit reviewed:** `a0b7ae62b5dbaebab5f7c2d9ac459eae9e57334c`  

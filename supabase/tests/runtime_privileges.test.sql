@@ -168,7 +168,7 @@ select ok(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and p.proname not in ('register_student_membership', 'verify_student_matric_number')
+      and p.proname not in ('register_student_membership', 'verify_student_matric_number', 'admin_create_timetable_draft', 'admin_publish_timetable', 'student_select_department', 'admin_verify_student_and_assign_cohort', 'admin_confirm_timetable_conflicts')
   ),
   'authenticated can execute no unapproved public function'
 );
@@ -185,7 +185,9 @@ select ok(
   not has_function_privilege('authenticated', 'private.guard_course_rep_assignment_identity()', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.guard_membership_identity_and_self_change()', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.audit_course_rep_assignment()', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'private.guard_matric_verification_fields()', 'EXECUTE'),
+  and not has_function_privilege('authenticated', 'private.guard_matric_verification_fields()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.audit_timetable_mutation()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.reset_timetable_conflict_review()', 'EXECUTE'),
   'authenticated cannot execute trigger-only private functions'
 );
 select ok(

@@ -87,3 +87,12 @@ SQL migrations are stored under `supabase/migrations/`. Apply them to the correc
 ## Security caveats before production
 
 A synthetic authenticated-user smoke test returned zero rows across institution, membership, class, timetable, keynote, reminder and notification data when no membership existed. The security advisor currently reports no findings. Performance advisor reports unused-index INFO findings because the new tables have not yet seen application query traffic; foreign-key index and overlapping-policy warnings were addressed. The current schema is a foundation, not a production launch certificate. Super Admin bootstrap, account recovery, Course Representative delegation, audited privileged mutations, scheduled reminders and end-to-end authorization tests remain to be completed. Do not import real student records or open public registration until these are resolved.
+
+
+## Department- and level-scoped timetable provisioning
+
+The feature branch adds a cohort-aware timetable flow using the existing `institution_memberships`, `classes`, `timetables` and `timetable_entries` tables. Students select their department during onboarding; an AAL2 institution Admin verifies the matric number and assigns the academic level in one audited database transaction. Students cannot set or change their own level.
+
+Admin timetable drafts are created transactionally through an invoker-rights RPC. Drafts remain hidden from students until an authorized Admin publishes them. PostgreSQL RLS filters class, course, timetable and entry reads by verified institution membership, department, academic level and current academic session. The frontend does not rely on client-side filtering for cohort isolation.
+
+See `docs/DEPARTMENT_LEVEL_TIMETABLE_DESIGN.md` for the workflow, acceptance criteria and implementation limits. The migration and tests are on `feat/department-level-timetable-provisioning`; they have not been applied to the production Supabase project and have not yet been executed against an isolated database. The Admin builder currently accepts structured course entries and does not parse PDFs. No Computer Science course or timetable data has been seeded.
