@@ -195,10 +195,10 @@ class MainActivity : ComponentActivity() {
                     validatePlans(command.plans)
                     val dao = ReminderDatabase.get(this).reminders()
                     val previous = dao.all()
+                    val next = command.plans.map { it.toEntity() }
                     val scheduler = ReminderAlarmScheduler(this)
-                    previous.forEach(scheduler::cancel)
                     try {
-                        val next = command.plans.map { it.toEntity() }
+                        previous.forEach(scheduler::cancel)
                         dao.replaceAllAtomically(next)
                         scheduler.scheduleAll(next)
                         preferences.setEnabled(true)
@@ -207,7 +207,18 @@ class MainActivity : ComponentActivity() {
                             scheduled = next.size, exactAlarmAccess = scheduler.canScheduleExact()
                         ))
                     } catch (error: Throwable) {
-                        scheduler.scheduleAll(previous)
+                        // A partial AlarmManager failure must not leave a mixed
+                        // schedule or a Room database that disagrees with it.
+                        val rollbackFailures = mutableListOf<Throwable>()
+                        next.forEach { item ->
+                            runCatching { scheduler.cancel(item) }
+                                .onFailure { rollbackFailures.add(it) }
+                        }
+                        runCatching { dao.replaceAllAtomically(previous) }
+                            .onFailure { rollbackFailures.add(it) }
+                        runCatching { scheduler.scheduleAll(previous) }
+                            .onFailure { rollbackFailures.add(it) }
+                        rollbackFailures.forEach(error::addSuppressed)
                         throw error
                     }
                 }
