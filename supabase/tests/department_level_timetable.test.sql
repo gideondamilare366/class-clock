@@ -258,19 +258,6 @@ select is(
   'Introduction to Computing',
   'Creating a draft does not mutate the existing published course title'
 );
-select diag(
-  (select string_agg(tgname || ': ' || pg_get_triggerdef(oid), E'\\n' order by tgname)
-   from pg_trigger where tgrelid = 'public.timetables'::regclass and not tgisinternal),
-  'Installed timetable triggers before conflict-review audit assertion'
-);
-select diag(
-  (select string_agg(action || ' / ' || entity_id || ' / ' || details::text, E'\\n' order by created_at)
-   from public.audit_logs
-   where action = 'timetable.conflicts_confirmed'
-     and actor_id = '71000000-0000-4000-8000-000000000001'
-     and entity_id = (select id::text from public.timetables where title = 'Overlapping test draft')),
-  'Conflict-review audit rows before count assertion'
-);
 select is(
   (select count(*)::int from public.audit_logs
     where action = 'timetable.draft_created'
