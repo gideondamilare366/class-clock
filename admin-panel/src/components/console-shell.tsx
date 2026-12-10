@@ -1,5 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { Fragment } from "react";
 
 import Link from "next/link";
@@ -13,9 +15,24 @@ type ConsoleShellProps = {
 
 export function ConsoleShell({ scope, children }: ConsoleShellProps) {
   const pathname = usePathname();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const isSuperAdmin = scope === "super-admin";
   const items = isSuperAdmin ? superAdminNavigation : adminNavigation;
   const title = isSuperAdmin ? "Super Admin" : "Administration";
+
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+      window.location.assign("/login");
+    } catch {
+      setSigningOut(false);
+      setSignOutError("Sign out failed. Check your connection and try again.");
+    }
+  }
 
   return (
     <div className="console-frame">
@@ -55,7 +72,11 @@ export function ConsoleShell({ scope, children }: ConsoleShellProps) {
         <header className="topbar">
           <div className="topbar-context"><span>CLASS CLOCK</span><span className="context-divider">/</span><strong>{title}</strong></div>
           <div className="topbar-state"><span className="state-dot" /> RBAC protected <span className="topbar-divider" /> {isSuperAdmin ? "Monitoring not connected" : "Data workflows pending"}</div>
+          <button className="signout-button" type="button" onClick={() => void signOut()} disabled={signingOut}>
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </header>
+        {signOutError ? <p className="signout-error" role="alert" aria-live="polite">{signOutError}</p> : null}
         <main className="content">{children}</main>
         <footer className="footer"><span>CLASS CLOCK</span><span>Administration workspace · Foundation build</span></footer>
       </div>
