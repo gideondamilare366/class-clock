@@ -17,7 +17,6 @@ final class NativeReminderScheduler {
     enum SchedulerError: LocalizedError {
         case permissionDenied
         case invalidStoredSchedule
-        case exactAlarmNotAvailable
 
         var errorDescription: String? {
             switch self {
@@ -25,8 +24,6 @@ final class NativeReminderScheduler {
                 return "Allow notifications for Class Clock in iPhone Settings before enabling class reminders."
             case .invalidStoredSchedule:
                 return "The saved reminder schedule is invalid. Refresh your timetable and try again."
-            case .exactAlarmNotAvailable:
-                return "iOS does not provide Android-style exact-alarm access. Scheduled notifications follow iOS notification settings."
             }
         }
     }
