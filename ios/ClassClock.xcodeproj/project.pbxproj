@@ -53,7 +53,7 @@
 		G10000000000000000000001 = {isa = XCConfigurationList; buildConfigurations = (L10000000000000000000001, L10000000000000000000002,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 		G10000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (M10000000000000000000001, M10000000000000000000002,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 		C10000000000000000000001 /* ClassClockCore */ = {isa = XCSwiftPackageProductDependency; package = K10000000000000000000001 /* XCLocalSwiftPackageReference "../ClassClockCore" */; productName = ClassClockCore;};
-		K10000000000000000000001 /* XCLocalSwiftPackageReference "../ClassClockCore" */ = {isa = XCLocalSwiftPackageReference; relativePath = ../ClassClockCore;};
+		K10000000000000000000001 /* XCLocalSwiftPackageReference "../ClassClockCore" */ = {isa = XCLocalSwiftPackageReference; relativePath = ios/ClassClockCore;};
 	};
 	rootObject = J10000000000000000000001 /* Project object */;
 }
