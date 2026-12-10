@@ -22,7 +22,7 @@ Supabase project reference: `mcpaofxjxtardiqiajvr` (eu-west-2). The project belo
 - PostgreSQL: canonical relational data with tenant-aware foreign keys and RLS.
 - Realtime: published timetable changes, timetable entries, keynotes and per-user notifications.
 - Storage: private buckets for timetable uploads, keynote attachments and profile avatars.
-- Edge Functions: trusted workflows such as scheduled reminder delivery, push notification dispatch and audited privileged operations. These are not yet deployed.
+- Edge Functions: trusted workflows such as scheduled reminder delivery and push notification dispatch. The `dispatch-reminders` function is deployed and active; its Cron schedule and required secrets are not yet configured.
 
 ## Data model
 
@@ -67,7 +67,7 @@ Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in eac
 
 - [x] Supabase project reachable and healthy.
 - [x] Initial multi-institution database schema applied.
-- [x] RLS enabled and forced on all 17 application tables.
+- [x] RLS enabled and forced on all 19 public application tables.
 - [x] Role and tenant-scoped database policies created.
 - [x] Private Storage buckets and policies created.
 - [x] Realtime publication includes timetables, timetable entries, keynotes and notifications.
