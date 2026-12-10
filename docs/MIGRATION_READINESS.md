@@ -1,5 +1,10 @@
 # Class Clock Migration and Security Readiness
 
+> **Current live status snapshot — 10 December 2026 (read-only verification).** This snapshot supersedes contradictory historical status statements later in this document. Gideon's Supabase project `mcpaofxjxtardiqiajvr` is ACTIVE_HEALTHY and records 15 migrations through `atomic_reminder_dispatch_claims`. All 19 public tables have RLS and FORCE RLS enabled. The three configured Storage buckets are private with their expected MIME and size limits. The `dispatch-reminders` Edge Function is deployed and ACTIVE (version 2).
+>
+> **Production activation is NOT complete.** Live counts are zero institutions, zero Auth users and zero institution memberships. The owner-only `supabase_admin` default-ACL hardening operation remains outstanding; read-only inspection still finds broad default grants from `supabase_admin` to `anon` and `authenticated` in the public schema. `pg_cron` and `pg_net` are not installed, `cron.job` is absent, and `vault.secrets` is empty, so the scheduled reminder dispatcher is not enabled. Auth provider/email/redirect configuration and Edge Function VAPID secrets require owner-side verification. FUADSI/Computer Science provisioning, initial privileged account provisioning and an institution-approved matric verification source remain outstanding. No production writes were made during this inspection.
+
+
 **Last updated:** 6 December 2026  
 **Repository:** gideondamilare366/class-clock  
 **Working branch:** feat/class-clock-rbac  

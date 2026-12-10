@@ -5,11 +5,12 @@ Class Clock is an academic organisation platform for students and the people res
 The repository contains two separately maintained Next.js applications that share one Supabase backend:
 
 - **Student application** at the repository root.
+- **Android companion** in `android/` (Kotlin) and **iOS companion** in `ios/` (Swift), both hosting the same Student PWA.
 - **Admin and Super Admin application** in `admin-panel/`.
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The candidate branch now contains email/password and Google Student authentication, optional institution-scoped matric onboarding with uppercase-trimmed uniqueness, AAL2 Admin verification with required audit evidence reference, Course Representative assignment/revocation, class-scoped Storage policies, and expanded security tests. These changes are not production-activated: no real student data has been imported, no Auth settings or secrets have been changed, and no candidate migration has been applied to Gideon's live Supabase project. The exact latest CI run and owner-level supabase_admin ACL operation remain pending.
+> **Project status (verified 10 December 2026):** Gideon's live Supabase project has all 15 recorded migrations through atomic reminder-dispatch claims, 19 public tables with RLS and FORCE RLS, three private Storage buckets, and an active `dispatch-reminders` Edge Function. The project currently has zero institutions, Auth users, and institution memberships. Production activation is therefore not complete: owner-level `supabase_admin` default-ACL hardening remains outstanding; `pg_cron`/`pg_net` are not enabled; the Vault has no scheduler secret; the Cron job is not installed; Auth provider/email/redirect settings and VAPID configuration still require owner verification; FUADSI/Computer Science provisioning and an approved matric-verification source remain outstanding. Native Android and iOS companions are separate review candidates and still require physical-device testing.
 
 ## Contents
 
@@ -40,7 +41,7 @@ The student-facing application is designed to support:
 - Attendance, exams and habit-tracking workspace areas.
 - A responsive student home/workspace.
 - Installable Progressive Web App (PWA) behaviour and a basic offline recovery screen.
-- A native Android shell that keeps the Student PWA as the interface and adds locally scheduled 30-minute class alarms when installed and configured.
+- Native Android (Kotlin) and iOS (Swift) shells that keep the Student PWA as the interface and add platform-specific local class reminders when installed and configured.
 
 The workspace uses authenticated, user-scoped cloud persistence in the current implementation. Browser-local storage support exists for validated legacy-data recovery; it should not be treated as the cloud source of truth.
 

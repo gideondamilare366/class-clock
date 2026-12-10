@@ -20,6 +20,7 @@ type NativeAlarmReply = {
   message: string;
   scheduled?: number;
   exactAlarmAccess?: boolean;
+  platform?: "android" | "ios";
 };
 
 type NativeAlarmBridge = {
@@ -101,7 +102,7 @@ export function sendNativeAlarmCommand(
   plans: NativeAlarmPlan[] = [],
 ): Promise<NativeAlarmReply> {
   if (!hasNativeAlarmBridge()) {
-    return Promise.reject(new Error("Native Android alarm support is not available in this app."));
+    return Promise.reject(new Error("Native class reminder support is not available in this app."));
   }
 
   const run = () => new Promise<NativeAlarmReply>((resolve, reject) => {
@@ -110,7 +111,7 @@ export function sendNativeAlarmCommand(
     const previousHandler = bridge.onmessage;
     const timeout = window.setTimeout(() => {
       bridge.onmessage = previousHandler;
-      reject(new Error("Android did not respond. Reopen Class Clock and try again."));
+      reject(new Error("The device did not respond. Reopen Class Clock and try again."));
     }, 15_000);
 
     bridge.onmessage = (event) => {
@@ -125,7 +126,7 @@ export function sendNativeAlarmCommand(
       window.clearTimeout(timeout);
       bridge.onmessage = previousHandler;
       if (reply.ok) resolve(reply);
-      else reject(new Error(reply.message || "Android could not update class alarms."));
+      else reject(new Error(reply.message || "The device could not update class reminders."));
     };
 
     try {
@@ -133,7 +134,7 @@ export function sendNativeAlarmCommand(
     } catch {
       window.clearTimeout(timeout);
       bridge.onmessage = previousHandler;
-      reject(new Error("Android could not receive the reminder schedule."));
+      reject(new Error("The device could not receive the reminder schedule."));
     }
   });
 
