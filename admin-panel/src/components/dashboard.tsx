@@ -39,7 +39,7 @@ export function Dashboard({ scope }: { scope: ConsoleScope }) {
         <span className="notice-mark">i</span>
         <p><strong>{isSuper ? "Platform governance boundary." : "Limited operational workflows."}</strong> {isSuper
           ? "Super Admin remains a separate platform role with its existing institution-wide authority and audit boundary. Institution-management changes are not part of the FUADSI pilot."
-          : "Matric verification and Course Representative assignment/revocation are available through protected workflows. Timetable draft and publication controls are also available to authorized administrators. Summary metrics remain blank until approved institutional records and dashboard aggregates are provisioned. No real student roster has been imported."}</p>
+          : "Student roster import, one-time claim issuance and Course Representative assignment workflows are connected to server-side authorization and database policies. Other academic operations remain incomplete. No real student roster has been imported."}</p>
       </section>
 
       <section className="metric-grid" aria-label="Workspace metrics">
@@ -81,7 +81,7 @@ export function Dashboard({ scope }: { scope: ConsoleScope }) {
           </div>
           <p className="milestone-copy">{isSuper
             ? "Super Admin capabilities must be enforced by trusted server-side policy, never by a hidden navigation item or client-side role switch."
-            : "Protected identity, representative and timetable workflows are available. Dashboard totals remain intentionally unpopulated until their institution-scoped data sources and aggregate queries are approved and connected."}</p>
+            : "The existing Supabase project, schema, Auth configuration and Row Level Security policies must be inspected before connecting any operational screen."}</p>
           <div className="milestone-foot"><span className="milestone-line" /><span>{isSuper ? "AUTHORIZATION FIRST" : "SCHEMA BEFORE UI DATA"}</span></div>
         </section>
       </div>

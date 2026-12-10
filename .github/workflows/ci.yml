@@ -1,4 +1,8 @@
-name: Student app CI
+name: Class Clock frontend CI
+
+concurrency:
+  group: class-clock-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -6,6 +10,7 @@ on:
       - "feat/**"
     paths:
       - "src/**"
+      - "admin-panel/**"
       - "scripts/**"
       - "supabase/**"
       - "proxy.ts"
@@ -26,6 +31,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "admin-panel/**"
       - "scripts/**"
       - "supabase/**"
       - "public/**"
@@ -68,6 +74,32 @@ jobs:
       - name: Scan frontend source and build assets for secrets
         run: node scripts/security/scan-frontend-secrets.mjs
 
+  admin-quality:
+    name: Admin app quality
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-panel
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Run TypeScript checks
+        run: npm run typecheck
+      - name: Build Admin app for production
+        run: npm run build
+      - name: Audit Admin app dependencies
+        run: npm audit --audit-level=high
+
   database-security:
     name: Supabase migrations and RLS tests
     runs-on: ubuntu-latest
@@ -88,7 +120,14 @@ jobs:
           fi
 
       - name: Start isolated Supabase database
-        run: supabase start
+        run: |
+          # Keep local development credentials out of public logs, but expose
+          # sanitized startup diagnostics when Docker or image startup fails.
+          if ! supabase start > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "The isolated Supabase stack failed to start. Sanitized diagnostics:"
+            sed -E '/(anon key|service_role key|secret key|jwt secret|db url|api url|publishable key|postgresql:\/\/)/I s/.*/[REDACTED LOCAL CREDENTIAL OUTPUT]/' "$RUNNER_TEMP/supabase-start.log" | tail -n 80
+            exit 1
+          fi
 
       - name: Apply migrations and run pgTAP security tests
         run: supabase test db

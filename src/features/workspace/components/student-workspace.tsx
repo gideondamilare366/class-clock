@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
+import { MagneticButton } from "@/components/ui/magnetic-button";
 import {
   EMPTY_WORKSPACE,
   WEEKDAYS,
@@ -12,17 +13,15 @@ import {
   type Exam,
   type Habit,
   type NavigationSection,
-  type PublishedTimetableEntry,
   type StudentWorkspaceData,
   type StudyTask,
   type Weekday,
 } from "../types";
-import { calculateAttendanceSummary, getAttendanceMonthGrid } from "../lib/attendance";
+import { calculateAttendanceSummary } from "../lib/attendance";
 import { PublishedTimetableSection } from "./published-timetable-section";
-import { ClassReminderPanel } from "./class-reminder-panel";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
-import { formatTime, hasTimeConflict, sortSessions, toWeekday } from "../lib/schedule";
+import { formatTime, sortSessions, toWeekday } from "../lib/schedule";
 import { readWorkspace, isWorkspaceData, WORKSPACE_STORAGE_KEY, LEGACY_V2_STORAGE_KEY, LEGACY_WORKSPACE_STORAGE_KEY } from "../lib/workspace-storage";
 
 const NAVIGATION: ReadonlyArray<{
@@ -35,7 +34,9 @@ const NAVIGATION: ReadonlyArray<{
   { id: "attendance", label: "Attendance", icon: "◷" },
   { id: "exams", label: "Exams", icon: "⌁" },
   { id: "courses", label: "My courses", icon: "▤" },
-  { id: "planner", label: "Assignments", icon: "✓" },
+  { id: "planner", label: "Study planner", icon: "✓" },
+  { id: "focus", label: "Focus timer", icon: "◴" },
+  { id: "habits", label: "Habits", icon: "✦" },
 ];
 
 function createId(): string {
@@ -89,20 +90,16 @@ function getServerClockSnapshot(): number {
   return 0;
 }
 
-export function StudentWorkspace() {
+export function StudentWorkspace({ previewMode = false }: { previewMode?: boolean }) {
   const workspace = useSyncExternalStore(
     subscribeToWorkspace,
     getWorkspaceSnapshot,
     getServerWorkspaceSnapshot,
   );
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
-  const [publishedEntries, setPublishedEntries] = useState<PublishedTimetableEntry[]>([]);
-  const handlePublishedEntriesChange = useCallback((entries: PublishedTimetableEntry[]) => {
-    setPublishedEntries(entries);
-  }, []);
   const [notice, setNotice] = useState("");
   const noticeTimeoutRef = useRef<number | null>(null);
-  const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(false);
+  const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(previewMode);
   const [workspaceLoadFailed, setWorkspaceLoadFailed] = useState(false);
   const [isWorkspaceSaved, setIsWorkspaceSaved] = useState(false);
   const [isWorkspaceSaving, setIsWorkspaceSaving] = useState(false);
@@ -130,6 +127,11 @@ export function StudentWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (previewMode) {
+      replaceWorkspace(EMPTY_WORKSPACE);
+      return;
+    }
+
     let cancelled = false;
 
     async function loadCloudWorkspace() {
@@ -160,15 +162,7 @@ export function StudentWorkspace() {
             // Private browsing/storage restrictions should not block cloud access.
           }
 
-          const hasLegacyData =
-            legacyWorkspace.courses.length > 0 ||
-            legacyWorkspace.sessions.length > 0 ||
-            legacyWorkspace.tasks.length > 0 ||
-            legacyWorkspace.attendance.length > 0 ||
-            legacyWorkspace.exams.length > 0 ||
-            legacyWorkspace.habits.length > 0 ||
-            (legacyWorkspace.attendanceTarget ?? 75) !== 75 ||
-            Object.keys(legacyWorkspace.courseAttendanceTargets ?? {}).length > 0;
+          const hasLegacyData = Object.values(legacyWorkspace).some((items) => items.length > 0);
           if (hasLegacyData) {
             workspace = legacyWorkspace;
             const migrationResponse = await fetch("/api/student-workspace", {
@@ -208,7 +202,7 @@ export function StudentWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [showNotice]);
+  }, [previewMode, showNotice]);
   const currentTime = useSyncExternalStore(
     subscribeToClock,
     getClockSnapshot,
@@ -245,44 +239,15 @@ export function StudentWorkspace() {
     [workspace.tasks],
   );
 
-  const attendanceSessions = useMemo(() => {
-    const officialSessions: ClassSession[] = publishedEntries.flatMap((entry) => {
-      const weekday = entry.dayOfWeek === 0 ? 7 : entry.dayOfWeek;
-      if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) return [];
-      return [{
-        id: entry.id,
-        courseId: entry.courseId,
-        weekday: weekday as Weekday,
-        startTime: entry.startsAt.slice(0, 5),
-        endTime: entry.endsAt.slice(0, 5),
-        room: entry.venue ?? "",
-        classId: entry.classId,
-        source: "official" as const,
-        occurrenceKey: `${entry.classId}:${entry.dayOfWeek}:${entry.startsAt.slice(0, 5)}`,
-      }];
-    });
-    return officialSessions.length ? officialSessions : workspace.sessions;
-  }, [publishedEntries, workspace.sessions]);
-
-  const attendanceCourses = useMemo(() => {
-    const byId = new Map(workspace.courses.map((course) => [course.id, course]));
-    for (const entry of publishedEntries) {
-      if (!byId.has(entry.courseId)) {
-        byId.set(entry.courseId, {
-          id: entry.courseId,
-          code: entry.courseCode,
-          title: entry.courseTitle,
-          units: 1,
-        });
-      }
-    }
-    return [...byId.values()];
-  }, [publishedEntries, workspace.courses]);
-
   function saveWorkspaceChange(
     updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
     successMessage?: string,
   ) {
+    if (previewMode) {
+      showNotice("Preview mode: changes are not saved.");
+      return;
+    }
+
     const nextWorkspace = updateWorkspace(updater);
     const revision = ++saveRevisionRef.current;
     setIsWorkspaceSaving(true);
@@ -320,38 +285,17 @@ export function StudentWorkspace() {
     }), "Course added to your workspace.");
   }
 
-  function addSession(session: Omit<ClassSession, "id">): boolean {
-    if (hasTimeConflict(workspace.sessions, session)) return false;
-
-    saveWorkspaceChange((current) => ({
-      ...current,
-      sessions: [...current.sessions, { ...session, id: createId() }],
-    }), "Class added to your timetable.");
-    return true;
-  }
-
-  function removeSession(sessionId: string) {
-    saveWorkspaceChange((current) => ({
-      ...current,
-      sessions: current.sessions.filter((session) => session.id !== sessionId),
-    }), "Class removed.");
-  }
-
   function saveAttendance(record: Omit<AttendanceRecord, "id">) {
     saveWorkspaceChange((current) => {
-      const existing = current.attendance.find((item) => {
-        if (item.date !== record.date) return false;
-        if (record.occurrenceKey && item.occurrenceKey) {
-          return item.occurrenceKey === record.occurrenceKey;
-        }
-        return item.sessionId === record.sessionId;
-      });
+      const existing = current.attendance.find(
+        (item) => item.sessionId === record.sessionId && item.date === record.date,
+      );
 
       if (existing) {
         return {
           ...current,
           attendance: current.attendance.map((item) =>
-            item.id === existing.id ? { ...item, ...record } : item,
+            item.id === existing.id ? { ...item, status: record.status } : item,
           ),
         };
       }
@@ -361,25 +305,6 @@ export function StudentWorkspace() {
         attendance: [...current.attendance, { ...record, id: createId() }],
       };
     }, "Attendance saved.");
-  }
-
-  function setAttendanceTarget(target: number) {
-    saveWorkspaceChange(
-      (current) => ({ ...current, attendanceTarget: target }),
-      "Overall attendance target saved.",
-    );
-  }
-
-  function setCourseAttendanceTarget(courseId: string, target: number | null) {
-    saveWorkspaceChange((current) => {
-      const nextTargets = { ...(current.courseAttendanceTargets ?? {}) };
-      if (target === null) {
-        delete nextTargets[courseId];
-      } else {
-        nextTargets[courseId] = target;
-      }
-      return { ...current, courseAttendanceTargets: nextTargets };
-    }, "Course attendance target saved.");
   }
 
   function addExam(exam: Omit<Exam, "id">) {
@@ -448,6 +373,11 @@ export function StudentWorkspace() {
 
   return (
     <main className="app-shell">
+      {previewMode ? (
+        <div role="status" className="preview-mode-banner">
+          Preview mode · Sign-in is temporarily hidden. Changes are not saved.
+        </div>
+      ) : null}
       <aside className="sidebar">
         <Link className="brand" href="/" aria-label="Class Clock home">
           <span className="brand-symbol">cc</span>
@@ -523,29 +453,16 @@ export function StudentWorkspace() {
             />
           ) : null}
 
-          <PublishedTimetableSection
-            active={activeSection === "timetable"}
-            onEntriesChange={handlePublishedEntriesChange}
-          />
           {activeSection === "timetable" ? (
-            <TimetableSection
-              sessions={workspace.sessions}
-              courses={workspace.courses}
-              onAddSession={addSession}
-              onRemoveSession={removeSession}
-            />
+            <PublishedTimetableSection previewMode={previewMode} />
           ) : null}
 
           {activeSection === "attendance" ? (
             <AttendanceSection
-              courses={attendanceCourses}
-              sessions={attendanceSessions}
+              courses={workspace.courses}
+              sessions={workspace.sessions}
               records={workspace.attendance}
-              attendanceTarget={workspace.attendanceTarget ?? 75}
-              courseAttendanceTargets={workspace.courseAttendanceTargets ?? {}}
               onSaveAttendance={saveAttendance}
-              onSetAttendanceTarget={setAttendanceTarget}
-              onSetCourseAttendanceTarget={setCourseAttendanceTarget}
               onNavigate={setActiveSection}
             />
           ) : null}
@@ -584,15 +501,6 @@ export function StudentWorkspace() {
               onToggleTask={toggleTask}
             />
           ) : null}
-
-          <ClassReminderPanel
-            hidden={activeSection !== "overview"}
-            entries={publishedEntries}
-            sessions={workspace.sessions}
-            courses={workspace.courses}
-            now={currentTime}
-          />
-
             </>
           )}
         </div>
@@ -640,21 +548,46 @@ function OverviewSection({
           <h1>{greeting}. <span>Let&apos;s make today count.</span></h1>
           <p className="heading-subtitle">{todayLabel || "Your academic day, organised."}</p>
         </div>
-        <button className="button button-primary" type="button" onClick={() => onNavigate("timetable")}>
+        <MagneticButton className="button button-primary" type="button" onClick={() => onNavigate("timetable")}>
           <span aria-hidden="true">＋</span> Add a class
-        </button>
+        </MagneticButton>
       </div>
 
       <div className="welcome-banner">
         <div className="welcome-copy">
           <span className="banner-kicker">A LITTLE MORE CLARITY. A LOT MORE CONTROL.</span>
           <h2>Your semester, in one place.</h2>
-          <p>Keep your classes, courses, assignments and deadlines organised in one place.</p>
-          <button className="banner-link" type="button" onClick={() => onNavigate("courses")}>
+          <p>Keep your classes, courses and study plans organised so you can focus on what matters.</p>
+          <MagneticButton className="banner-link" type="button" onClick={() => onNavigate("courses")}>
             Set up your courses <span aria-hidden="true">↗</span>
-          </button>
+          </MagneticButton>
         </div>
-        <div className="banner-art" aria-hidden="true">
+        <div
+          className="banner-art"
+          aria-hidden="true"
+          data-parallax-scene
+          onPointerMove={(event) => {
+            if (
+              event.pointerType === "touch" ||
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+              !window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 721px)").matches
+            ) return;
+
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const horizontal = (event.clientX - bounds.left) / bounds.width - 0.5;
+            const vertical = (event.clientY - bounds.top) / bounds.height - 0.5;
+            event.currentTarget.style.setProperty("--parallax-rotate-y", `${(horizontal * 7).toFixed(2)}deg`);
+            event.currentTarget.style.setProperty("--parallax-rotate-x", `${(-vertical * 5).toFixed(2)}deg`);
+          }}
+          onPointerLeave={(event) => {
+            event.currentTarget.style.setProperty("--parallax-rotate-x", "0deg");
+            event.currentTarget.style.setProperty("--parallax-rotate-y", "0deg");
+          }}
+          onPointerCancel={(event) => {
+            event.currentTarget.style.setProperty("--parallax-rotate-x", "0deg");
+            event.currentTarget.style.setProperty("--parallax-rotate-y", "0deg");
+          }}
+        >
           <div className="art-circle art-circle-one" />
           <div className="art-circle art-circle-two" />
           <div className="art-clock">
@@ -785,128 +718,6 @@ function EmptyState({
   );
 }
 
-function TimetableSection({
-  sessions,
-  courses,
-  onAddSession,
-  onRemoveSession,
-}: {
-  sessions: ClassSession[];
-  courses: Course[];
-  onAddSession: (session: Omit<ClassSession, "id">) => boolean;
-  onRemoveSession: (sessionId: string) => void;
-}) {
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
-  const [courseId, setCourseId] = useState("");
-  const [weekday, setWeekday] = useState<Weekday>(1);
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("10:00");
-  const [room, setRoom] = useState("");
-  const [error, setError] = useState("");
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    if (!courseId) {
-      setError("Add a course before scheduling a class.");
-      return;
-    }
-
-    if (endTime <= startTime) {
-      setError("The end time must be later than the start time.");
-      return;
-    }
-
-    const saved = onAddSession({ courseId, weekday, startTime, endTime, room: room.trim() });
-    if (!saved) {
-      setError("This time overlaps another class on the selected day.");
-      return;
-    }
-
-    setIsFormOpen(false);
-    setRoom("");
-  }
-
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">MAKE TIME FOR WHAT MATTERS</p>
-          <h1>Personal schedule<span>.</span></h1>
-          <p className="heading-subtitle">Build a weekly view that works around your classes.</p>
-        </div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}>
-          <span aria-hidden="true">＋</span> Add class
-        </button>
-      </div>
-
-      {isFormOpen ? (
-        <form className="form-panel" onSubmit={handleSubmit}>
-          <div className="form-heading"><div><p className="eyebrow">NEW TIMETABLE ENTRY</p><h2>Add a class</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
-          {courses.length ? (
-            <div className="form-grid">
-              <label>Course<select required value={courseId} onChange={(event) => setCourseId(event.target.value)}><option value="">Choose a course</option>{courses.map((course) => <option value={course.id} key={course.id}>{course.code} — {course.title}</option>)}</select></label>
-              <label>Day<select value={weekday} onChange={(event) => setWeekday(Number(event.target.value) as Weekday)}>{WEEKDAYS.map((day) => <option value={day.value} key={day.value}>{day.full}</option>)}</select></label>
-              <label>Starts<input required type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} /></label>
-              <label>Ends<input required type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></label>
-              <label className="field-wide">Room or venue<input maxLength={80} value={room} onChange={(event) => setRoom(event.target.value)} placeholder="e.g. Lecture hall 2" /></label>
-            </div>
-          ) : (
-            <p className="form-hint">You need to add a course before creating a timetable entry. Open My courses to add one.</p>
-          )}
-          {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit" disabled={!courses.length}>Save class</button></div>
-        </form>
-      ) : null}
-
-      <div className="timetable-list">
-        {WEEKDAYS.map((day) => {
-          const daySessions = sortSessions(sessions).filter((session) => session.weekday === day.value);
-          return (
-            <section className="day-card" key={day.value}>
-              <div className="day-heading"><span>{day.short}</span><small>{daySessions.length} {daySessions.length === 1 ? "class" : "classes"}</small></div>
-              {daySessions.length ? (
-                <div className="day-entries">
-                  {daySessions.map((session) => {
-                    const course = courses.find((item) => item.id === session.courseId);
-                    const isExpanded = expandedSessionId === session.id;
-                    const [startHour, startMinute] = session.startTime.split(":").map(Number);
-                    const [endHour, endMinute] = session.endTime.split(":").map(Number);
-                    const durationMinutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
-                    return (
-                      <article className={`timetable-entry${isExpanded ? " is-expanded" : ""}`} key={session.id}>
-                        <button
-                          className="entry-expand"
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-controls={`session-details-${session.id}`}
-                          onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}
-                        >
-                          <span className="entry-time"><strong>{formatTime(session.startTime)}</strong><span>{formatTime(session.endTime)}</span></span>
-                          <span className="entry-main"><strong>{course?.code ?? "Course removed"}</strong><span>{course?.title ?? "Update this timetable entry"}</span><small>{session.room || "Venue not set"}</small></span>
-                          <span className="entry-expand-mark" aria-hidden="true">{isExpanded ? "−" : "+"}</span>
-                        </button>
-                        <button className="icon-button delete-entry" type="button" onClick={() => onRemoveSession(session.id)} aria-label={`Remove ${course?.code ?? "class"} on ${day.full}`}>×</button>
-                        <div className="entry-details" id={`session-details-${session.id}`} hidden={!isExpanded}>
-                          <span><small>DAY</small><strong>{day.full}</strong></span>
-                          <span><small>DURATION</small><strong>{durationMinutes} minutes</strong></span>
-                          <span><small>VENUE</small><strong>{session.room || "Not set"}</strong></span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : <p className="day-empty">No classes planned</p>}
-            </section>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 function CoursesSection({
   courses,
   onAddCourse,
@@ -948,7 +759,7 @@ function CoursesSection({
     <>
       <div className="page-heading">
         <div><p className="eyebrow">KNOW WHAT YOU&apos;RE WORKING TOWARDS</p><h1>My courses<span>.</span></h1><p className="heading-subtitle">Keep the details of your semester close.</p></div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add course</button>
+        <MagneticButton className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add course</MagneticButton>
       </div>
 
       {isFormOpen ? (
@@ -960,7 +771,7 @@ function CoursesSection({
             <label className="field-wide">Course title<input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Data Structures" /></label>
           </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Save course</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><MagneticButton className="button button-primary" type="submit">Save course</MagneticButton></div>
         </form>
       ) : null}
 
@@ -1013,24 +824,24 @@ function PlannerSection({
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">ASSIGNMENTS & DEADLINES</p><h1>Assignments & deadlines<span>.</span></h1><p className="heading-subtitle">Track coursework, submissions and due dates in one place.</p></div>
-        <button className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add assignment</button>
+        <div><p className="eyebrow">TURN PLANS INTO PROGRESS</p><h1>Study planner<span>.</span></h1><p className="heading-subtitle">Keep track of assignments, revision and the next thing to do.</p></div>
+        <MagneticButton className="button button-primary" type="button" onClick={() => setIsFormOpen((open) => !open)}><span aria-hidden="true">＋</span> Add task</MagneticButton>
       </div>
 
       {isFormOpen ? (
         <form className="form-panel" onSubmit={handleSubmit}>
-          <div className="form-heading"><div><p className="eyebrow">MAKE A PLAN</p><h2>New assignment</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
+          <div className="form-heading"><div><p className="eyebrow">MAKE A PLAN</p><h2>New study task</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
           <div className="form-grid">
             <label className="field-wide">Task or assignment<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Review lecture notes" /></label>
             <label>Due date<input required type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
           </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><button className="button button-primary" type="submit">Save assignment</button></div>
+          <div className="form-actions"><button className="button button-secondary" type="button" onClick={() => setIsFormOpen(false)}>Cancel</button><MagneticButton className="button button-primary" type="submit">Add to planner</MagneticButton></div>
         </form>
       ) : null}
 
       <div className="planner-grid">
-        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there&apos;s something you want to work on." action="Add an assignment" onAction={() => setIsFormOpen(true)} />}</section>
+        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there&apos;s something you want to work on." action="Create a task" onAction={() => setIsFormOpen(true)} />}</section>
         <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">LOOK HOW FAR YOU&apos;VE COME</p><h2>Completed <span className="count-pill">{completedTasks.length}</span></h2></div></div>{completedTasks.length ? <div className="task-list">{completedTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <div className="completed-empty"><span aria-hidden="true">✳</span><p>Finished tasks will show up here.</p></div>}</section>
       </div>
     </>
@@ -1073,88 +884,34 @@ function AttendanceSection({
   courses,
   sessions,
   records,
-  attendanceTarget,
-  courseAttendanceTargets,
   onSaveAttendance,
-  onSetAttendanceTarget,
-  onSetCourseAttendanceTarget,
   onNavigate,
 }: {
   courses: Course[];
   sessions: ClassSession[];
   records: AttendanceRecord[];
-  attendanceTarget: number;
-  courseAttendanceTargets: Record<string, number>;
   onSaveAttendance: (record: Omit<AttendanceRecord, "id">) => void;
-  onSetAttendanceTarget: (target: number) => void;
-  onSetCourseAttendanceTarget: (courseId: string, target: number | null) => void;
   onNavigate: (section: NavigationSection) => void;
 }) {
   const [sessionId, setSessionId] = useState(sessions[0]?.id ?? "");
   const [date, setDate] = useState(getLocalDateValue);
   const [status, setStatus] = useState<AttendanceStatus>("present");
+  const [target, setTarget] = useState("75");
   const [error, setError] = useState("");
-  const [calendarMonth, setCalendarMonth] = useState(() => getLocalDateValue().slice(0, 7));
 
-  const selectedSession = sessions.find((session) => session.id === sessionId) ?? sessions[0];
-  const targetValue = Math.min(100, Math.max(1, attendanceTarget));
-  const today = getLocalDateValue();
-  const todayWeekday = toWeekday(new Date(`${today}T00:00:00`));
-  const todaySessions = sessions
-    .filter((session) => session.weekday === todayWeekday)
-    .sort((first, second) => first.startTime.localeCompare(second.startTime));
+  const selectedSession = sessions.find((session) => session.id === sessionId);
+  const targetValue = Number(target);
   const overall = calculateAttendanceSummary(records, targetValue);
   const courseSummaries = courses
-    .filter((course) =>
-      sessions.some((session) => session.courseId === course.id) ||
-      records.some((record) => record.courseId === course.id),
-    )
     .map((course) => {
       const courseRecords = records.filter((record) => record.courseId === course.id);
-      const target = courseAttendanceTargets[course.id] ?? targetValue;
       return {
         course,
         records: courseRecords,
-        summary: calculateAttendanceSummary(courseRecords, target),
-        target,
-        usesOverallTarget: courseAttendanceTargets[course.id] === undefined,
+        summary: calculateAttendanceSummary(courseRecords, targetValue),
       };
-    });
-  const calendarCells = getAttendanceMonthGrid(calendarMonth, records);
-  const calendarLabel = new Intl.DateTimeFormat("en-NG", {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${calendarMonth}-01T00:00:00`));
-
-  function findRecord(session: ClassSession, recordDate: string) {
-    return records.find((record) => {
-      if (record.date !== recordDate) return false;
-      if (session.occurrenceKey && record.occurrenceKey) {
-        return record.occurrenceKey === session.occurrenceKey;
-      }
-      return record.sessionId === session.id;
-    });
-  }
-
-  function saveForSession(session: ClassSession, nextStatus: AttendanceStatus, recordDate: string) {
-    onSaveAttendance({
-      sessionId: session.id,
-      courseId: session.courseId,
-      date: recordDate,
-      status: nextStatus,
-      ...(session.classId ? { classId: session.classId } : {}),
-      source: session.source ?? "personal",
-      ...(session.occurrenceKey ? { occurrenceKey: session.occurrenceKey } : {}),
-    });
-  }
-
-  function shiftCalendarMonth(offset: number) {
-    const [year, month] = calendarMonth.split("-").map(Number);
-    const next = new Date(year, month - 1 + offset, 1);
-    setCalendarMonth(
-      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`,
-    );
-  }
+    })
+    .filter((item) => item.records.length > 0);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1181,7 +938,12 @@ function AttendanceSection({
       return;
     }
 
-    saveForSession(selectedSession, status, date);
+    onSaveAttendance({
+      sessionId: selectedSession.id,
+      courseId: selectedSession.courseId,
+      date,
+      status,
+    });
   }
 
   return (
@@ -1194,7 +956,7 @@ function AttendanceSection({
         </div>
         <label className="attendance-target-control">
           <span>Target attendance</span>
-          <select value={String(targetValue)} onChange={(event) => onSetAttendanceTarget(Number(event.target.value))}>
+          <select value={target} onChange={(event) => setTarget(event.target.value)}>
             <option value="60">60%</option>
             <option value="65">65%</option>
             <option value="70">70%</option>
@@ -1229,52 +991,6 @@ function AttendanceSection({
         <article className="attendance-stat-card"><span>Cancelled</span><strong>{overall.cancelled}</strong><small>Excluded from percentage</small></article>
       </section>
 
-      <section className="panel attendance-today-panel">
-        <div className="panel-heading">
-          <div><p className="eyebrow">ONE-TAP CHECK-IN</p><h2>Today&apos;s classes</h2></div>
-          <span className="count-pill">{todaySessions.length} scheduled</span>
-        </div>
-        {todaySessions.length ? (
-          <div className="attendance-today-list">
-            {todaySessions.map((session) => {
-              const course = courses.find((item) => item.id === session.courseId);
-              const existing = findRecord(session, today);
-              return (
-                <article className="attendance-today-row" key={session.occurrenceKey ?? session.id}>
-                  <div className="attendance-today-course">
-                    <strong>{course?.code ?? "Course"}</strong>
-                    <span>{course?.title ?? "Class session"}</span>
-                    <small>{formatTime(session.startTime)}–{formatTime(session.endTime)}{session.room ? ` · ${session.room}` : ""}</small>
-                  </div>
-                  <div className="attendance-quick-actions" aria-label={`Mark ${course?.code ?? "class"} attendance`}>
-                    {([
-                      ["present", "Present"],
-                      ["absent", "Absent"],
-                      ["cancelled", "Cancelled"],
-                    ] as const).map(([nextStatus, label]) => (
-                      <button
-                        type="button"
-                        key={nextStatus}
-                        className={`attendance-quick-status attendance-quick-${nextStatus}${existing?.status === nextStatus ? " is-selected" : ""}`}
-                        aria-pressed={existing?.status === nextStatus}
-                        onClick={() => saveForSession(session, nextStatus, today)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="completed-empty">
-            <span aria-hidden="true">◷</span>
-            <p>No classes are scheduled for today. You can still record a previous class below.</p>
-          </div>
-        )}
-      </section>
-
       <div className="attendance-workspace-grid">
         <section className="panel attendance-entry-panel">
           <div className="panel-heading">
@@ -1284,7 +1000,7 @@ function AttendanceSection({
             <form className="attendance-form" onSubmit={handleSubmit}>
               <label>
                 Class
-                <select value={selectedSession?.id ?? ""} onChange={(event) => setSessionId(event.target.value)} required>
+                <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} required>
                   {sessions.map((session) => {
                     const course = courses.find((item) => item.id === session.courseId);
                     return (
@@ -1308,7 +1024,7 @@ function AttendanceSection({
                 </select>
               </label>
               {error ? <p className="form-error" role="alert">{error}</p> : null}
-              <button className="button button-primary" type="submit">Save attendance</button>
+              <MagneticButton className="button button-primary" type="submit">Save attendance</MagneticButton>
               <p className="form-hint">One record per class and date. Saving again updates the existing record instead of counting it twice.</p>
             </form>
           ) : (
@@ -1349,7 +1065,7 @@ function AttendanceSection({
         </div>
         {courseSummaries.length ? (
           <div className="attendance-course-list">
-            {courseSummaries.map(({ course, summary, target, usesOverallTarget }) => (
+            {courseSummaries.map(({ course, summary }) => (
               <article className="attendance-course-row" key={course.id}>
                 <div className="attendance-course-heading">
                   <div><strong>{course.code}</strong><span>{course.title}</span></div>
@@ -1364,77 +1080,12 @@ function AttendanceSection({
                   <span>{summary.cancelled} cancelled</span>
                   <span>{summary.safeAbsences} safe absences left</span>
                 </div>
-                <div className="attendance-course-target">
-                  <label>
-                    Attendance target
-                    <select
-                      value={usesOverallTarget ? "default" : String(target)}
-                      onChange={(event) => onSetCourseAttendanceTarget(
-                        course.id,
-                        event.target.value === "default" ? null : Number(event.target.value),
-                      )}
-                    >
-                      <option value="default">Use overall ({targetValue}%)</option>
-                      {[60, 65, 70, 75, 80, 85, 90, 95, 100].map((value) => (
-                        <option value={value} key={value}>{value}%</option>
-                      ))}
-                    </select>
-                  </label>
-                  <span>
-                    {summary.classesToAttend === null
-                      ? "A missed class cannot be recovered at 100%."
-                      : summary.classesToAttend > 0
-                        ? `${summary.classesToAttend} consecutive classes to recover`
-                        : `At or above ${target}%`}
-                  </span>
-                </div>
               </article>
             ))}
           </div>
         ) : (
           <div className="completed-empty"><span aria-hidden="true">◷</span><p>Your course attendance will appear here after you mark a class.</p></div>
         )}
-      </section>
-
-      <section className="panel attendance-timeline-panel">
-        <div className="panel-heading attendance-calendar-heading">
-          <div><p className="eyebrow">TERM TIMELINE</p><h2>Attendance calendar</h2></div>
-          <div className="attendance-calendar-nav">
-            <button type="button" aria-label="Previous month" onClick={() => shiftCalendarMonth(-1)}>‹</button>
-            <strong>{calendarLabel}</strong>
-            <button type="button" aria-label="Next month" onClick={() => shiftCalendarMonth(1)}>›</button>
-            <button type="button" className="attendance-calendar-today" onClick={() => setCalendarMonth(today.slice(0, 7))}>Today</button>
-          </div>
-        </div>
-        <div className="attendance-calendar-grid">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-            <span className="attendance-calendar-weekday" key={day}>{day}</span>
-          ))}
-          {calendarCells.map((cell, index) => cell ? (
-            <button
-              type="button"
-              key={cell.date}
-              className={`attendance-calendar-day${cell.total ? " has-records" : ""}${cell.date === today ? " is-today" : ""}${cell.date === date ? " is-selected" : ""}`}
-              aria-label={`${cell.date}: ${cell.present} present, ${cell.absent} absent, ${cell.cancelled} cancelled`}
-              onClick={() => setDate(cell.date)}
-            >
-              <span>{Number(cell.date.slice(-2))}</span>
-              {cell.total ? <small>{cell.total}</small> : null}
-              <span className="attendance-calendar-dots" aria-hidden="true">
-                {cell.present ? <i className="present" /> : null}
-                {cell.absent ? <i className="absent" /> : null}
-                {cell.cancelled ? <i className="cancelled" /> : null}
-              </span>
-            </button>
-          ) : (
-            <span className="attendance-calendar-empty" key={`empty-${calendarMonth}-${index}`} />
-          ))}
-        </div>
-        <div className="attendance-calendar-legend">
-          <span><i className="present" /> Present</span>
-          <span><i className="absent" /> Absent</span>
-          <span><i className="cancelled" /> Cancelled</span>
-        </div>
       </section>
 
       <section className="panel attendance-history-panel">
@@ -1548,7 +1199,7 @@ function ExamSection({
               <label>Venue <span className="optional-label">Optional</span><input value={venue} onChange={(event) => setVenue(event.target.value)} placeholder="e.g. LT 2" maxLength={80} /></label>
               <label>Notes <span className="optional-label">Optional</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What should you remember?" rows={3} maxLength={500} /></label>
               {error ? <p className="form-error" role="alert">{error}</p> : null}
-              <button className="button button-primary" type="submit">Add exam</button>
+              <MagneticButton className="button button-primary" type="submit">Add exam</MagneticButton>
             </form>
           </section>
 
@@ -1689,10 +1340,10 @@ function FocusTimerSection({ hidden }: { hidden: boolean }) {
             <span>{isRunning ? "Timer running" : remainingSeconds === 0 ? "Session complete" : "Ready when you are"}</span>
           </div>
           <div className="focus-timer-actions">
-            {isRunning ? <button className="button button-primary" type="button" onClick={pauseTimer}>Pause</button> : (
-              <button className="button button-primary" type="button" onClick={remainingSeconds === 0 ? startNextMode : startTimer}>
+            {isRunning ? <MagneticButton className="button button-primary" type="button" onClick={pauseTimer}>Pause</MagneticButton> : (
+              <MagneticButton className="button button-primary" type="button" onClick={remainingSeconds === 0 ? startNextMode : startTimer}>
                 {remainingSeconds === 0 ? (mode === "focus" ? "Start break" : "Back to focus") : "Start"}
-              </button>
+              </MagneticButton>
             )}
             <button className="button button-secondary" type="button" onClick={resetTimer}>Reset</button>
           </div>
@@ -1770,7 +1421,7 @@ function HabitsSection({
           <form className="habit-form" onSubmit={handleSubmit}>
             <label>Habit name<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Review notes for 20 minutes" maxLength={80} required /></label>
             {error ? <p className="form-error" role="alert">{error}</p> : null}
-            <button className="button button-primary" type="submit">Add habit</button>
+            <MagneticButton className="button button-primary" type="submit">Add habit</MagneticButton>
           </form>
           <p className="form-hint">Keep habits specific and realistic. You can mark each one complete once per day.</p>
         </section>

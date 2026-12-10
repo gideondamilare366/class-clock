@@ -899,6 +899,9 @@ export type Database = {
         Row: {
           academic_session_id: string | null
           created_at: string
+          conflict_reviewed_at: string | null
+          conflict_reviewed_by: string | null
+          conflict_review_note: string | null
           department_id: string | null
           id: string
           institution_id: string
@@ -914,6 +917,9 @@ export type Database = {
         Insert: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id: string
@@ -928,6 +934,9 @@ export type Database = {
         Update: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id?: string
@@ -1002,18 +1011,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      claim_due_reminders: {
-        Args: { p_limit?: number }
-        Returns: {
-          id: string
-          user_id: string
-          title: string
-          remind_at: string
-          channel: string
-          timetable_entry_id: string | null
-          class_id: string | null
-        }[]
-      }
       register_student_membership: {
         Args: { p_institution_id: string; p_matric_number?: string | null }
         Returns: string

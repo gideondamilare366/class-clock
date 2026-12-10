@@ -100,7 +100,7 @@ The Admin app contains a matric-verification queue at `/admin/students`. Authori
 | Testing | Vitest and pgTAP |
 | CI | GitHub Actions |
 
-The active backend is Gideon's existing Supabase project. Supabase is the only approved backend for Class Clock.
+The active backend is Gideon's existing Supabase project. The older Cloudflare Workers/Hono/Neon implementation is legacy and is not the backend to extend for current Class Clock work.
 
 ## Architecture and security
 

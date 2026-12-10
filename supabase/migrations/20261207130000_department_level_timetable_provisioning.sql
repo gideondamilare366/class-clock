@@ -17,6 +17,24 @@ alter table public.classes
   add constraint classes_academic_level_check
     check (academic_level is null or academic_level in ('100', '200', '300', '400', '500', '600'));
 
+alter table public.timetables
+  add column if not exists conflict_reviewed_at timestamptz,
+  add column if not exists conflict_reviewed_by uuid references auth.users(id) on delete restrict,
+  add column if not exists conflict_review_note text;
+
+alter table public.timetables
+  drop constraint if exists timetables_conflict_review_complete_check,
+  add constraint timetables_conflict_review_complete_check
+    check (
+      (conflict_reviewed_at is null and conflict_reviewed_by is null and conflict_review_note is null)
+      or (
+        conflict_reviewed_at is not null
+        and conflict_reviewed_by is not null
+        and conflict_review_note is not null
+        and length(btrim(conflict_review_note)) between 10 and 500
+      )
+    );
+
 create index if not exists institution_memberships_department_level_idx
   on public.institution_memberships
     (institution_id, department_id, academic_level, status, matric_verification_status)
@@ -52,6 +70,10 @@ as $function$
         or exists (
           select 1
           from public.institution_memberships im
+          join public.departments d
+            on d.id = c.department_id
+           and d.institution_id = c.institution_id
+           and d.status = 'active'
           join public.academic_sessions s
             on s.id = c.academic_session_id
            and s.institution_id = c.institution_id
@@ -171,6 +193,10 @@ begin
       when 'archived' then 'timetable.archived'
       else null
     end;
+  elsif tg_op = 'UPDATE'
+    and old.conflict_reviewed_at is distinct from new.conflict_reviewed_at
+    and new.conflict_reviewed_at is not null then
+    event_name := 'timetable.conflicts_confirmed';
   end if;
 
   if event_name is not null then
@@ -198,7 +224,7 @@ $function$;
 revoke all on function private.audit_timetable_mutation() from public, anon, authenticated;
 drop trigger if exists audit_timetable_mutation on public.timetables;
 create trigger audit_timetable_mutation
-after insert or update of status on public.timetables
+after insert or update of status, conflict_reviewed_at on public.timetables
 for each row execute function private.audit_timetable_mutation();
 
 drop policy if exists classes_read_member on public.classes;
@@ -206,22 +232,7 @@ drop policy if exists classes_read_scoped on public.classes;
 drop policy if exists classes_read_scoped_timetable on public.classes;
 create policy classes_read_scoped_timetable
 on public.classes for select to authenticated
-using (
-  private.is_super_admin()
-  or private.is_institution_admin(institution_id)
-  or private.can_view_class_for_timetable(id)
-);
-
--- Reassert the Admin class-creation boundary after the later membership/MFA hardening.
--- The RPC remains SECURITY INVOKER; this policy does not bypass RLS.
-drop policy if exists classes_insert_admin on public.classes;
-create policy classes_insert_admin
-  on public.classes
-  for insert to authenticated
-  with check (
-    (private.is_institution_admin(institution_id) or private.is_super_admin())
-    and created_by = (select auth.uid())
-  );
+using (private.can_view_class_for_timetable(id));
 
 drop policy if exists courses_read_member on public.courses;
 drop policy if exists courses_read_scoped on public.courses;
@@ -262,6 +273,12 @@ using (
         and im.status = 'active'
         and im.matric_verification_status = 'verified'
         and im.department_id = timetables.department_id
+    )
+    and exists (
+      select 1 from public.departments d
+      where d.id = timetables.department_id
+        and d.institution_id = timetables.institution_id
+        and d.status = 'active'
     )
     and exists (
       select 1
@@ -368,24 +385,21 @@ begin
     raise exception 'Academic session is unavailable' using errcode = '22023';
   end if;
 
-  -- Reject overlaps for the same cohort and room before writing any records.
+  -- A room cannot host two classes at once. Same-level timetable overlaps
+  -- are retained as explicit review warnings because the official schedule
+  -- may contain different student groups at the same time.
   if exists (
     select 1
     from jsonb_array_elements(p_entries) with ordinality a(value, ord)
     join jsonb_array_elements(p_entries) with ordinality b(value, ord)
       on a.ord < b.ord
     where (a.value->>'day_of_week')::smallint = (b.value->>'day_of_week')::smallint
-      and (
-        a.value->>'academic_level' = b.value->>'academic_level'
-        or (
-          nullif(btrim(a.value->>'venue'), '') is not null
-          and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
-        )
-      )
+      and nullif(btrim(a.value->>'venue'), '') is not null
+      and lower(btrim(a.value->>'venue')) = lower(btrim(b.value->>'venue'))
       and (a.value->>'starts_at')::time < (b.value->>'ends_at')::time
       and (b.value->>'starts_at')::time < (a.value->>'ends_at')::time
   ) then
-    raise exception 'Timetable contains an overlapping cohort or venue booking' using errcode = '22023';
+    raise exception 'Timetable contains an overlapping venue booking' using errcode = '22023';
   end if;
 
   -- A venue cannot be double-booked by another department in the same
@@ -465,8 +479,10 @@ begin
       end if;
     end if;
 
-    select c.id
-      into resolved_class_id
+    -- Reuse a matching class before attempting INSERT. ON CONFLICT DO NOTHING
+    -- can still invoke INSERT RLS checks for a duplicate row, so a visible
+    -- existing cohort class must be resolved with SELECT first.
+    select c.id into resolved_class_id
     from public.classes c
     where c.institution_id = p_institution_id
       and c.course_id = resolved_course_id
@@ -474,56 +490,36 @@ begin
       and c.department_id = p_department_id
       and c.academic_level = level_code
       and c.status = 'active'
-      and c.name = course_code || ' - ' || level_code || ' Level'
-    limit 1;
+      and c.name = course_code || ' - ' || level_code || ' Level';
 
     if resolved_class_id is null then
-      if actor_id is distinct from (select auth.uid()) then
-        raise exception 'Admin actor context changed during timetable draft creation'
-          using errcode = '42501';
-      end if;
-
-      insert into public.classes (
-        institution_id,
-        course_id,
-        academic_session_id,
-        department_id,
-        academic_level,
-        name,
-        lecturer_name,
-        status,
-        created_by
-      )
-      values (
-        p_institution_id,
-        resolved_course_id,
-        p_academic_session_id,
-        p_department_id,
-        level_code,
-        course_code || ' - ' || level_code || ' Level',
-        lecturer,
-        'active',
-        actor_id
-      )
-      returning id into resolved_class_id;
+      begin
+        insert into public.classes (
+          institution_id, course_id, academic_session_id, department_id,
+          academic_level, name, lecturer_name, status, created_by
+        ) values (
+          p_institution_id, resolved_course_id, p_academic_session_id, p_department_id,
+          level_code, course_code || ' - ' || level_code || ' Level', lecturer, 'active', actor_id
+        )
+        returning id into resolved_class_id;
+      exception
+        when unique_violation then
+          -- A concurrent class creator may have won the unique-key race.
+          -- Re-read the matching class; never mutate its published metadata.
+          select c.id into resolved_class_id
+          from public.classes c
+          where c.institution_id = p_institution_id
+            and c.course_id = resolved_course_id
+            and c.academic_session_id = p_academic_session_id
+            and c.department_id = p_department_id
+            and c.academic_level = level_code
+            and c.status = 'active'
+            and c.name = course_code || ' - ' || level_code || ' Level';
+      end;
     end if;
 
     if resolved_class_id is null then
-      -- Reuse the existing class row without mutating it. Draft lecturer/time
-      -- details live only in the draft timetable_entries until publication.
-      select c.id into resolved_class_id
-      from public.classes c
-      where c.institution_id = p_institution_id
-        and c.course_id = resolved_course_id
-        and c.academic_session_id = p_academic_session_id
-        and c.department_id = p_department_id
-        and c.academic_level = level_code
-        and c.status = 'active'
-        and c.name = course_code || ' - ' || level_code || ' Level';
-
-      if resolved_class_id is null then
-        raise exception 'The class could not be resolved for %', course_code using errcode = '23503';
-      end if;
+      raise exception 'The class could not be resolved for %', course_code using errcode = '23503';
     end if;
 
     insert into public.timetable_entries (
@@ -541,6 +537,108 @@ $function$;
 
 revoke all on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) from public, anon;
 grant execute on function public.admin_create_timetable_draft(uuid, uuid, uuid, text, jsonb) to authenticated;
+
+create or replace function public.admin_confirm_timetable_conflicts(
+  p_timetable_id uuid,
+  p_review_note text
+)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  actor_id uuid := (select auth.uid());
+  target_institution uuid;
+begin
+  select t.institution_id into target_institution
+  from public.timetables t
+  where t.id = p_timetable_id
+    and t.status = 'draft';
+
+  if actor_id is null
+     or target_institution is null
+     or (select auth.jwt() ->> 'aal') <> 'aal2'
+     or not private.is_institution_admin(target_institution) then
+    raise exception 'A verified AAL2 institution Admin draft is required' using errcode = '42501';
+  end if;
+
+  if p_review_note is null or length(btrim(p_review_note)) not between 10 and 500 then
+    raise exception 'Department confirmation must include a 10–500 character review note' using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1
+    from public.timetable_entries a
+    join public.timetable_entries b
+      on b.timetable_id = a.timetable_id
+     and b.id > a.id
+     and b.day_of_week = a.day_of_week
+     and a.starts_at < b.ends_at
+     and b.starts_at < a.ends_at
+    join public.classes ca on ca.id = a.class_id and ca.institution_id = a.institution_id
+    join public.classes cb on cb.id = b.class_id and cb.institution_id = b.institution_id
+    where a.timetable_id = p_timetable_id
+      and ca.academic_level = cb.academic_level
+  ) then
+    raise exception 'This timetable has no same-level overlap requiring confirmation' using errcode = '22023';
+  end if;
+
+  update public.timetables
+  set conflict_reviewed_at = now(),
+      conflict_reviewed_by = actor_id,
+      conflict_review_note = btrim(p_review_note)
+  where id = p_timetable_id
+    and institution_id = target_institution
+    and status = 'draft';
+end;
+$function$;
+
+revoke all on function public.admin_confirm_timetable_conflicts(uuid, text) from public, anon;
+grant execute on function public.admin_confirm_timetable_conflicts(uuid, text) to authenticated;
+
+-- Any later entry mutation invalidates the prior conflict review. The Admin
+-- must re-confirm the exact final schedule before it can be published.
+create or replace function private.reset_timetable_conflict_review()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  target_timetable_id uuid;
+begin
+  target_timetable_id := case when tg_op = 'DELETE' then old.timetable_id else new.timetable_id end;
+  if tg_op = 'UPDATE' and old.timetable_id is distinct from new.timetable_id then
+    update public.timetables
+    set conflict_reviewed_at = null,
+        conflict_reviewed_by = null,
+        conflict_review_note = null
+    where id = old.timetable_id
+      and status = 'draft'
+      and conflict_reviewed_at is not null;
+  end if;
+
+  update public.timetables
+  set conflict_reviewed_at = null,
+      conflict_reviewed_by = null,
+      conflict_review_note = null
+  where id = target_timetable_id
+    and status = 'draft'
+    and conflict_reviewed_at is not null;
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.reset_timetable_conflict_review() from public, anon, authenticated;
+drop trigger if exists reset_timetable_conflict_review on public.timetable_entries;
+create trigger reset_timetable_conflict_review
+after insert or update or delete on public.timetable_entries
+for each row execute function private.reset_timetable_conflict_review();
 
 create or replace function public.admin_publish_timetable(p_timetable_id uuid)
 returns void
@@ -584,10 +682,82 @@ begin
   end if;
 
   if not exists (
+    select 1 from public.departments d
+    where d.id = target_department
+      and d.institution_id = target_institution
+      and d.status = 'active'
+  ) then
+    raise exception 'Only an active department timetable can be published' using errcode = '22023';
+  end if;
+
+  if not exists (
     select 1 from public.timetable_entries te
     where te.timetable_id = p_timetable_id
   ) then
     raise exception 'A timetable must contain entries before publication' using errcode = '22023';
+  end if;
+
+  -- Revalidate entry ownership at publication time. This protects the release
+  -- boundary even if a privileged editor changes rows after draft creation.
+  if exists (
+    select 1
+    from public.timetable_entries te
+    left join public.classes c
+      on c.id = te.class_id
+     and c.institution_id = te.institution_id
+    where te.timetable_id = p_timetable_id
+      and (
+        c.id is null
+        or te.institution_id <> target_institution
+        or c.department_id <> target_department
+        or c.academic_session_id <> target_session
+        or c.status <> 'active'
+        or c.academic_level is null
+      )
+  ) then
+    raise exception 'Timetable entries do not match the department, institution and session' using errcode = '22023';
+  end if;
+
+  -- Same-level clashes may represent different course groups in the official
+  -- timetable. They require a recorded department confirmation before release.
+  if exists (
+    select 1
+    from public.timetable_entries a
+    join public.timetable_entries b
+      on b.timetable_id = a.timetable_id
+     and b.id > a.id
+     and b.day_of_week = a.day_of_week
+     and a.starts_at < b.ends_at
+     and b.starts_at < a.ends_at
+    join public.classes ca on ca.id = a.class_id and ca.institution_id = a.institution_id
+    join public.classes cb on cb.id = b.class_id and cb.institution_id = b.institution_id
+    where a.timetable_id = p_timetable_id
+      and ca.academic_level = cb.academic_level
+  ) and not exists (
+    select 1 from public.timetables t
+    where t.id = p_timetable_id
+      and t.conflict_reviewed_at is not null
+      and length(btrim(t.conflict_review_note)) between 10 and 500
+  ) then
+    raise exception 'Cohort timetable conflicts require department confirmation before publication' using errcode = '22023';
+  end if;
+
+  -- Draft rows are also rechecked for internal room double-bookings.
+  if exists (
+    select 1
+    from public.timetable_entries a
+    join public.timetable_entries b
+      on b.timetable_id = a.timetable_id
+     and b.id > a.id
+     and b.day_of_week = a.day_of_week
+     and lower(btrim(a.venue)) = lower(btrim(b.venue))
+     and a.starts_at < b.ends_at
+     and b.starts_at < a.ends_at
+    where a.timetable_id = p_timetable_id
+      and nullif(btrim(a.venue), '') is not null
+      and nullif(btrim(b.venue), '') is not null
+  ) then
+    raise exception 'Timetable contains overlapping room bookings' using errcode = '22023';
   end if;
 
   -- Recheck room bookings at publication time. Two departments may have

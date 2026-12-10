@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOrigin, readBoundedJsonBody } from "@/lib/security/request-validation";
-import { isClassInStudentScope } from "@/features/workspace/lib/timetable-access";
 
 export const dynamic = "force-dynamic";
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
@@ -68,13 +67,14 @@ export async function GET() {
       departmentId: membership.department_id,
       academicLevel: membership.academic_level,
       entries: [],
+      conflicts: [],
     }, { headers: PRIVATE_HEADERS });
   }
 
   const classIds = [...new Set(entries.map((entry) => entry.class_id))];
   const timetableIds = [...new Set(entries.map((entry) => entry.timetable_id))];
   const [classesResult, timetablesResult] = await Promise.all([
-    supabase.from("classes").select("id,course_id,department_id,academic_level").in("id", classIds).eq("department_id", membership.department_id),
+    supabase.from("classes").select("id,course_id,academic_level").in("id", classIds),
     supabase.from("timetables").select("id,title,academic_session_id").in("id", timetableIds),
   ]);
 
@@ -105,11 +105,9 @@ export async function GET() {
     const timetable = timetableById.get(entry.timetable_id);
     const session = timetable?.academic_session_id ? sessionById.get(timetable.academic_session_id) : null;
     if (!classRecord || !course || !timetable || !session || !session.is_current) return [];
-    if (!isClassInStudentScope(classRecord, { departmentId: membership.department_id, academicLevel: membership.academic_level })) return [];
+    if (!classRecord.academic_level || classRecord.academic_level !== membership.academic_level) return [];
     return [{
       id: entry.id,
-      classId: classRecord.id,
-      courseId: course.id,
       courseCode: course.code,
       courseTitle: course.title,
       academicLevel: classRecord.academic_level,
@@ -123,11 +121,38 @@ export async function GET() {
     }];
   });
 
+  const conflicts: Array<{
+    dayOfWeek: number;
+    academicLevel: string;
+    firstCourseCode: string;
+    secondCourseCode: string;
+    startsAt: string;
+    endsAt: string;
+  }> = [];
+  for (let first = 0; first < visibleEntries.length; first += 1) {
+    for (let second = first + 1; second < visibleEntries.length; second += 1) {
+      const a = visibleEntries[first];
+      const b = visibleEntries[second];
+      if (a.academicLevel !== b.academicLevel || a.dayOfWeek !== b.dayOfWeek) continue;
+      if (a.startsAt < b.endsAt && b.startsAt < a.endsAt) {
+        conflicts.push({
+          dayOfWeek: a.dayOfWeek,
+          academicLevel: a.academicLevel,
+          firstCourseCode: a.courseCode,
+          secondCourseCode: b.courseCode,
+          startsAt: a.startsAt > b.startsAt ? a.startsAt : b.startsAt,
+          endsAt: a.endsAt < b.endsAt ? a.endsAt : b.endsAt,
+        });
+      }
+    }
+  }
+
   return NextResponse.json({
     setup: "ready",
     departmentId: membership.department_id,
     academicLevel: membership.academic_level,
     entries: visibleEntries,
+    conflicts,
   }, { headers: PRIVATE_HEADERS });
 }
 

@@ -23,8 +23,6 @@ export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
           sessions: parsed.sessions,
           tasks: parsed.tasks,
           attendance: parsed.attendance,
-          attendanceTarget: parsed.attendanceTarget ?? 75,
-          courseAttendanceTargets: parsed.courseAttendanceTargets ?? {},
           exams: parsed.exams,
           habits: parsed.habits,
         };
@@ -44,8 +42,6 @@ export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
           sessions: parsed.sessions,
           tasks: parsed.tasks,
           attendance: parsed.attendance,
-          attendanceTarget: 75,
-          courseAttendanceTargets: {},
           exams: [],
           habits: [],
         };
@@ -65,8 +61,6 @@ export function readWorkspace(storage: StorageLike): StudentWorkspaceData {
           sessions: parsed.sessions,
           tasks: parsed.tasks,
           attendance: [],
-          attendanceTarget: 75,
-          courseAttendanceTargets: {},
           exams: [],
           habits: [],
         };
@@ -104,8 +98,6 @@ function cloneEmptyWorkspace(): StudentWorkspaceData {
     sessions: [...EMPTY_WORKSPACE.sessions],
     tasks: [...EMPTY_WORKSPACE.tasks],
     attendance: [...EMPTY_WORKSPACE.attendance],
-    attendanceTarget: EMPTY_WORKSPACE.attendanceTarget,
-    courseAttendanceTargets: { ...EMPTY_WORKSPACE.courseAttendanceTargets },
     exams: [...EMPTY_WORKSPACE.exams],
     habits: [...EMPTY_WORKSPACE.habits],
   };
@@ -144,9 +136,7 @@ export function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
     candidate.exams.every(isExam) &&
     Array.isArray(candidate.habits) &&
     candidate.habits.length <= 500 &&
-    candidate.habits.every(isHabit) &&
-    (candidate.attendanceTarget === undefined || isValidAttendanceTarget(candidate.attendanceTarget)) &&
-    (candidate.courseAttendanceTargets === undefined || isCourseAttendanceTargets(candidate.courseAttendanceTargets))
+    candidate.habits.every(isHabit)
   );
 }
 
@@ -169,17 +159,6 @@ function isBaseWorkspaceData(
     candidate.tasks.length <= 500 &&
     candidate.tasks.every(isTask)
   );
-}
-
-function isValidAttendanceTarget(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100;
-}
-
-function isCourseAttendanceTargets(value: unknown): value is Record<string, number> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const entries = Object.entries(value);
-  return entries.length <= 200 &&
-    entries.every(([courseId, target]) => courseId.length <= 128 && isValidAttendanceTarget(target));
 }
 
 function isCourse(value: unknown): boolean {
@@ -213,10 +192,7 @@ function isSession(value: unknown): boolean {
     session.weekday <= 7 &&
     typeof session.startTime === "string" &&
     typeof session.endTime === "string" &&
-    typeof session.room === "string" &&
-    (session.classId === undefined || (typeof session.classId === "string" && session.classId.length <= 128)) &&
-    (session.source === undefined || session.source === "official" || session.source === "personal") &&
-    (session.occurrenceKey === undefined || (typeof session.occurrenceKey === "string" && session.occurrenceKey.length <= 256))
+    typeof session.room === "string"
   );
 }
 
@@ -248,10 +224,7 @@ function isAttendanceRecord(value: unknown): value is AttendanceRecord {
     isValidDateString(record.date) &&
     (record.status === "present" ||
       record.status === "absent" ||
-      record.status === "cancelled") &&
-    (record.classId === undefined || (typeof record.classId === "string" && record.classId.length <= 128)) &&
-    (record.source === undefined || record.source === "official" || record.source === "personal") &&
-    (record.occurrenceKey === undefined || (typeof record.occurrenceKey === "string" && record.occurrenceKey.length <= 256))
+      record.status === "cancelled")
   );
 }
 
