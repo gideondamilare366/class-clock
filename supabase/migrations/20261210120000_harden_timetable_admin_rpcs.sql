@@ -112,8 +112,21 @@ $function$;
 -- Any entry mutation invalidates that confirmation automatically.
 alter table public.timetables
   add column if not exists conflict_reviewed_at timestamptz,
-  add column if not exists conflict_reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists conflict_reviewed_by uuid references auth.users(id) on delete restrict,
   add column if not exists conflict_review_note text;
+
+alter table public.timetables
+  drop constraint if exists timetables_conflict_review_complete_check,
+  add constraint timetables_conflict_review_complete_check
+    check (
+      (conflict_reviewed_at is null and conflict_reviewed_by is null and conflict_review_note is null)
+      or (
+        conflict_reviewed_at is not null
+        and conflict_reviewed_by is not null
+        and conflict_review_note is not null
+        and length(btrim(conflict_review_note)) between 10 and 500
+      )
+    );
 
 create or replace function private.reset_timetable_conflict_review()
 returns trigger
@@ -663,3 +676,73 @@ comment on column public.timetables.conflict_reviewed_by
   is 'Admin identity that confirmed the same-level cohort overlaps.';
 comment on column public.timetables.conflict_review_note
   is 'Required 10–500 character explanation supporting the department overlap confirmation.';
+
+
+-- Record conflict confirmation as a privileged audit event. Clearing a stale
+-- review after an entry mutation is deliberately not recorded as a new approval.
+create or replace function private.audit_timetable_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := (select auth.uid());
+  event_name text;
+begin
+  if actor is null then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' and new.status = 'draft' then
+    event_name := 'timetable.draft_created';
+  elsif tg_op = 'UPDATE' and old.status is distinct from new.status then
+    event_name := case new.status
+      when 'published' then 'timetable.published'
+      when 'archived' then 'timetable.archived'
+      else null
+    end;
+  elsif tg_op = 'UPDATE'
+    and old.conflict_reviewed_at is distinct from new.conflict_reviewed_at
+    and new.conflict_reviewed_at is not null then
+    event_name := 'timetable.conflicts_confirmed';
+  end if;
+
+  if event_name is not null then
+    insert into public.audit_logs (
+      institution_id, actor_id, action, entity_type, entity_id, details
+    ) values (
+      new.institution_id,
+      actor,
+      event_name,
+      'timetable',
+      new.id::text,
+      jsonb_build_object(
+        'department_id', new.department_id,
+        'academic_session_id', new.academic_session_id,
+        'title', new.title,
+        'status', new.status,
+        'conflict_review_note', case
+          when event_name = 'timetable.conflicts_confirmed' then new.conflict_review_note
+          else null
+        end
+      )
+    );
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.audit_timetable_mutation() from public, anon, authenticated;
+drop trigger if exists audit_timetable_mutation on public.timetables;
+create trigger audit_timetable_mutation
+after insert or update of status, conflict_reviewed_at on public.timetables
+for each row execute function private.audit_timetable_mutation();
+
+comment on column public.timetables.conflict_reviewed_at is
+  'Timestamp of the most recent AAL2 Admin confirmation of same-level timetable overlaps. Any draft entry mutation clears this review.';
+comment on column public.timetables.conflict_reviewed_by is
+  'Auth user ID of the Admin who confirmed same-level timetable overlaps.';
+comment on column public.timetables.conflict_review_note is
+  'Required 10–500 character reason recorded with an Admin timetable conflict confirmation.';
