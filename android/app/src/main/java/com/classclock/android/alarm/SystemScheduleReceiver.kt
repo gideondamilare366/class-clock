@@ -40,9 +40,23 @@ class SystemScheduleReceiver : BroadcastReceiver() {
                             )
                         }.getOrNull()
                     }
-                    stored.forEach(scheduler::cancel)
-                    dao.replaceAllAtomically(recalculated)
-                    scheduler.scheduleAll(recalculated)
+                    try {
+                        stored.forEach(scheduler::cancel)
+                        dao.replaceAllAtomically(recalculated)
+                        scheduler.scheduleAll(recalculated)
+                    } catch (error: Throwable) {
+                        val rollbackFailures = mutableListOf<Throwable>()
+                        recalculated.forEach { item ->
+                            runCatching { scheduler.cancel(item) }
+                                .onFailure { rollbackFailures.add(it) }
+                        }
+                        runCatching { dao.replaceAllAtomically(stored) }
+                            .onFailure { rollbackFailures.add(it) }
+                        runCatching { scheduler.scheduleAll(stored) }
+                            .onFailure { rollbackFailures.add(it) }
+                        rollbackFailures.forEach(error::addSuppressed)
+                        throw error
+                    }
                 } else {
                     scheduler.scheduleAll(stored)
                 }
