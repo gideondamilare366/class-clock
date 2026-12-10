@@ -17,17 +17,29 @@ export function AdminLoginForm() {
     setError("");
     try {
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
-      if (signInError) throw signInError;
+      if (signInError || !signedIn.user) throw signInError ?? new Error("Authentication did not return a user.");
 
       const { data: assurance, error: assuranceError } =
         await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assuranceError) throw assuranceError;
 
-      router.replace(assurance.currentLevel === "aal2" ? "/admin" : "/mfa-required");
+      if (assurance.currentLevel !== "aal2") {
+        router.replace("/mfa-required");
+      } else {
+        const { data: platformRole, error: roleError } = await supabase
+          .from("platform_roles")
+          .select("role")
+          .eq("user_id", signedIn.user.id)
+          .eq("role", "super_admin")
+          .is("revoked_at", null)
+          .maybeSingle();
+        if (roleError) throw roleError;
+        router.replace(platformRole?.role === "super_admin" ? "/super-admin" : "/admin");
+      }
       router.refresh();
     } catch {
       setError("Unable to sign in with those details. Check your credentials or contact the project owner.");
