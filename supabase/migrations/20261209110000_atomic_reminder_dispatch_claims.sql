@@ -36,6 +36,7 @@ begin
       using errcode = '42501';
   end if;
 
+  -- Recover work abandoned by a crashed or timed-out dispatcher.
   update public.reminders r
   set status = 'pending',
       dispatch_claimed_at = null
@@ -45,6 +46,7 @@ begin
       or r.dispatch_claimed_at < now() - interval '10 minutes'
     );
 
+  -- Row locks and SKIP LOCKED make claiming safe across concurrent invocations.
   return query
   with candidates as (
     select r.id
