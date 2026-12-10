@@ -251,7 +251,7 @@ export function ClassReminderPanel({
         await sendNativeAlarmCommand("disable");
         window.localStorage.removeItem(PREFERENCE_KEY);
         window.dispatchEvent(new Event(PREFERENCE_CHANGE_EVENT));
-        setMessage("Native class alarms are disabled and all scheduled alarms were cancelled.");
+        setMessage("Native class reminders are disabled and all scheduled notifications were cancelled.");
       } catch (error) {
         setMessage(error instanceof Error ? error.message : "The device could not disable class reminders.");
       }
@@ -399,7 +399,9 @@ export function ClassReminderPanel({
           {nativeAlarms
             ? nativePlatform === "ios"
               ? "iPhone schedules local notifications for upcoming verified classes. iOS queues up to 64 at a time; notifications follow Focus, sound and permission settings. Timetable changes sync when Class Clock is opened."
-              : "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
+              : nativePlatform === "android"
+                ? "Android stores the next 14 days of verified classes on this device and uses native alarms when the app is closed. Timetable changes sync when Class Clock is opened; Android battery settings and alarm permissions still apply."
+                : "Class Clock is checking native reminder support on this device."
             : "While-open reminders are checked by Class Clock. Closed-app alerts require device push registration and an active server scheduler; browser and device power settings can still affect delivery."}
         </p>
         {message || (nativeAlarms && enabled && entries.length === 0) ? (
