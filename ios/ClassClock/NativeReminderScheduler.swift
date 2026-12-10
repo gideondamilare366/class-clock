@@ -86,8 +86,9 @@ final class NativeReminderScheduler {
 
         let data = try JSONEncoder().encode(upcoming)
         defaults.set(data, forKey: storageKey)
+        // Replacing a schedule should cancel stale pending requests, but it
+        // must not erase notifications the user has already received.
         center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
 
         for plan in upcoming.prefix(maximumPendingNotifications) {
             let planData = try JSONEncoder().encode(plan)
