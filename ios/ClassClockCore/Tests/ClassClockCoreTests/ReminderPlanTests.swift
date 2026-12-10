@@ -70,7 +70,7 @@ final class ReminderPlanTests: XCTestCase {
 
     func testRejectsNonThirtyMinuteLeadTime() {
         let now: Int64 = 1_800_000_000_000
-        let valid = plan(now: now, overrides: ["remindAtEpochMillis": Int64(1_799_000_000_000)])
+        let valid = plan(now: now, overrides: ["remindAtEpochMillis": Int64(1_799_999_000_000)])
         XCTAssertThrowsError(try ReminderPlanValidator.validate([valid], nowMilliseconds: now)) {
             XCTAssertEqual($0 as? ReminderPlanValidationError, .invalidLeadTime)
         }
