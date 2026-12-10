@@ -20,11 +20,14 @@ as $function$
         or private.is_institution_admin(c.institution_id)
         or (
           private.is_assigned_course_rep(c.institution_id, c.id)
-          and exists (
-            select 1 from public.departments d
-            where d.id = c.department_id
-              and d.institution_id = c.institution_id
-              and d.status = 'active'
+          and (
+            c.department_id is null
+            or exists (
+              select 1 from public.departments d
+              where d.id = c.department_id
+                and d.institution_id = c.institution_id
+                and d.status = 'active'
+            )
           )
         )
         or exists (
