@@ -14,7 +14,7 @@ The current live target is still Gideon's Supabase project `mcpaofxjxtardiqiajvr
 - The `dispatch-reminders` Edge Function is deployed and ACTIVE (version 2); its deployed `index.ts` exactly matches the repository source.
 - Security Advisor currently reports five authenticated `SECURITY DEFINER` RPCs and one multiple-permissive-policy performance warning. The five RPCs are intentionally callable by authenticated clients and each performs its own identity, AAL2, institution-scope or service-role checks; review the function definitions and tests rather than blindly revoking them.
 - **Zero institutions, zero Auth users, zero institution memberships, and zero platform roles.** No student, Admin, or Super Admin account currently exists.
-- `pg_cron` and `pg_net` are not installed; `cron.job` is absent; the Vault contains no secrets. The scheduled dispatcher therefore is not operational.
+- `pg_cron` and `pg_net` are available in the extension catalogue but are not installed; `cron.job` is absent; the Vault contains zero secrets. The scheduled dispatcher therefore is not operational.
 - Both Vercel projects currently contain only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` is absent because the institution row has not been provisioned.
 - Google OAuth, email confirmation, redirect allowlists, recovery templates, and SMTP delivery require owner-side dashboard verification; the connected read-only project interface does not expose those Auth provider settings.
 
