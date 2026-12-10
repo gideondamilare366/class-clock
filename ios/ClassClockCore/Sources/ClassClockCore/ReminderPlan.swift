@@ -64,15 +64,10 @@ public enum ReminderPlanValidator {
         }
 
         let maximumStart = nowMilliseconds + maximumHorizonMilliseconds
-        let isoDate = ISO8601DateFormatter()
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.dateFormat = "yyyy-MM-dd"
         dateFormatter.isLenient = false
-        let timeFormatter = DateFormatter()
-        timeFormatter.locale = Locale(identifier: "en_US_POSIX")
-        timeFormatter.dateFormat = "HH:mm"
-        timeFormatter.isLenient = false
 
         for plan in plans {
             guard UUID(uuidString: plan.entryId) != nil else {
@@ -105,12 +100,8 @@ public enum ReminderPlanValidator {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = zone
             let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: start)
-            guard let expectedDate = calendar.date(from: DateComponents(
-                year: components.year, month: components.month, day: components.day
-            )) else {
-                throw ReminderPlanValidationError.invalidLocalDate
-            }
-            let dateText = dateFormatter.string(from: expectedDate)
+            dateFormatter.timeZone = zone
+            let dateText = dateFormatter.string(from: start)
             guard dateText == plan.localDate else {
                 throw ReminderPlanValidationError.invalidLocalDate
             }
