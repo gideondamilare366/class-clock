@@ -2,6 +2,34 @@
 
 This file records planned product requirements that must not be lost during implementation. Developers and coding agents (including Codex) must read this checklist before making changes and update it as work progresses.
 
+## Release validation — 11 December 2026
+
+**Active release candidate:** PR #42, commit `1981b62cd1b206a5acd8b37b5658a2518725dbbd` (the latest branch commit after that code commit contains documentation-only updates).
+
+### Completed in isolated CI
+- [x] Student application lint, TypeScript, unit tests, production build, dependency audit and frontend secret scan.
+- [x] Admin application lint, TypeScript, unit tests, focused authentication/security tests, production build and dependency audit.
+- [x] Supabase reminder Edge Function Deno type-check.
+- [x] Apply all repository migrations to a fresh isolated Supabase database.
+- [x] Pass 297 pgTAP assertions across 8 SQL test files.
+- [x] Verify local migration history and owner-level ACL refusal for a non-member role.
+- [x] Run database security/performance advisors with no ERROR-level findings; CI now fails on future ERROR-level findings.
+- [x] Preserve invalid cloud workspace snapshots rather than silently replacing them with empty data.
+
+### Production and end-to-end blockers
+- [ ] Connect the correct Supabase project `mcpaofxjxtardiqiajvr` and verify its remote migration history. The connected integration did not expose this project on 11 December.
+- [ ] Owner-review and approve the two candidate migrations: `20261211173636_secure_reminder_dispatch_and_subscriptions.sql` and `20261211175148_scope_super_admin_governance_only.sql`.
+- [ ] Reconcile Vercel project ownership and configure the required Supabase URL/publishable key and institution IDs. The connected Vercel team returned no project environment variables and did not show a separate Admin-panel project.
+- [ ] Provision the approved FUADSI institution and Computer Science department after official naming, slug and matric-verification evidence are approved.
+- [ ] Verify production email confirmation, Google OAuth, redirects, SMTP/recovery and privileged MFA.
+- [ ] Configure VAPID secrets in Supabase Vault, the approved Edge Function deployment, and the pg_cron/pg_net reminder schedule.
+- [ ] Complete browser-level accessibility/end-to-end tests and real Android/iOS notification checks against a configured staging environment.
+- [ ] Obtain owner approval for the exact production target, migration history, backup/restore path and release commit before merging or promoting.
+
+**Release decision:** the repository candidate is technically validated, but it is not production-ready. No production migration, seed, secret, Auth setting, merge to `main`, or production deployment was performed in this session.
+
+The Personalized Behaviour Learning System below remains a long-term, consent-based mobile feature, not a blocker for this web-backend release. It requires separate product design, explicit consent, privacy/retention rules and supported Android APIs before implementation.
+
 ## Future feature: Personalized Behaviour Learning System
 
 - [ ] **Plan and implement the student-facing Personalized Behaviour Learning System.**
