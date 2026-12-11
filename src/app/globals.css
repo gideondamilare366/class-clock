@@ -459,7 +459,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-history-row > div span { color: var(--muted); font-size: 9px; }
 .attendance-status { padding: 5px 9px; border-radius: 20px; font-size: 9px; font-weight: 700; text-transform: capitalize; }
 .attendance-status-present { background: #e9f3e8; color: #2c7049; }
+.attendance-status-late { background: #fff2d5; color: #946400; }
 .attendance-status-absent { background: #faeae8; color: #a64d45; }
+.attendance-status-excused { background: #edf2ff; color: #5267a3; }
 .attendance-status-cancelled { background: #f0f1ef; color: #68746c; }
 .attendance-entry-panel .form-hint, .attendance-calculator-panel .form-hint { line-height: 1.5; }
 @media (max-width: 1100px) {
@@ -840,7 +842,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-progress-track { background: #27334c; }
 .attendance-progress-track span { background: linear-gradient(90deg, #8c7cf1, #62d4ec); }
 .attendance-status-present { background: #173b3a; color: #83e1c5; }
+.attendance-status-late { background: #4a3a22; color: #f0ca78; }
 .attendance-status-absent { background: #452b39; color: #ff9ba7; }
+.attendance-status-excused { background: #2b3553; color: #b7c8ff; }
 .attendance-status-cancelled { background: #283247; color: #b3bfd2; }
 .exam-heading-count strong, .focus-session-count strong, .habit-today-count strong { color: #b3a7ff; }
 .exam-form input, .exam-form select, .exam-form textarea, .habit-form input { background: #0d1729; }

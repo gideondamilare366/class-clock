@@ -1238,7 +1238,7 @@ function AttendanceSection({
             <EmptyState
               icon="◷"
               title="Your attendance starts with a timetable."
-              description="Add your courses and weekly classes first. Then you can mark each class as present, absent or cancelled."
+              description="Add your courses and weekly classes first. Then you can mark each class as present, late, absent, excused or cancelled."
               action="Open timetable"
               onAction={() => onNavigate("timetable")}
             />
