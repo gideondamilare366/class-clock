@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 select ok(not has_schema_privilege('anon', 'public', 'CREATE'),
   'anon cannot create objects in the public schema');
@@ -239,6 +239,35 @@ select ok(
   and not has_table_privilege('authenticated', 'public.notifications', 'INSERT')
   and not has_table_privilege('authenticated', 'public.notifications', 'DELETE'),
   'notification clients can read their own inbox and update only the read timestamp'
+);
+
+select ok(
+  has_table_privilege('authenticated', 'public.classes', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.classes', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.classes', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.courses', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.courses', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.courses', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.timetables', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.timetables', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.timetables', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.timetable_entries', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.timetable_entries', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.timetable_entries', 'DELETE'),
+  'timetable and course mutations are restricted to protected Admin workflows'
+);
+select ok(
+  not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and policyname in (
+        'classes_manage_admin',
+        'courses_manage_admin',
+        'timetables_manage_admin',
+        'timetable_entries_manage_admin'
+      )
+  ),
+  'legacy broad Admin manage policies cannot bypass protected timetable RPCs'
 );
 select ok(
   has_table_privilege('authenticated', 'public.reminders', 'SELECT')

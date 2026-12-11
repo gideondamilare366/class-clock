@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(50);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -122,6 +122,37 @@ select lives_ok(
     '71000000-0000-4000-8000-000000000001'
   )$direct_class_test$,
   'AAL2 institution Admin can insert a class directly under RLS'
+);
+
+select throws_ok(
+  $update public.timetables set status = 'published'
+    where id = '78000000-0000-4000-8000-000000000002'$,
+  '42501', null,
+  'Admin cannot publish a timetable by directly updating its status'
+);
+select throws_ok(
+  $insert into public.timetable_entries (
+    timetable_id, class_id, institution_id, day_of_week, starts_at, ends_at
+  ) values (
+    '78000000-0000-4000-8000-000000000002',
+    '77000000-0000-4000-8000-000000000001',
+    '72000000-0000-4000-8000-000000000001',
+    3, '13:00', '14:00'
+  )$,
+  '42501', null,
+  'Admin cannot bypass timetable draft validation with direct entry inserts'
+);
+select throws_ok(
+  $update public.classes set academic_level = '200'
+    where id = '77000000-0000-4000-8000-000000000001'$,
+  '42501', null,
+  'Admin cannot change a published class cohort outside the protected workflow'
+);
+select throws_ok(
+  $update public.courses set title = 'Altered course title'
+    where id = '76000000-0000-4000-8000-000000000001'$,
+  '42501', null,
+  'Admin cannot rewrite course metadata outside the protected workflow'
 );
 
 
