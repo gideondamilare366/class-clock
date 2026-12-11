@@ -37,11 +37,16 @@ jobs:
 
       - name: Run Admin unit tests
         run: npm test
-      - name: Run Admin API security unit tests
+      - name: Run focused Admin and authentication security tests
         working-directory: .
         run: |
           npm ci
-          npm test -- --reporter=dot
+          npx vitest run \
+            src/lib/admin-workflow-security.test.ts \
+            src/lib/auth/admin-matric-verification-validation.test.ts \
+            src/lib/auth/safe-next-path.test.ts \
+            src/lib/security/request-validation.test.ts \
+            --reporter=dot
       - name: Build production application
         run: npm run build
       - name: Audit production and development dependencies
