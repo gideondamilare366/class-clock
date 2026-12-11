@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -149,15 +149,33 @@ select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), 
   'suspended membership cannot receive a queued class reminder');
 
 reset role;
-update public.institution_memberships set status = 'active', matric_verification_status = 'pending_verification'
+update public.institution_memberships
+set status = 'active',
+    matric_verification_status = 'pending_verification',
+    matric_verified_at = null,
+    matric_verified_by = null,
+    matric_verification_method = null
 where id = 'a4500000-0000-4000-8000-000000000001';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'pending matric verification cannot receive a queued class reminder');
 
 reset role;
-update public.institution_memberships set matric_verification_status = 'verified'
-where id = 'a4500000-0000-4000-8000-000000000001';
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select lives_ok(
+  $reverify$select public.admin_verify_student_and_assign_cohort(
+    'a4500000-0000-4000-8000-000000000001',
+    true,
+    'admin_roster_review',
+    'roster-evidence-2026-002',
+    'a3000000-0000-4000-8000-000000000001',
+    '200'
+  )$reverify$,
+  'student verification is restored through the trusted AAL2 Admin workflow'
+);
+reset role;
 update public.departments set status = 'archived'
 where id = 'a3000000-0000-4000-8000-000000000001';
 set local role service_role;
