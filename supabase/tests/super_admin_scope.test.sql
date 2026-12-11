@@ -1,6 +1,6 @@
 begin;
 
-select plan(94);
+select plan(95);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -36,7 +36,8 @@ insert into public.institution_memberships (
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'student', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000004', 'course_rep', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
   ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000005', 'admin', 'active', null, null),
-  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100');
+  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100'),
+  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000002', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100');
 
 insert into public.platform_roles (user_id, role, granted_by)
 values ('b1000000-0000-4000-8000-000000000001', 'super_admin', 'b1000000-0000-4000-8000-000000000002');
@@ -136,6 +137,7 @@ insert into public.audit_logs (institution_id, actor_id, action, entity_type, en
 values
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'student_matric_verified', 'institution_membership', 'b1000000-0000-4000-8000-000000000003', '{"student_email":"student-a@classclock.test","matric_number":"PRIVATE-MATRIC-001"}'::jsonb),
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'student_workspace_updated', 'student_workspace', 'b1000000-0000-4000-8000-000000000003', '{"private_note":"Student private payload"}'::jsonb),
+  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000002', 'student_workspace_updated', 'student_workspace', 'b1000000-0000-4000-8000-000000000002', '{"private_note":"Cross-institution Student payload"}'::jsonb),
   (null, null, 'reminder_dispatch_completed', 'scheduled_job', null, '{"job":"class-reminders"}'::jsonb);
 
 -- Super Admin: platform governance only, not institution operational access.
@@ -178,6 +180,7 @@ select is((select count(*)::int from public.audit_logs), 0, 'Super Admin cannot 
 select is((select count(*)::int from public.super_admin_audit_summary), 2, 'Super Admin receives only redacted Admin and system audit events');
 select is((select count(*)::int from public.super_admin_audit_summary where action = 'student_matric_verified' and actor_name = 'Institution Admin A'), 1, 'Super Admin can audit Admin verification actions without Student details');
 select is((select count(*)::int from public.super_admin_audit_summary where actor_name = 'Student A'), 0, 'Super Admin audit summary excludes Student actor identities');
+select is((select count(*)::int from public.super_admin_audit_summary where institution_id = 'b2000000-0000-4000-8000-000000000002' and actor_name = 'Institution Admin A'), 0, 'Admin privileges in Institution A do not expose Student activity in Institution B');
 select is((select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'super_admin_audit_summary' and column_name in ('entity_id', 'details')), 0, 'Super Admin audit view exposes neither entity IDs nor details payloads');
 select ok(
   exists (

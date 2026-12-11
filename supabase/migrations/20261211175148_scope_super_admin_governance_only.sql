@@ -778,6 +778,7 @@ as $function$
         select 1
         from public.institution_memberships im
         where im.user_id = a.actor_id
+          and im.institution_id = a.institution_id
           and im.role = 'admin'
       ) then 'institution_admin'
       else 'system'
@@ -795,6 +796,7 @@ as $function$
         select 1
         from public.institution_memberships im
         where im.user_id = a.actor_id
+          and im.institution_id = a.institution_id
           and im.role = 'admin'
       ) then p.full_name
       else null
@@ -817,6 +819,7 @@ as $function$
         select 1
         from public.institution_memberships im
         where im.user_id = a.actor_id
+          and im.institution_id = a.institution_id
           and im.role = 'admin'
       )
     );
