@@ -400,9 +400,9 @@ select throws_ok(
   'push authentication secrets must have the expected base64url length and format'
 );
 select throws_ok(
-  $insert into public.user_push_subscriptions (user_id, endpoint, p256dh, auth_secret, user_agent)
+  $query$insert into public.user_push_subscriptions (user_id, endpoint, p256dh, auth_secret, user_agent)
     values ('a1000000-0000-4000-8000-000000000003',
-      'https://fcm.googleapis.com/fcm/send/invalid-agent', repeat('A', 87), repeat('B', 22), repeat('x', 513))$,
+      'https://fcm.googleapis.com/fcm/send/invalid-agent', repeat('A', 87), repeat('B', 22), repeat('x', 513))$query$,
   '23514', null,
   'push user-agent metadata is bounded at the database layer'
 );
