@@ -717,3 +717,87 @@ comment on function private.can_view_profile(uuid) is
   'Profile visibility: self, active institution Admin peers, or Super Admins managing Admin accounts only.';
 comment on policy memberships_read_scoped on public.institution_memberships is
   'Super Admins can read Admin memberships only; student and Course Representative memberships remain institution-scoped.';
+
+
+-- Audit history can contain Student identifiers in entity_id/details. Institution
+-- Admins retain full audit access for their own institution. Super Admin receives
+-- a redacted governance view containing only Admin/System actions and no Student
+-- identifiers or details payloads.
+drop policy if exists audit_logs_read_admin_scope on public.audit_logs;
+create policy audit_logs_read_admin_scope
+on public.audit_logs for select to authenticated
+using (
+  institution_id is not null
+  and private.is_institution_admin(institution_id)
+);
+
+create or replace view public.super_admin_audit_summary
+with (security_barrier = true, security_invoker = false)
+as
+select
+  a.id,
+  a.institution_id,
+  i.name as institution_name,
+  a.action,
+  a.entity_type,
+  case
+    when exists (
+      select 1
+      from public.platform_roles pr
+      where pr.user_id = a.actor_id
+        and pr.role = 'super_admin'
+        and pr.revoked_at is null
+    ) then 'super_admin'
+    when exists (
+      select 1
+      from public.institution_memberships im
+      where im.user_id = a.actor_id
+        and im.role = 'admin'
+    ) then 'institution_admin'
+    else 'system'
+  end as actor_role,
+  case
+    when a.actor_id is null then 'System'
+    when exists (
+      select 1
+      from public.platform_roles pr
+      where pr.user_id = a.actor_id
+        and pr.role = 'super_admin'
+        and pr.revoked_at is null
+    ) then 'Platform Super Admin'
+    when exists (
+      select 1
+      from public.institution_memberships im
+      where im.user_id = a.actor_id
+        and im.role = 'admin'
+    ) then p.full_name
+    else null
+  end as actor_name,
+  a.created_at
+from public.audit_logs a
+left join public.institutions i on i.id = a.institution_id
+left join public.profiles p on p.id = a.actor_id
+where private.is_super_admin()
+  and (
+    a.actor_id is null
+    or exists (
+      select 1
+      from public.platform_roles pr
+      where pr.user_id = a.actor_id
+        and pr.role = 'super_admin'
+        and pr.revoked_at is null
+    )
+    or exists (
+      select 1
+      from public.institution_memberships im
+      where im.user_id = a.actor_id
+        and im.role = 'admin'
+    )
+  );
+
+alter view public.super_admin_audit_summary owner to postgres;
+revoke all on public.super_admin_audit_summary from public, anon, authenticated;
+grant select on public.super_admin_audit_summary to authenticated;
+
+comment on view public.super_admin_audit_summary is
+  'AAL2 Super Admin governance audit view. Excludes Student/Course Rep actor events, entity IDs and details payloads.';
