@@ -1,13 +1,13 @@
 name: Class Clock frontend CI
 
 concurrency:
-  group: class-clock-ci-v2-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: class-clock-ci-v3-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
   push:
     branches:
-      - "feat/**"
+      - main
     paths:
       - "src/**"
       - "admin-panel/**"
