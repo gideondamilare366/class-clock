@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -15,6 +15,9 @@ values ('a2000000-0000-4000-8000-000000000001', 'Reminder Authorization Institut
 
 insert into public.departments (id, institution_id, name, code)
 values ('a3000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'Computer Science', 'CSC');
+
+insert into public.departments (id, institution_id, name, code)
+values ('a3000000-0000-4000-8000-000000000002', 'a2000000-0000-4000-8000-000000000001', 'Mathematics', 'MTH');
 
 insert into public.academic_sessions (id, institution_id, name, is_current)
 values ('a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', '2026/2027', true);
@@ -201,7 +204,15 @@ select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), 
   'archived courses cannot produce push reminders');
 
 reset role;
-update public.courses set status = 'active'
+update public.courses
+set status = 'active', department_id = 'a3000000-0000-4000-8000-000000000002'
+where id = 'a5000000-0000-4000-8000-000000000001';
+set local role service_role;
+select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
+  'a course assigned to another department cannot be used for this cohort reminder');
+
+reset role;
+update public.courses set department_id = 'a3000000-0000-4000-8000-000000000001'
 where id = 'a5000000-0000-4000-8000-000000000001';
 update public.reminders set status = 'cancelled'
 where id = 'a9000000-0000-4000-8000-000000000001';
