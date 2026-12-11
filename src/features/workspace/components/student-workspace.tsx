@@ -243,14 +243,19 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
   }, [publishedEntries, workspace.sessions]);
 
   const attendanceCourses = useMemo(() => {
-    const byId = new Map(workspace.courses.map((course) => [course.id, course]));
+    const byId = new Map<string, Pick<Course, "id" | "code" | "title">>(
+      workspace.courses.map((course) => [course.id, {
+        id: course.id,
+        code: course.code,
+        title: course.title,
+      }]),
+    );
     for (const entry of publishedEntries) {
       if (!byId.has(entry.courseId)) {
         byId.set(entry.courseId, {
           id: entry.courseId,
           code: entry.courseCode,
           title: entry.courseTitle,
-          units: 1,
         });
       }
     }
@@ -991,7 +996,7 @@ function AttendanceSection({
   onSetCourseAttendanceTarget,
   onNavigate,
 }: {
-  courses: Course[];
+  courses: Array<Pick<Course, "id" | "code" | "title">>;
   sessions: ClassSession[];
   records: AttendanceRecord[];
   attendanceTarget: number;
