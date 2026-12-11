@@ -41,14 +41,14 @@ set local role authenticated;
 set local request.jwt.claim.sub = 'a1000000-0000-4000-8000-000000000001';
 set local request.jwt.claims = '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 select lives_ok(
-  $select public.admin_verify_student_and_assign_cohort(
+  $verify$select public.admin_verify_student_and_assign_cohort(
     'a4500000-0000-4000-8000-000000000001',
     true,
     'admin_roster_review',
     'roster-evidence-2026-001',
     'a3000000-0000-4000-8000-000000000001',
     '200'
-  )$,
+  )$verify$,
   'fixture student is verified through the trusted AAL2 Admin workflow'
 );
 reset role;
