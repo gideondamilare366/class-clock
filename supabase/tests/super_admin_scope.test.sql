@@ -1,6 +1,6 @@
 begin;
 
-select plan(83);
+select plan(92);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -137,6 +137,12 @@ values
   ('b1000000-0000-4000-8000-000000000003', '{"courses":[{"title":"Private Student A data"}]}'::jsonb),
   ('b1000000-0000-4000-8000-000000000001', '{"courses":[{"title":"Private overlapping Super Admin data"}]}'::jsonb);
 
+insert into public.audit_logs (institution_id, actor_id, action, entity_type, entity_id, details)
+values
+  ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'student_matric_verified', 'institution_membership', 'b1000000-0000-4000-8000-000000000003', '{"student_email":"student-a@classclock.test","matric_number":"PRIVATE-MATRIC-001"}'::jsonb),
+  ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'student_workspace_updated', 'student_workspace', 'b1000000-0000-4000-8000-000000000003', '{"private_note":"Student private payload"}'::jsonb),
+  (null, null, 'reminder_dispatch_completed', 'scheduled_job', null, '{"job":"class-reminders"}'::jsonb);
+
 -- Super Admin: platform governance only, not institution operational access.
 set local role authenticated;
 set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000001';
@@ -173,6 +179,11 @@ select is((select count(*)::int from public.course_rep_assignments), 0, 'Super A
 select is((select count(*)::int from public.keynotes), 0, 'Super Admin cannot read class-specific or institution-wide academic materials');
 select is((select count(*)::int from public.student_workspace_data), 0, 'Super Admin cannot read private Student workspace data');
 select is((select count(*)::int from public.platform_roles where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can read their own platform role for MFA');
+select is((select count(*)::int from public.audit_logs), 0, 'Super Admin cannot read raw audit events containing Student identifiers');
+select is((select count(*)::int from public.super_admin_audit_summary), 2, 'Super Admin receives only redacted Admin and system audit events');
+select is((select count(*)::int from public.super_admin_audit_summary where action = 'student_matric_verified' and actor_name = 'Institution Admin A'), 1, 'Super Admin can audit Admin verification actions without Student details');
+select is((select count(*)::int from public.super_admin_audit_summary where actor_name = 'Student A'), 0, 'Super Admin audit summary excludes Student actor identities');
+select is((select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'super_admin_audit_summary' and column_name in ('entity_id', 'details')), 0, 'Super Admin audit view exposes neither entity IDs nor details payloads');
 
 select lives_ok(
   $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000001' and institution_id = 'b2000000-0000-4000-8000-000000000001'$sql$,
@@ -229,6 +240,7 @@ select is((select count(*)::int from public.institutions), 0, 'Super Admin witho
 select is((select count(*)::int from public.courses), 0, 'Super Admin without AAL2 cannot access academic operations');
 select is((select count(*)::int from public.student_workspace_data), 0, 'Super Admin without AAL2 cannot access private Student workspaces');
 select is((select count(*)::int from public.platform_roles where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can still read their own platform role to complete MFA');
+select is((select count(*)::int from public.super_admin_audit_summary), 0, 'Super Admin audit summary is unavailable without AAL2');
 
 reset role;
 
@@ -253,6 +265,8 @@ select is((select count(*)::int from public.timetable_entries), 1, 'Institution 
 select is((select count(*)::int from public.enrollments), 1, 'Institution Admin can read enrolments in their institution');
 select is((select count(*)::int from public.course_rep_assignments), 1, 'Institution Admin can read Course Representative assignments');
 select is((select count(*)::int from public.keynotes), 2, 'Institution Admin can read class and institution-wide academic materials');
+select is((select count(*)::int from public.audit_logs where institution_id = 'b2000000-0000-4000-8000-000000000001'), 2, 'Institution Admin can read full audit events for their own institution');
+select is((select count(*)::int from public.super_admin_audit_summary), 0, 'Institution Admin cannot access the Super Admin governance audit view');
 
 reset role;
 
@@ -274,6 +288,7 @@ select is((select count(*)::int from public.enrollments), 0, 'Unverified Student
 select is((select count(*)::int from public.keynotes), 0, 'Unverified Student cannot read institution academic materials');
 select is((select count(*)::int from public.student_workspace_data where user_id = 'b1000000-0000-4000-8000-000000000003'), 1, 'Student retains access to their own private workspace');
 select is((select count(*)::int from public.student_workspace_data where user_id = 'b1000000-0000-4000-8000-000000000001'), 0, 'Student cannot read another user workspace');
+select is((select count(*)::int from public.audit_logs), 0, 'Student cannot read institution audit events');
 
 reset role;
 
