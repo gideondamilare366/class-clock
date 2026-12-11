@@ -471,7 +471,8 @@ create policy course_rep_assignments_read_scoped
 on public.course_rep_assignments for select to authenticated
 using (
   (
-    course_rep_user_id = (select auth.uid())
+    not private.is_super_admin()
+    and course_rep_user_id = (select auth.uid())
     and revoked_at is null
     and exists (
       select 1
