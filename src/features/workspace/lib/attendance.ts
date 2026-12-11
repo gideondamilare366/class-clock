@@ -2,8 +2,11 @@ import type { AttendanceRecord } from "../types";
 
 export type AttendanceSummary = {
   present: number;
+  late: number;
   absent: number;
+  excused: number;
   cancelled: number;
+  attended: number;
   counted: number;
   percentage: number;
   safeAbsences: number;
@@ -13,7 +16,9 @@ export type AttendanceSummary = {
 export type AttendanceCalendarDay = {
   date: string;
   present: number;
+  late: number;
   absent: number;
+  excused: number;
   cancelled: number;
   counted: number;
   total: number;
@@ -25,15 +30,20 @@ export function calculateAttendanceSummary(
 ): AttendanceSummary {
   const target = Math.min(100, Math.max(1, targetPercentage));
   const present = records.filter((record) => record.status === "present").length;
+  const late = records.filter((record) => record.status === "late").length;
   const absent = records.filter((record) => record.status === "absent").length;
+  const excused = records.filter((record) => record.status === "excused").length;
   const cancelled = records.filter((record) => record.status === "cancelled").length;
-  const counted = present + absent;
-  const percentage = counted === 0 ? 0 : Math.round((present / counted) * 100);
+  const attended = present + late;
+  // Late attendance counts as attended. Excused and cancelled sessions are
+  // excluded from the denominator; only present, late and absent are counted.
+  const counted = attended + absent;
+  const percentage = counted === 0 ? 0 : Math.round((attended / counted) * 100);
 
   const safeAbsences =
     target === 100
       ? 0
-      : Math.max(0, Math.floor((present * (100 - target)) / target - absent));
+      : Math.max(0, Math.floor((attended * (100 - target)) / target - absent));
 
   const classesToAttend =
     counted === 0
@@ -42,13 +52,16 @@ export function calculateAttendanceSummary(
         ? (absent === 0 ? 0 : null)
         : Math.max(
           0,
-          Math.ceil((target * counted - present * 100) / (100 - target)),
+          Math.ceil((target * counted - attended * 100) / (100 - target)),
         );
 
   return {
     present,
+    late,
     absent,
+    excused,
     cancelled,
+    attended,
     counted,
     percentage,
     safeAbsences,
@@ -82,19 +95,24 @@ export function getAttendanceMonthGrid(
   );
 
   for (let day = 1; day <= daysInMonth; day += 1) {
-    const date = `${year}-${String(monthNumber).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const date =
+      String(year) + "-" + String(monthNumber).padStart(2, "0") + "-" + String(day).padStart(2, "0");
     const dayRecords = recordsByDate.get(date) ?? [];
     const present = dayRecords.filter((record) => record.status === "present").length;
+    const late = dayRecords.filter((record) => record.status === "late").length;
     const absent = dayRecords.filter((record) => record.status === "absent").length;
+    const excused = dayRecords.filter((record) => record.status === "excused").length;
     const cancelled = dayRecords.filter((record) => record.status === "cancelled").length;
 
     cells[firstDayOffset + day - 1] = {
       date,
       present,
+      late,
       absent,
+      excused,
       cancelled,
-      counted: present + absent,
-      total: present + absent + cancelled,
+      counted: present + late + absent,
+      total: present + late + absent + excused + cancelled,
     };
   }
 
