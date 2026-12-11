@@ -36,7 +36,9 @@ export async function requireInstitutionAdminAccess() {
   const { supabase, userId } = await getVerifiedUserId();
 
   if (await hasActiveSuperAdminRole(supabase, userId)) {
-    return { userId, role: "super_admin" as const };
+    // Keep the platform governance console separate from institution
+    // operations, including legacy users with overlapping Admin memberships.
+    redirect("/super-admin");
   }
 
   const { data, error } = await supabase
