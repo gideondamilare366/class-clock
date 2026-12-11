@@ -125,12 +125,16 @@ begin
       and class_record.academic_session_id = timetable.academic_session_id
       and class_record.department_id = timetable.department_id
       and course.status = 'active'
+      and (course.department_id is null or course.department_id = class_record.department_id)
       and timetable.status = 'published'
       and academic_session.is_current = true
       and department.status = 'active'
       and membership.role = 'student'
       and membership.status = 'active'
       and membership.matric_verification_status = 'verified'
+      and membership.matric_verified_at is not null
+      and membership.matric_verified_by is not null
+      and membership.matric_verification_method = 'admin_roster_review'
       and membership.department_id = class_record.department_id
       and membership.academic_level = class_record.academic_level
   );
