@@ -1,6 +1,6 @@
 begin;
 
-select plan(62);
+select plan(64);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -127,15 +127,21 @@ select is((select count(*)::int from public.course_rep_assignments), 0, 'Super A
 select is((select count(*)::int from public.keynotes), 0, 'Super Admin cannot read institution academic materials');
 select is((select count(*)::int from public.platform_roles where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can read their own platform role for MFA');
 
-select throws_ok(
+select lives_ok(
   $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000001' and institution_id = 'b2000000-0000-4000-8000-000000000001'$sql$,
-  '42501', null, 'Super Admin cannot change their own overlapping Institution Admin membership'
+  'Super Admin self-update is blocked by row-level security'
 );
+select is((select status from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000001' and institution_id = 'b2000000-0000-4000-8000-000000000001'), 'active', 'Super Admin overlapping membership remains unchanged');
 
-select throws_ok(
+select lives_ok(
   $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000003' and institution_id = 'b2000000-0000-4000-8000-000000000001'$sql$,
-  '42501', null, 'Super Admin cannot suspend Student memberships through institution operations'
+  'Super Admin update against a Student membership affects no rows'
 );
+reset role;
+select is((select status from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000003' and institution_id = 'b2000000-0000-4000-8000-000000000001'), 'active', 'Student membership remains unchanged after Super Admin update attempt');
+set local role authenticated;
+set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 
 select lives_ok(
   $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000005' and institution_id = 'b2000000-0000-4000-8000-000000000002'$sql$,
