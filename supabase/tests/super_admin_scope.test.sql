@@ -1,6 +1,6 @@
 begin;
 
-select plan(75);
+select plan(83);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -217,6 +217,18 @@ select throws_ok(
   $sql$insert into public.institution_memberships (institution_id, user_id, role, status) values ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000008', 'student', 'active')$sql$,
   '42501', null, 'Super Admin cannot create Student memberships'
 );
+
+-- A Super Admin account without an AAL2 session must still be excluded from
+-- operational data, while retaining access to its own platform role for MFA.
+set local request.jwt.claims = '{"sub":"b1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
+select ok(private.has_super_admin_role(), 'Super Admin identity is recognized independently of AAL');
+select ok(not private.is_super_admin(), 'Governance operations require AAL2');
+select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000002'), 0, 'Super Admin without AAL2 cannot inspect Admin memberships');
+select is((select count(*)::int from public.profiles where id = 'b1000000-0000-4000-8000-000000000002'), 0, 'Super Admin without AAL2 cannot inspect Admin profiles');
+select is((select count(*)::int from public.institutions), 0, 'Super Admin without AAL2 cannot access governance registry');
+select is((select count(*)::int from public.courses), 0, 'Super Admin without AAL2 cannot access academic operations');
+select is((select count(*)::int from public.student_workspace_data), 0, 'Super Admin without AAL2 cannot access private Student workspaces');
+select is((select count(*)::int from public.platform_roles where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can still read their own platform role to complete MFA');
 
 reset role;
 
