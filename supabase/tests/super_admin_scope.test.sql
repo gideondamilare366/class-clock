@@ -1,6 +1,6 @@
 begin;
 
-select plan(58);
+select plan(62);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -40,6 +40,11 @@ insert into public.institution_memberships (
 
 insert into public.platform_roles (user_id, role, granted_by)
 values ('b1000000-0000-4000-8000-000000000001', 'super_admin', 'b1000000-0000-4000-8000-000000000002');
+
+-- Simulate a legacy/misconfigured overlapping membership: the platform role
+-- must still never inherit institution-operational authority.
+insert into public.institution_memberships (institution_id, user_id, role, status)
+values ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001', 'admin', 'active');
 
 insert into public.courses (id, institution_id, department_id, code, title, status)
 values
@@ -102,6 +107,9 @@ set local request.jwt.claims = '{"sub":"b1000000-0000-4000-8000-000000000001","r
 select ok(private.is_super_admin(), 'Super Admin platform role is recognized at AAL2');
 select ok(not private.is_institution_admin('b2000000-0000-4000-8000-000000000001'), 'Super Admin does not inherit Institution Admin authority');
 select ok(not private.is_institution_admin_text('b2000000-0000-4000-8000-000000000001'), 'Super Admin does not inherit storage Admin authority');
+select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can see their own legacy Admin membership without gaining operational authority');
+select ok(not private.can_view_class_for_timetable('b6000000-0000-4000-8000-000000000001'), 'Overlapping Super Admin membership still cannot expose classes');
+select ok(not private.can_view_timetable_entry('b8000000-0000-4000-8000-000000000001', 'b6000000-0000-4000-8000-000000000001', 'b2000000-0000-4000-8000-000000000001'), 'Overlapping Super Admin membership still cannot expose timetable entries');
 
 select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000003'), 0, 'Super Admin cannot read Student membership records');
 select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000002'), 1, 'Super Admin can read an Institution Admin membership');
@@ -118,6 +126,11 @@ select is((select count(*)::int from public.enrollments), 0, 'Super Admin cannot
 select is((select count(*)::int from public.course_rep_assignments), 0, 'Super Admin cannot read Course Representative assignments');
 select is((select count(*)::int from public.keynotes), 0, 'Super Admin cannot read institution academic materials');
 select is((select count(*)::int from public.platform_roles where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can read their own platform role for MFA');
+
+select throws_ok(
+  $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000001' and institution_id = 'b2000000-0000-4000-8000-000000000001'$sql$,
+  '42501', null, 'Super Admin cannot change their own overlapping Institution Admin membership'
+);
 
 select throws_ok(
   $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000003' and institution_id = 'b2000000-0000-4000-8000-000000000001'$sql$,
