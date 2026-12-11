@@ -28,8 +28,13 @@ async function hasActiveSuperAdminRole(
     .is("revoked_at", null)
     .maybeSingle();
 
-  // Query errors are denial, never implicit permission.
-  return !error && data?.role === "super_admin";
+  // Query errors are denial, never implicit permission. Do not fall
+  // through to institution membership checks when platform-role lookup fails.
+  if (error) {
+    redirect("/access-denied");
+  }
+
+  return data?.role === "super_admin";
 }
 
 export async function requireInstitutionAdminAccess() {
