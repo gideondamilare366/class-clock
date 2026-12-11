@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(35);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -109,6 +109,67 @@ insert into public.reminders (
   'push', 'processing', now()
 );
 
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1000000-0000-4000-8000-000000000002';
+set local request.jwt.claims = '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
+select lives_ok(
+  $insert$insert into public.reminders (
+    user_id, class_id, timetable_entry_id, title, remind_at, channel
+  ) values (
+    'a1000000-0000-4000-8000-000000000002',
+    'a6000000-0000-4000-8000-000000000001',
+    'a8000000-0000-4000-8000-000000000001',
+    'Class in one hour: CSC201', now() + interval '1 hour', 'push'
+  )$insert$,
+  'verified student can create a reminder for their current published timetable'
+);
+select is(
+  (select status from public.reminders
+   where user_id = 'a1000000-0000-4000-8000-000000000002'
+     and title = 'Class in one hour: CSC201'),
+  'pending',
+  'new reminder status is assigned by the database, not the client'
+);
+select throws_ok(
+  $insert$insert into public.reminders (
+    user_id, class_id, timetable_entry_id, title, remind_at, channel, status
+  ) values (
+    'a1000000-0000-4000-8000-000000000002',
+    'a6000000-0000-4000-8000-000000000001',
+    'a8000000-0000-4000-8000-000000000001',
+    'Forged sent reminder', now() + interval '2 hours', 'push', 'sent'
+  )$insert$,
+  '42501', null,
+  'clients cannot choose the initial reminder delivery status'
+);
+select throws_ok(
+  $update$update public.reminders set remind_at = now() + interval '2 hours'
+    where user_id = 'a1000000-0000-4000-8000-000000000002'
+      and title = 'Class in one hour: CSC201'$update$,
+  '42501', null,
+  'clients cannot rewrite reminder delivery times directly'
+);
+select throws_ok(
+  $update$update public.reminders set status = 'sent'
+    where user_id = 'a1000000-0000-4000-8000-000000000002'
+      and title = 'Class in one hour: CSC201'$update$,
+  '42501', null,
+  'clients cannot mark their own reminders as delivered'
+);
+select lives_ok(
+  $update$update public.reminders set status = 'cancelled'
+    where user_id = 'a1000000-0000-4000-8000-000000000002'
+      and title = 'Class in one hour: CSC201'$update$,
+  'students can cancel their own pending reminders'
+);
+select lives_ok(
+  $update$update public.reminders set status = 'pending'
+    where user_id = 'a1000000-0000-4000-8000-000000000002'
+      and title = 'Class in one hour: CSC201'$update$,
+  'students can reactivate a cancelled reminder for a valid timetable'
+);
+reset role;
+
 select ok(
   to_regprocedure('public.can_dispatch_reminder(uuid)') is not null
   and exists (
@@ -166,6 +227,22 @@ set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'pending matric verification cannot receive a queued class reminder');
 
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1000000-0000-4000-8000-000000000002';
+set local request.jwt.claims = '{"sub":"a1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
+select throws_ok(
+  $insert$insert into public.reminders (
+    user_id, class_id, timetable_entry_id, title, remind_at, channel
+  ) values (
+    'a1000000-0000-4000-8000-000000000002',
+    'a6000000-0000-4000-8000-000000000001',
+    'a8000000-0000-4000-8000-000000000001',
+    'Unverified reminder', now() + interval '1 hour', 'push'
+  )$insert$,
+  '42501', null,
+  'unverified students cannot bypass the API and insert reminders directly'
+);
 reset role;
 set local role authenticated;
 set local request.jwt.claim.sub = 'a1000000-0000-4000-8000-000000000001';

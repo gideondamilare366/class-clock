@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(35);
 
 select ok(not has_schema_privilege('anon', 'public', 'CREATE'),
   'anon cannot create objects in the public schema');
@@ -230,6 +230,40 @@ select ok(
 select ok(
   not has_table_privilege('authenticated', 'public.audit_logs', 'DELETE'),
   'Authenticated clients cannot delete audit history'
+);
+
+select ok(
+  has_table_privilege('authenticated', 'public.notifications', 'SELECT')
+  and has_column_privilege('authenticated', 'public.notifications', 'read_at', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.notifications', 'title', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.notifications', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.notifications', 'DELETE'),
+  'notification clients can read their own inbox and update only the read timestamp'
+);
+select ok(
+  has_table_privilege('authenticated', 'public.reminders', 'SELECT')
+  and has_table_privilege('authenticated', 'public.reminders', 'DELETE')
+  and has_column_privilege('authenticated', 'public.reminders', 'user_id', 'INSERT')
+  and has_column_privilege('authenticated', 'public.reminders', 'remind_at', 'INSERT')
+  and not has_column_privilege('authenticated', 'public.reminders', 'status', 'INSERT')
+  and has_column_privilege('authenticated', 'public.reminders', 'status', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.reminders', 'remind_at', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.reminders', 'user_id', 'UPDATE'),
+  'reminder clients can create scoped pending reminders and update only lifecycle status'
+);
+select ok(
+  has_column_privilege('authenticated', 'public.user_push_subscriptions', 'user_id', 'INSERT')
+  and has_column_privilege('authenticated', 'public.user_push_subscriptions', 'endpoint', 'INSERT')
+  and has_table_privilege('authenticated', 'public.user_push_subscriptions', 'DELETE')
+  and not has_column_privilege('authenticated', 'public.user_push_subscriptions', 'endpoint', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.user_push_subscriptions', 'auth_secret', 'UPDATE'),
+  'push subscription clients can register/remove devices but cannot rewrite stored endpoint secrets'
+);
+select ok(
+  has_function_privilege('authenticated', 'private.can_schedule_class_reminder(uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.can_schedule_class_reminder(uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.guard_user_reminder_status_change()', 'EXECUTE'),
+  'reminder scheduling authorization is private to authenticated policy evaluation and trigger code'
 );
 
 select ok(
