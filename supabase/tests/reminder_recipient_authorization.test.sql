@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -20,18 +20,38 @@ insert into public.academic_sessions (id, institution_id, name, is_current)
 values ('a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', '2026/2027', true);
 
 insert into public.institution_memberships (
-  id, institution_id, user_id, role, status, matric_number,
-  matric_number_normalized, matric_verification_status,
-  matric_verified_at, matric_verified_by, matric_verification_method,
-  department_id, academic_level
+  id, institution_id, user_id, role, status, matric_number
 ) values (
   'a4500000-0000-4000-8000-000000000001',
   'a2000000-0000-4000-8000-000000000001',
   'a1000000-0000-4000-8000-000000000002',
-  'student', 'active', 'REMINDER-200', 'REMINDER-200', 'verified',
-  now(), 'a1000000-0000-4000-8000-000000000001', 'admin_roster_review',
-  'a3000000-0000-4000-8000-000000000001', '200'
+  'student', 'active', 'REMINDER-200'
 );
+
+insert into public.institution_memberships (
+  id, institution_id, user_id, role, status
+) values (
+  'a4510000-0000-4000-8000-000000000001',
+  'a2000000-0000-4000-8000-000000000001',
+  'a1000000-0000-4000-8000-000000000001',
+  'admin', 'active'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'a1000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"a1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+select lives_ok(
+  $select public.admin_verify_student_and_assign_cohort(
+    'a4500000-0000-4000-8000-000000000001',
+    true,
+    'admin_roster_review',
+    'roster-evidence-2026-001',
+    'a3000000-0000-4000-8000-000000000001',
+    '200'
+  )$,
+  'fixture student is verified through the trusted AAL2 Admin workflow'
+);
+reset role;
 
 insert into public.courses (id, institution_id, department_id, code, title)
 values (
