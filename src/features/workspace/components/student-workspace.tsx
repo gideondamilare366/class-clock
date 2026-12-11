@@ -19,8 +19,9 @@ import {
   type StudyTask,
   type Weekday,
 } from "../types";
-import { calculateAttendanceSummary } from "../lib/attendance";
+import { calculateAttendanceSummary, getAttendanceMonthGrid } from "../lib/attendance";
 import { PublishedTimetableSection } from "./published-timetable-section";
+import { ClassReminderPanel } from "./class-reminder-panel";
 import { getCurrentHabitStreak, isHabitCompletedOn } from "../lib/habits";
 import { getExamCountdownLabel } from "../lib/exams";
 import { formatTime, sortSessions, toWeekday } from "../lib/schedule";
@@ -529,6 +530,14 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
               onToggleTask={toggleTask}
             />
           ) : null}
+
+          <ClassReminderPanel
+            hidden={activeSection !== "overview"}
+            entries={publishedEntries}
+            sessions={workspace.sessions}
+            courses={workspace.courses}
+            now={currentTime}
+          />
             </>
           )}
         </div>
