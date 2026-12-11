@@ -152,9 +152,22 @@ jobs:
           supabase migration list --local
 
       - name: Run local database security and performance advisors
+        shell: bash
         run: |
           supabase db advisors --help
-          supabase db advisors --local
+          advisor_output="$(supabase --output-format json db advisors --local)"
+          printf '%s\\n' "$advisor_output"
+          node -e '
+            const findings = JSON.parse(process.argv[1]);
+            const items = Array.isArray(findings) ? findings : (findings.findings ?? []);
+            const errors = items.filter((finding) => finding.level === "ERROR");
+            if (errors.length > 0) {
+              for (const finding of errors) {
+                console.error(`[DATABASE ADVISOR ERROR] ${finding.name ?? finding.title ?? "unknown"}: ${finding.detail ?? finding.description ?? "No details supplied"}`);
+              }
+              process.exit(1);
+            }
+          ' "$advisor_output"
 
       - name: Verify owner-level ACL operation refuses non-member role
         run: |
