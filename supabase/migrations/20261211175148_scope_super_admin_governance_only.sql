@@ -746,7 +746,7 @@ using (
 -- returns a deliberately redacted projection, never raw audit payloads.
 create or replace function private.get_super_admin_audit_summary()
 returns table (
-  id uuid,
+  id bigint,
   institution_id uuid,
   institution_name text,
   action text,
