@@ -156,7 +156,7 @@ jobs:
         run: |
           supabase db advisors --help
           advisor_output="$(supabase --output-format json db advisors --local)"
-          printf '%s\\n' "$advisor_output"
+          printf '%s\n' "$advisor_output"
           node -e '
             const findings = JSON.parse(process.argv[1]);
             const items = Array.isArray(findings) ? findings : (findings.findings ?? []);
