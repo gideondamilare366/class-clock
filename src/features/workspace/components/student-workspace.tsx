@@ -14,6 +14,7 @@ import {
   type Exam,
   type Habit,
   type NavigationSection,
+  type PublishedTimetableEntry,
   type StudentWorkspaceData,
   type StudyTask,
   type Weekday,
@@ -35,9 +36,7 @@ const NAVIGATION: ReadonlyArray<{
   { id: "attendance", label: "Attendance", icon: "◷" },
   { id: "exams", label: "Exams", icon: "⌁" },
   { id: "courses", label: "My courses", icon: "▤" },
-  { id: "planner", label: "Study planner", icon: "✓" },
-  { id: "focus", label: "Focus timer", icon: "◴" },
-  { id: "habits", label: "Habits", icon: "✦" },
+  { id: "planner", label: "Assignments", icon: "✓" },
 ];
 
 function createId(): string {
@@ -98,6 +97,10 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
     getServerWorkspaceSnapshot,
   );
   const [activeSection, setActiveSection] = useState<NavigationSection>("overview");
+  const [publishedEntries, setPublishedEntries] = useState<PublishedTimetableEntry[]>([]);
+  const handlePublishedEntriesChange = useCallback((entries: PublishedTimetableEntry[]) => {
+    setPublishedEntries(entries);
+  }, []);
   const [notice, setNotice] = useState("");
   const noticeTimeoutRef = useRef<number | null>(null);
   const [isWorkspaceLoaded, setIsWorkspaceLoaded] = useState(previewMode);
@@ -297,7 +300,7 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
         return {
           ...current,
           attendance: current.attendance.map((item) =>
-            item.id === existing.id ? { ...item, status: record.status } : item,
+            item.id === existing.id ? { ...item, ...record } : item,
           ),
         };
       }
@@ -470,16 +473,24 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
             />
           ) : null}
 
+          <PublishedTimetableSection
+            active={activeSection === "timetable"}
+            onEntriesChange={handlePublishedEntriesChange}
+          />
           {activeSection === "timetable" ? (
             <PublishedTimetableSection previewMode={previewMode} />
           ) : null}
 
           {activeSection === "attendance" ? (
             <AttendanceSection
-              courses={workspace.courses}
-              sessions={workspace.sessions}
+              courses={attendanceCourses}
+              sessions={attendanceSessions}
               records={workspace.attendance}
+              attendanceTarget={workspace.attendanceTarget ?? 75}
+              courseAttendanceTargets={workspace.courseAttendanceTargets ?? {}}
               onSaveAttendance={saveAttendance}
+              onSetAttendanceTarget={setAttendanceTarget}
+              onSetCourseAttendanceTarget={setCourseAttendanceTarget}
               onNavigate={setActiveSection}
             />
           ) : null}
@@ -847,7 +858,7 @@ function PlannerSection({
 
       {isFormOpen ? (
         <form className="form-panel" onSubmit={handleSubmit}>
-          <div className="form-heading"><div><p className="eyebrow">MAKE A PLAN</p><h2>New study task</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
+          <div className="form-heading"><div><p className="eyebrow">MAKE A PLAN</p><h2>New assignment</h2></div><button className="close-button" type="button" onClick={() => setIsFormOpen(false)} aria-label="Close form">×</button></div>
           <div className="form-grid">
             <label className="field-wide">Task or assignment<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Review lecture notes" /></label>
             <label>Due date<input required type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
@@ -858,7 +869,7 @@ function PlannerSection({
       ) : null}
 
       <div className="planner-grid">
-        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there&apos;s something you want to work on." action="Create a task" onAction={() => setIsFormOpen(true)} />}</section>
+        <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2>To do <span className="count-pill">{pendingTasks.length}</span></h2></div></div>{pendingTasks.length ? <div className="task-list">{pendingTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <EmptyState icon="✓" title="You&apos;re all caught up." description="Add a task when there&apos;s something you want to work on." action="Add an assignment" onAction={() => setIsFormOpen(true)} />}</section>
         <section className="panel planner-panel"><div className="panel-heading"><div><p className="eyebrow">LOOK HOW FAR YOU&apos;VE COME</p><h2>Completed <span className="count-pill">{completedTasks.length}</span></h2></div></div>{completedTasks.length ? <div className="task-list">{completedTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} />)}</div> : <div className="completed-empty"><span aria-hidden="true">✳</span><p>Finished tasks will show up here.</p></div>}</section>
       </div>
     </>
@@ -901,34 +912,88 @@ function AttendanceSection({
   courses,
   sessions,
   records,
+  attendanceTarget,
+  courseAttendanceTargets,
   onSaveAttendance,
+  onSetAttendanceTarget,
+  onSetCourseAttendanceTarget,
   onNavigate,
 }: {
   courses: Course[];
   sessions: ClassSession[];
   records: AttendanceRecord[];
+  attendanceTarget: number;
+  courseAttendanceTargets: Record<string, number>;
   onSaveAttendance: (record: Omit<AttendanceRecord, "id">) => void;
+  onSetAttendanceTarget: (target: number) => void;
+  onSetCourseAttendanceTarget: (courseId: string, target: number | null) => void;
   onNavigate: (section: NavigationSection) => void;
 }) {
   const [sessionId, setSessionId] = useState(sessions[0]?.id ?? "");
   const [date, setDate] = useState(getLocalDateValue);
   const [status, setStatus] = useState<AttendanceStatus>("present");
-  const [target, setTarget] = useState("75");
   const [error, setError] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState(() => getLocalDateValue().slice(0, 7));
 
-  const selectedSession = sessions.find((session) => session.id === sessionId);
-  const targetValue = Number(target);
+  const selectedSession = sessions.find((session) => session.id === sessionId) ?? sessions[0];
+  const targetValue = Math.min(100, Math.max(1, attendanceTarget));
+  const today = getLocalDateValue();
+  const todayWeekday = toWeekday(new Date(`${today}T00:00:00`));
+  const todaySessions = sessions
+    .filter((session) => session.weekday === todayWeekday)
+    .sort((first, second) => first.startTime.localeCompare(second.startTime));
   const overall = calculateAttendanceSummary(records, targetValue);
   const courseSummaries = courses
+    .filter((course) =>
+      sessions.some((session) => session.courseId === course.id) ||
+      records.some((record) => record.courseId === course.id),
+    )
     .map((course) => {
       const courseRecords = records.filter((record) => record.courseId === course.id);
+      const target = courseAttendanceTargets[course.id] ?? targetValue;
       return {
         course,
         records: courseRecords,
-        summary: calculateAttendanceSummary(courseRecords, targetValue),
+        summary: calculateAttendanceSummary(courseRecords, target),
+        target,
+        usesOverallTarget: courseAttendanceTargets[course.id] === undefined,
       };
-    })
-    .filter((item) => item.records.length > 0);
+    });
+  const calendarCells = getAttendanceMonthGrid(calendarMonth, records);
+  const calendarLabel = new Intl.DateTimeFormat("en-NG", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${calendarMonth}-01T00:00:00`));
+
+  function findRecord(session: ClassSession, recordDate: string) {
+    return records.find((record) => {
+      if (record.date !== recordDate) return false;
+      if (session.occurrenceKey && record.occurrenceKey) {
+        return record.occurrenceKey === session.occurrenceKey;
+      }
+      return record.sessionId === session.id;
+    });
+  }
+
+  function saveForSession(session: ClassSession, nextStatus: AttendanceStatus, recordDate: string) {
+    onSaveAttendance({
+      sessionId: session.id,
+      courseId: session.courseId,
+      date: recordDate,
+      status: nextStatus,
+      ...(session.classId ? { classId: session.classId } : {}),
+      source: session.source ?? "personal",
+      ...(session.occurrenceKey ? { occurrenceKey: session.occurrenceKey } : {}),
+    });
+  }
+
+  function shiftCalendarMonth(offset: number) {
+    const [year, month] = calendarMonth.split("-").map(Number);
+    const next = new Date(year, month - 1 + offset, 1);
+    setCalendarMonth(
+      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`,
+    );
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -955,12 +1020,7 @@ function AttendanceSection({
       return;
     }
 
-    onSaveAttendance({
-      sessionId: selectedSession.id,
-      courseId: selectedSession.courseId,
-      date,
-      status,
-    });
+    saveForSession(selectedSession, status, date);
   }
 
   return (
@@ -973,7 +1033,7 @@ function AttendanceSection({
         </div>
         <label className="attendance-target-control">
           <span>Target attendance</span>
-          <select value={target} onChange={(event) => setTarget(event.target.value)}>
+          <select value={String(targetValue)} onChange={(event) => onSetAttendanceTarget(Number(event.target.value))}>
             <option value="60">60%</option>
             <option value="65">65%</option>
             <option value="70">70%</option>
@@ -1008,6 +1068,52 @@ function AttendanceSection({
         <article className="attendance-stat-card"><span>Cancelled</span><strong>{overall.cancelled}</strong><small>Excluded from percentage</small></article>
       </section>
 
+      <section className="panel attendance-today-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">ONE-TAP CHECK-IN</p><h2>Today&apos;s classes</h2></div>
+          <span className="count-pill">{todaySessions.length} scheduled</span>
+        </div>
+        {todaySessions.length ? (
+          <div className="attendance-today-list">
+            {todaySessions.map((session) => {
+              const course = courses.find((item) => item.id === session.courseId);
+              const existing = findRecord(session, today);
+              return (
+                <article className="attendance-today-row" key={session.occurrenceKey ?? session.id}>
+                  <div className="attendance-today-course">
+                    <strong>{course?.code ?? "Course"}</strong>
+                    <span>{course?.title ?? "Class session"}</span>
+                    <small>{formatTime(session.startTime)}–{formatTime(session.endTime)}{session.room ? ` · ${session.room}` : ""}</small>
+                  </div>
+                  <div className="attendance-quick-actions" aria-label={`Mark ${course?.code ?? "class"} attendance`}>
+                    {([
+                      ["present", "Present"],
+                      ["absent", "Absent"],
+                      ["cancelled", "Cancelled"],
+                    ] as const).map(([nextStatus, label]) => (
+                      <button
+                        type="button"
+                        key={nextStatus}
+                        className={`attendance-quick-status attendance-quick-${nextStatus}${existing?.status === nextStatus ? " is-selected" : ""}`}
+                        aria-pressed={existing?.status === nextStatus}
+                        onClick={() => saveForSession(session, nextStatus, today)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="completed-empty">
+            <span aria-hidden="true">◷</span>
+            <p>No classes are scheduled for today. You can still record a previous class below.</p>
+          </div>
+        )}
+      </section>
+
       <div className="attendance-workspace-grid">
         <section className="panel attendance-entry-panel">
           <div className="panel-heading">
@@ -1017,7 +1123,7 @@ function AttendanceSection({
             <form className="attendance-form" onSubmit={handleSubmit}>
               <label>
                 Class
-                <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} required>
+                <select value={selectedSession?.id ?? ""} onChange={(event) => setSessionId(event.target.value)} required>
                   {sessions.map((session) => {
                     const course = courses.find((item) => item.id === session.courseId);
                     return (
@@ -1082,7 +1188,7 @@ function AttendanceSection({
         </div>
         {courseSummaries.length ? (
           <div className="attendance-course-list">
-            {courseSummaries.map(({ course, summary }) => (
+            {courseSummaries.map(({ course, summary, target, usesOverallTarget }) => (
               <article className="attendance-course-row" key={course.id}>
                 <div className="attendance-course-heading">
                   <div><strong>{course.code}</strong><span>{course.title}</span></div>
@@ -1097,12 +1203,77 @@ function AttendanceSection({
                   <span>{summary.cancelled} cancelled</span>
                   <span>{summary.safeAbsences} safe absences left</span>
                 </div>
+                <div className="attendance-course-target">
+                  <label>
+                    Attendance target
+                    <select
+                      value={usesOverallTarget ? "default" : String(target)}
+                      onChange={(event) => onSetCourseAttendanceTarget(
+                        course.id,
+                        event.target.value === "default" ? null : Number(event.target.value),
+                      )}
+                    >
+                      <option value="default">Use overall ({targetValue}%)</option>
+                      {[60, 65, 70, 75, 80, 85, 90, 95, 100].map((value) => (
+                        <option value={value} key={value}>{value}%</option>
+                      ))}
+                    </select>
+                  </label>
+                  <span>
+                    {summary.classesToAttend === null
+                      ? "A missed class cannot be recovered at 100%."
+                      : summary.classesToAttend > 0
+                        ? `${summary.classesToAttend} consecutive classes to recover`
+                        : `At or above ${target}%`}
+                  </span>
+                </div>
               </article>
             ))}
           </div>
         ) : (
           <div className="completed-empty"><span aria-hidden="true">◷</span><p>Your course attendance will appear here after you mark a class.</p></div>
         )}
+      </section>
+
+      <section className="panel attendance-timeline-panel">
+        <div className="panel-heading attendance-calendar-heading">
+          <div><p className="eyebrow">TERM TIMELINE</p><h2>Attendance calendar</h2></div>
+          <div className="attendance-calendar-nav">
+            <button type="button" aria-label="Previous month" onClick={() => shiftCalendarMonth(-1)}>‹</button>
+            <strong>{calendarLabel}</strong>
+            <button type="button" aria-label="Next month" onClick={() => shiftCalendarMonth(1)}>›</button>
+            <button type="button" className="attendance-calendar-today" onClick={() => setCalendarMonth(today.slice(0, 7))}>Today</button>
+          </div>
+        </div>
+        <div className="attendance-calendar-grid">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+            <span className="attendance-calendar-weekday" key={day}>{day}</span>
+          ))}
+          {calendarCells.map((cell, index) => cell ? (
+            <button
+              type="button"
+              key={cell.date}
+              className={`attendance-calendar-day${cell.total ? " has-records" : ""}${cell.date === today ? " is-today" : ""}${cell.date === date ? " is-selected" : ""}`}
+              aria-label={`${cell.date}: ${cell.present} present, ${cell.absent} absent, ${cell.cancelled} cancelled`}
+              onClick={() => setDate(cell.date)}
+            >
+              <span>{Number(cell.date.slice(-2))}</span>
+              {cell.total ? <small>{cell.total}</small> : null}
+              <span className="attendance-calendar-dots" aria-hidden="true">
+                {cell.present ? <i className="present" /> : null}
+                {cell.absent ? <i className="absent" /> : null}
+                {cell.cancelled ? <i className="cancelled" /> : null}
+              </span>
+            </button>
+          ) : (
+            <span className="attendance-calendar-empty" key={`empty-${calendarMonth}-${index}`} />
+          ))}
+        </div>
+        <div className="attendance-calendar-legend">
+          <span><i className="present" /> Present</span>
+          <span><i className="absent" /> Absent</span>
+          <span><i className="cancelled" /> Cancelled</span>
+        </div>
       </section>
 
       <section className="panel attendance-history-panel">

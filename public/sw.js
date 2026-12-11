@@ -70,3 +70,63 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  if (!payload || typeof payload !== "object") payload = {};
+
+  const title =
+    typeof payload.title === "string" && payload.title.length <= 120
+      ? payload.title
+      : "Class Clock reminder";
+  const body =
+    typeof payload.body === "string" && payload.body.length <= 500
+      ? payload.body
+      : "You have an upcoming class.";
+  const requestedPath = payload.url;
+  const targetPath =
+    typeof requestedPath === "string" &&
+    requestedPath.startsWith("/") &&
+    !requestedPath.startsWith("//")
+      ? requestedPath
+      : "/";
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/class-clock-192.png",
+      badge: "/icons/class-clock-192.png",
+      tag: typeof payload.tag === "string" ? payload.tag.slice(0, 160) : "class-clock-reminder",
+      data: { url: targetPath },
+      requireInteraction: true,
+      vibrate: [250, 100, 250],
+      silent: false,
+      renotify: false,
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const requestedPath = event.notification.data?.url;
+  const targetPath =
+    typeof requestedPath === "string" &&
+    requestedPath.startsWith("/") &&
+    !requestedPath.startsWith("//")
+      ? requestedPath
+      : "/";
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((client) => new URL(client.url).origin === self.location.origin);
+      if (existing) return existing.focus();
+      return self.clients.openWindow(targetPath);
+    }),
+  );
+});

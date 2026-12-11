@@ -81,7 +81,7 @@ export function Dashboard({ scope }: { scope: ConsoleScope }) {
           </div>
           <p className="milestone-copy">{isSuper
             ? "Super Admin capabilities must be enforced by trusted server-side policy, never by a hidden navigation item or client-side role switch."
-            : "The existing Supabase project, schema, Auth configuration and Row Level Security policies must be inspected before connecting any operational screen."}</p>
+            : "Protected identity, representative and timetable workflows are available. Dashboard totals remain intentionally unpopulated until their institution-scoped data sources and aggregate queries are approved and connected."}</p>
           <div className="milestone-foot"><span className="milestone-line" /><span>{isSuper ? "AUTHORIZATION FIRST" : "SCHEMA BEFORE UI DATA"}</span></div>
         </section>
       </div>
