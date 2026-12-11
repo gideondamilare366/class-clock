@@ -120,6 +120,7 @@ jobs:
           fi
 
       - name: Start isolated Supabase database
+        id: start-supabase
         run: |
           # Keep local development credentials out of public logs, but expose
           # sanitized startup diagnostics when Docker or image startup fails.
@@ -131,6 +132,17 @@ jobs:
 
       - name: Apply migrations and run pgTAP security tests
         run: supabase test db
+
+      - name: Verify local migration history
+        run: |
+          supabase migration list --help
+          supabase migration list --local
+
+      - name: Run local database security and performance advisors
+        run: |
+          supabase db advisors --help
+          supabase db advisors --local
+
       - name: Verify owner-level ACL operation refuses non-member role
         run: |
           if output=$(psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 -f supabase/operations/restrict_supabase_admin_default_privileges.sql 2>&1); then
@@ -141,5 +153,5 @@ jobs:
           echo "$output" | grep -F "Connect as supabase_admin or a member of supabase_admin to run this owner-level ACL operation"
 
       - name: Stop isolated Supabase stack
-        if: always() && steps.setup-supabase-cli.outcome == 'success'
+        if: always() && steps.start-supabase.outcome == 'success'
         run: supabase stop --no-backup
