@@ -10,7 +10,12 @@ drop policy if exists timetable_entries_manage_admin on public.timetable_entries
 -- classes_insert_admin. Class UPDATE/DELETE and all direct course/timetable
 -- mutations are reserved for the protected SECURITY DEFINER RPCs.
 revoke update, delete on public.classes from authenticated;
-revoke insert, update, delete on public.courses from authenticated;
+revoke update, delete on public.courses from authenticated;
+grant insert on public.courses to authenticated;
+
+create policy courses_insert_admin on public.courses
+for insert to authenticated
+with check (private.is_institution_admin(institution_id));
 revoke insert, update, delete on public.timetables from authenticated;
 revoke insert, update, delete on public.timetable_entries from authenticated;
 

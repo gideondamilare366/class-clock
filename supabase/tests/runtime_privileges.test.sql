@@ -245,7 +245,7 @@ select ok(
   has_table_privilege('authenticated', 'public.classes', 'INSERT')
   and not has_table_privilege('authenticated', 'public.classes', 'UPDATE')
   and not has_table_privilege('authenticated', 'public.classes', 'DELETE')
-  and not has_table_privilege('authenticated', 'public.courses', 'INSERT')
+  and has_table_privilege('authenticated', 'public.courses', 'INSERT')
   and not has_table_privilege('authenticated', 'public.courses', 'UPDATE')
   and not has_table_privilege('authenticated', 'public.courses', 'DELETE')
   and not has_table_privilege('authenticated', 'public.timetables', 'INSERT')
