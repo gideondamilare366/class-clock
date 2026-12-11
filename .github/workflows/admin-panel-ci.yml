@@ -35,13 +35,8 @@ jobs:
       - name: Run TypeScript checks
         run: npm run typecheck
 
-      - name: Run Admin unit tests
+      - name: Run Admin unit and API security tests
         run: npm test
-      - name: Run Admin API security unit tests
-        working-directory: .
-        run: |
-          npm ci
-          npm test -- --reporter=dot
       - name: Build production application
         run: npm run build
       - name: Audit production and development dependencies

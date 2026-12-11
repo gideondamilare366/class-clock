@@ -75,7 +75,7 @@ export async function GET() {
   const timetableIds = [...new Set(entries.map((entry) => entry.timetable_id))];
   const [classesResult, timetablesResult] = await Promise.all([
     supabase.from("classes").select("id,course_id,academic_level").in("id", classIds),
-    supabase.from("timetables").select("id,title,academic_session_id").in("id", timetableIds),
+    supabase.from("timetables").select("id,title,academic_session_id,status").in("id", timetableIds),
   ]);
 
   if (classesResult.error || timetablesResult.error) {
@@ -104,10 +104,12 @@ export async function GET() {
     const course = classRecord ? courseById.get(classRecord.course_id) : null;
     const timetable = timetableById.get(entry.timetable_id);
     const session = timetable?.academic_session_id ? sessionById.get(timetable.academic_session_id) : null;
-    if (!classRecord || !course || !timetable || !session || !session.is_current) return [];
+    if (!classRecord || !course || !timetable || timetable.status !== "published" || !session || !session.is_current) return [];
     if (!classRecord.academic_level || classRecord.academic_level !== membership.academic_level) return [];
     return [{
       id: entry.id,
+      classId: classRecord.id,
+      courseId: course.id,
       courseCode: course.code,
       courseTitle: course.title,
       academicLevel: classRecord.academic_level,

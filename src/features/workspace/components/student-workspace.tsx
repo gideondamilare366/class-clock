@@ -167,7 +167,14 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
             // Private browsing/storage restrictions should not block cloud access.
           }
 
-          const hasLegacyData = Object.values(legacyWorkspace).some((items) => items.length > 0);
+          const hasLegacyData = [
+            legacyWorkspace.courses,
+            legacyWorkspace.sessions,
+            legacyWorkspace.tasks,
+            legacyWorkspace.attendance,
+            legacyWorkspace.exams,
+            legacyWorkspace.habits,
+          ].some((items) => items.length > 0);
           if (hasLegacyData) {
             workspace = legacyWorkspace;
             const migrationResponse = await fetch("/api/student-workspace", {
@@ -243,6 +250,41 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
         .slice(0, 4),
     [workspace.tasks],
   );
+  const attendanceCourses = useMemo(() => {
+    const courses = new Map<string, Pick<Course, "id" | "code" | "title">>();
+    for (const course of workspace.courses) {
+      courses.set(course.id, { id: course.id, code: course.code, title: course.title });
+    }
+    for (const entry of publishedEntries) {
+      courses.set(entry.courseId, {
+        id: entry.courseId,
+        code: entry.courseCode,
+        title: entry.courseTitle,
+      });
+    }
+    return [...courses.values()];
+  }, [publishedEntries, workspace.courses]);
+  const attendanceSessions = useMemo(() => {
+    const sessions = new Map<string, ClassSession>(
+      workspace.sessions.map((session) => [session.id, session]),
+    );
+    for (const entry of publishedEntries) {
+      const weekday = entry.dayOfWeek === 0 ? 7 : entry.dayOfWeek;
+      if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) continue;
+      sessions.set(entry.id, {
+        id: entry.id,
+        courseId: entry.courseId,
+        weekday: weekday as Weekday,
+        startTime: entry.startsAt.slice(0, 5),
+        endTime: entry.endsAt.slice(0, 5),
+        room: entry.venue ?? "",
+        classId: entry.classId,
+        source: "official",
+        occurrenceKey: entry.classId + ":" + entry.dayOfWeek + ":" + entry.startsAt,
+      });
+    }
+    return [...sessions.values()];
+  }, [publishedEntries, workspace.sessions]);
 
   function saveWorkspaceChange(
     updater: (current: StudentWorkspaceData) => StudentWorkspaceData,
@@ -310,6 +352,21 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
         attendance: [...current.attendance, { ...record, id: createId() }],
       };
     }, "Attendance saved.");
+  }
+
+  function setAttendanceTarget(target: number) {
+    if (!Number.isInteger(target) || target < 1 || target > 100) return;
+    saveWorkspaceChange((current) => ({ ...current, attendanceTarget: target }));
+  }
+
+  function setCourseAttendanceTarget(courseId: string, target: number | null) {
+    if (!courseId || (target !== null && (!Number.isInteger(target) || target < 1 || target > 100))) return;
+    saveWorkspaceChange((current) => {
+      const nextTargets = { ...(current.courseAttendanceTargets ?? {}) };
+      if (target === null) delete nextTargets[courseId];
+      else nextTargets[courseId] = target;
+      return { ...current, courseAttendanceTargets: nextTargets };
+    });
   }
 
   function addExam(exam: Omit<Exam, "id">) {
@@ -475,11 +532,9 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
 
           <PublishedTimetableSection
             active={activeSection === "timetable"}
+            previewMode={previewMode}
             onEntriesChange={handlePublishedEntriesChange}
           />
-          {activeSection === "timetable" ? (
-            <PublishedTimetableSection previewMode={previewMode} />
-          ) : null}
 
           {activeSection === "attendance" ? (
             <AttendanceSection
@@ -919,7 +974,7 @@ function AttendanceSection({
   onSetCourseAttendanceTarget,
   onNavigate,
 }: {
-  courses: Course[];
+  courses: Array<Pick<Course, "id" | "code" | "title">>;
   sessions: ClassSession[];
   records: AttendanceRecord[];
   attendanceTarget: number;
