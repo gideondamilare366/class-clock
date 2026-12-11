@@ -90,7 +90,17 @@ export async function POST(request: NextRequest) {
     user_agent: request.headers.get("user-agent")?.slice(0, 512) ?? null,
   });
   if (error) {
-    return NextResponse.json({ error: "The device subscription could not be saved." }, { status: 409, headers: PRIVATE_HEADERS });
+    const deviceLimitReached =
+      error.code === "23514" &&
+      error.message.toLowerCase().includes("maximum of 10 push subscriptions");
+    return NextResponse.json(
+      {
+        error: deviceLimitReached
+          ? "You can register up to 10 devices. Remove an old device before adding another."
+          : "The device subscription could not be saved.",
+      },
+      { status: deviceLimitReached ? 429 : 409, headers: PRIVATE_HEADERS },
+    );
   }
 
   return new NextResponse(null, { status: 204, headers: PRIVATE_HEADERS });
