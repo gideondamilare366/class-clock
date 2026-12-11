@@ -152,14 +152,23 @@ select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), 
   'suspended membership cannot receive a queued class reminder');
 
 reset role;
-update public.institution_memberships set status = 'active', matric_verification_status = 'pending_verification'
+update public.institution_memberships
+set status = 'active',
+    matric_verification_status = 'pending_verification',
+    matric_verified_at = null,
+    matric_verified_by = null,
+    matric_verification_method = null
 where id = 'a4500000-0000-4000-8000-000000000001';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'pending matric verification cannot receive a queued class reminder');
 
 reset role;
-update public.institution_memberships set matric_verification_status = 'verified'
+update public.institution_memberships
+set matric_verification_status = 'verified',
+    matric_verified_at = now(),
+    matric_verified_by = 'a1000000-0000-4000-8000-000000000001',
+    matric_verification_method = 'admin_roster_review'
 where id = 'a4500000-0000-4000-8000-000000000001';
 update public.departments set status = 'archived'
 where id = 'a3000000-0000-4000-8000-000000000001';
