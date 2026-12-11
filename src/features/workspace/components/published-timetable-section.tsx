@@ -1,20 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { PublishedTimetableEntry } from "../types";
 
-type TimetableEntry = {
-  id: string;
-  courseCode: string;
-  courseTitle: string;
-  academicLevel: string;
-  dayOfWeek: number;
-  startsAt: string;
-  endsAt: string;
-  venue: string | null;
-  lecturerName: string | null;
-  timetableTitle: string;
-  academicSession: string;
-};
+type TimetableEntry = PublishedTimetableEntry;
 type TimetableResponse = {
   setup?: string;
   academicLevel?: string;
@@ -47,7 +36,15 @@ function displayTime(value: string) {
   return `${hour % 12 || 12}:${minute} ${suffix}`;
 }
 
-export function PublishedTimetableSection({ previewMode = false }: { previewMode?: boolean }) {
+export function PublishedTimetableSection({
+  previewMode = false,
+  active = true,
+  onEntriesChange,
+}: {
+  previewMode?: boolean;
+  active?: boolean;
+  onEntriesChange?: (entries: PublishedTimetableEntry[]) => void;
+}) {
   const [payload, setPayload] = useState<TimetableResponse | null>(null);
   const [loading, setLoading] = useState(!previewMode);
   const [error, setError] = useState("");
@@ -55,7 +52,10 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
   const [submittingDepartment, setSubmittingDepartment] = useState(false);
 
   useEffect(() => {
-    if (previewMode) return;
+    if (previewMode) {
+      onEntriesChange?.([]);
+      return;
+    }
     let cancelled = false;
     async function load() {
       setLoading(true);
@@ -67,16 +67,20 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
         if (!cancelled) {
           setPayload(result);
           setSelectedDepartment(result.departments?.[0]?.id ?? "");
+          onEntriesChange?.(result.entries ?? []);
         }
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "Your timetable could not be loaded.");
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : "Your timetable could not be loaded.");
+          onEntriesChange?.([]);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     void load();
     return () => { cancelled = true; };
-  }, [previewMode]);
+  }, [previewMode, onEntriesChange]);
 
   async function saveDepartment() {
     if (!selectedDepartment) {
@@ -98,6 +102,7 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
       if (!refreshed.ok) throw new Error(nextPayload.error || "Academic profile could not be refreshed.");
       setPayload(nextPayload);
       setSelectedDepartment(nextPayload.departments?.[0]?.id ?? "");
+      onEntriesChange?.(nextPayload.entries ?? []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Department selection could not be saved.");
     } finally {
@@ -113,6 +118,8 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
     })).filter((day) => day.entries.length > 0);
   }, [payload]);
+
+  if (!active) return null;
 
   return (
     <section className="published-timetable">
@@ -160,10 +167,10 @@ export function PublishedTimetableSection({ previewMode = false }: { previewMode
           {payload?.conflicts?.length ? (
             <div className="timetable-state timetable-state-warning" role="status">
               <strong>Schedule overlaps need confirmation</strong>
-              <p>Some classes are printed in overlapping time slots. The timetable keeps the official entries visible rather than silently removing a course. Confirm which group applies to you with your department.</p>
+              <p>Some official classes have overlapping time slots. All published entries remain visible; confirm the correct group with your department.</p>
               <ul>
-                {payload.conflicts.map((conflict, index) => (
-                  <li key={index}>
+                {payload.conflicts.map((conflict) => (
+                  <li key={`${conflict.dayOfWeek}:${conflict.firstCourseCode}:${conflict.secondCourseCode}:${conflict.startsAt}`}>
                     {DAYS.find((day) => day.value === conflict.dayOfWeek)?.label}: {conflict.firstCourseCode} / {conflict.secondCourseCode}, {displayTime(conflict.startsAt)}–{displayTime(conflict.endsAt)}
                   </li>
                 ))}
