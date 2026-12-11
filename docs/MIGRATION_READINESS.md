@@ -21,21 +21,22 @@
 - Live counts remain **zero institutions, zero Auth users, zero institution memberships, and zero platform roles**. No student, Admin, or Super Admin account exists yet.
 - `pg_cron` and `pg_net` are available but not installed; the Vault has zero secrets and `cron.job` does not exist. Scheduled push dispatch is therefore not operational. VAPID secrets are absent.
 - Read-only inspection finds 24 broad default-privilege entries owned by `supabase_admin`; the owner-level ACL hardening operation remains outstanding.
-- The Student and Admin Vercel verification previews are READY. Admin Vercel SSO protection is disabled so the app's own Supabase login is reachable; the app's server-side role and MFA guards remain active. This is not a production release.
-- The Student and Admin Vercel projects have only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID`, `CLASS_CLOCK_PILOT_INSTITUTION_ID`, and `CLASS_CLOCK_PILOT_DEPARTMENT_ID` are not configured because the FUADSI institution and Computer Science department rows have not been provisioned.
+- The 10 December report recorded Student and Admin verification previews as READY. On 11 December, the connected Vercel team exposed only one `class-clock` project; its environment query returned no project variables and zero hidden production variables, and no separate Admin-panel project was visible. The latest production deployment still points to `main` commit `f867efcfe7d563b40ec566c764b8a2af4d89170c`; the new release-candidate preview is not a production release.
+- The 10 December report stated that the Student and Admin Vercel projects had only the Supabase URL and publishable key. The 11 December connected-team query returned no project-level environment variables. Reconcile the correct Vercel team/projects and configure the required Supabase URL/publishable key plus institution IDs before release.
 - Google OAuth, email confirmation, SMTP/recovery delivery, and Supabase redirect allowlists still require owner-side dashboard verification. The connected project interface does not expose those Auth provider settings.
 
 **Release remains blocked on institution provisioning, Auth configuration, the first privileged account grants, and the scheduler setup.** Do not re-run or duplicate the applied migration. No user data was seeded by the migration.
 
 
-**Last updated:** 6 December 2026  
+**Last updated:** 11 December 2026  
 **Repository:** gideondamilare366/class-clock  
-**Working branch:** feat/class-clock-rbac  
-**Pull request:** https://github.com/gideondamilare366/class-clock/pull/14  
-**Supabase target:** Gideon's existing project mcpaofxjxtardiqiajvr, eu-west-2  
-**Production migration:** Not applied  
-**Production Auth changes:** None  
-**Deployment or merge:** None
+**Working branch:** feat/department-level-timetable-provisioning  
+**Release pull request:** https://github.com/gideondamilare366/class-clock/pull/42  
+**Reviewed candidate commit:** 1981b62cd1b206a5acd8b37b5658a2518725dbbd  
+**Supabase target:** Last verified target is mcpaofxjxtardiqiajvr, eu-west-2; not accessible through the connected integration on 11 December  
+**Production migration:** No 11 December candidate migration verified/applied  
+**Production Auth changes:** None by this session  
+**Production deployment or merge:** None by this session
 
 ## 1. Executive status
 
@@ -43,13 +44,13 @@ The candidate branch now reflects the approved email/password + Google authentic
 
 The candidate also includes class-scoped private Storage reads, a new Admin matric-verification workflow, expanded assignment/audit tests, and tighter runtime privileges.
 
-**Release status: NOT READY.** The latest candidate changes still require a fresh full CI run. The owner-level supabase_admin default ACL operation is prepared but cannot be run by the normal postgres migration role. Supabase Auth provider/redirect configuration, verified FUADSI matric source, upload-client path compatibility, and production backup/restore readiness remain open.
+**Release status: NOT READY FOR PRODUCTION.** PR #42's exact reviewed commit passed Student, Admin, Edge Function, dependency/secret, isolated migration, 297 pgTAP assertion, migration-history, owner-ACL-boundary, and database-advisor checks. Production remains blocked because the target Supabase project could not be accessed, the remote migration history needs owner verification, required Vercel environment variables were not returned by the connected team, and institution/Auth/scheduler setup remains owner-controlled.
 
-No candidate migration or other write has been applied to the live project.
+The two 11 December candidate migrations were not applied by this session; their live status is unverified because the target project was inaccessible. No production secrets, Auth settings, accounts, or student data were changed.
 
-## 2. Live project baseline (read-only inspection)
+## 2. Historical initial project baseline — 6 December 2026 (superseded)
 
-The connected project identity was confirmed as mcpaofxjxtardiqiajvr in eu-west-2.
+This 6 December snapshot is retained for historical context only. The later 10 December snapshot above supersedes its six-migration/17-table counts. The connected project identity was confirmed as mcpaofxjxtardiqiajvr in eu-west-2 at that time.
 
 The live migration history contains exactly these six baseline versions:
 
@@ -71,9 +72,9 @@ Read-only inspection found:
 
 The Security Advisor result does not replace manual grant, RLS, Storage, or application-level testing.
 
-### Detailed privilege audit
+### Detailed privilege audit — 6 December 2026 (historical)
 
-A second read-only query against the live project confirmed:
+A second read-only query against the live project confirmed at that time:
 
 - 17/17 public tables have RLS and FORCE RLS enabled; all 17 are owned by postgres.
 - anon currently has at least one direct table privilege on all 17 public tables.
@@ -97,7 +98,7 @@ These six candidate migrations follow the six live baselines:
 5. 20261206190000_restrict_runtime_default_privileges.sql
 6. 20261206200000_restrict_storage_bucket_upload_types.sql
 
-The sequence is intended for a disposable CI database first. It is not a production approval.
+These six migrations were validated in isolated CI and were included in the last verified 10 December live history. They must not be re-run. The two new 11 December candidate migrations are documented in Section 3A.
 
 ### Migration 150000: class and Course Representative scope
 
@@ -165,19 +166,9 @@ The connected Supabase integration did not expose the target project on 11 Decem
 
 ## 4. Owner-level supabase_admin ACL operation
 
-The file supabase/operations/restrict_supabase_admin_default_privileges.sql contains the exact owner-level SQL to revoke broad default grants for future public/private objects created by supabase_admin.
+The file `supabase/operations/restrict_supabase_admin_default_privileges.sql` is retained as an audit artifact. Supabase's hosted-platform guidance identifies `supabase_admin` as an internal reserved role; its default privileges cannot be changed by the customer `postgres` role through the normal project connection.
 
-This operation is separate from normal migrations because PostgreSQL requires the executing role to be supabase_admin or a member of it. The live connection reports current_user=postgres, rolcreaterole=true, rolsuper=false, and no membership in supabase_admin. The live supabase_admin role is LOGIN and SUPERUSER, but its credentials are not available through this connection. The postgres migration role cannot alter its default privileges without membership.
-
-**State: prepared, not executed.**
-
-Required completion:
-1. Gideon or the authorized Supabase project owner connects as supabase_admin or a member of that role.
-2. Runs the operations SQL.
-3. Confirms the final verification query returns zero PUBLIC, anon, or authenticated grants for public/private default ACLs.
-4. Captures the result for the release record.
-
-Do not try to bypass the role-membership boundary by granting supabase_admin membership to an application role. Do not create application tables under supabase_admin. Continue creating application schema objects as postgres with explicit grants.
+**This is not a production release gate for the current hosted project. Do not ask the owner to assume `supabase_admin`, grant it to `postgres`, or weaken role boundaries.** The actionable application control is `20261206190000_restrict_runtime_default_privileges.sql`, which restricts grants/default privileges for `postgres`-owned application objects. If a specific exposed `supabase_admin`-owned object is discovered, open a Supabase support case with its exact grants rather than attempting to assume the reserved role.
 
 ## 5. Tests added on the candidate branch
 

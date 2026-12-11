@@ -25,7 +25,7 @@ The last verified live target was Gideon's Supabase project `mcpaofxjxtardiqiajv
 - Security Advisor currently reports five authenticated `SECURITY DEFINER` RPCs and one multiple-permissive-policy performance warning. The five RPCs are intentionally callable by authenticated clients and each performs its own identity, AAL2, institution-scope or service-role checks; review the function definitions and tests rather than blindly revoking them.
 - **Zero institutions, zero Auth users, zero institution memberships, and zero platform roles.** No student, Admin, or Super Admin account currently exists.
 - `pg_cron` and `pg_net` are available in the extension catalogue but are not installed; `cron.job` is absent; the Vault contains zero secrets. The scheduled dispatcher therefore is not operational.
-- On 10 December, the owner reported two Vercel projects with only the Supabase URL and publishable key. A 11 December read-only inspection of the connected Vercel team found one `class-clock` project, no project-level environment variables (`hiddenProductionEnvCount` was zero), and no separately visible Admin-panel project. Reconcile this discrepancy in the correct Vercel team before release. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID`, `CLASS_CLOCK_PILOT_INSTITUTION_ID`, and `CLASS_CLOCK_PILOT_DEPARTMENT_ID` still require owner-side confirmation after institution provisioning.
+- On 10 December, the owner reported two Vercel projects with only the Supabase URL and publishable key. An 11 December read-only inspection of the connected Vercel team found one `class-clock` project, no project-level environment variables (`hiddenProductionEnvCount` was zero), and no separately visible Admin-panel project. Reconcile this discrepancy in the correct Vercel team before release. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID`, `CLASS_CLOCK_PILOT_INSTITUTION_ID`, and `CLASS_CLOCK_PILOT_DEPARTMENT_ID` still require owner-side confirmation after institution provisioning.
 - Google OAuth, email confirmation, redirect allowlists, recovery templates, and SMTP delivery require owner-side dashboard verification; the connected read-only project interface does not expose those Auth provider settings.
 
 One additive production migration was applied on 10 December 2026: department timetable RPC hardening, archived-department visibility enforcement, conflict-review fields, draft-review invalidation, and conflict-confirmation audit logging. The live migration history was re-read afterward and contains 16 versions. Do not re-run this migration or any earlier migration. The owner-level `supabase_admin` default-ACL operation remains outstanding; live read-only inspection currently finds 24 broad default-privilege entries. This is a managed-platform ownership limitation described in Section 3, not a task to work around.
@@ -48,9 +48,9 @@ Before student onboarding can complete, the owner must provision the approved FU
 **Release PR:** https://github.com/gideondamilare366/class-clock/pull/42  
 **Last verified CI:** Student, Admin, Edge Function, dependency/secret checks and isolated Supabase migration/RLS/advisor checks passed; database suite passed 297 assertions across 8 test files. Re-run all checks if the branch head changes.
 
-## 1. Current production baseline
+## 1. Historical initial production baseline — 5 December 2026 (superseded)
 
-The live project is currently `ACTIVE_HEALTHY`. Its migration history contains exactly these six applied baseline migrations:
+The six migrations below are the original schema baseline only. The last verified full live history is 16 migrations through `20261210083717_harden_timetable_admin_rpcs` as recorded in the 10 December snapshot above. This older six-migration list is retained for history and must not be treated as the complete current migration history:
 
 1. `20261205204440_initial_class_clock_schema`
 2. `20261205204549_harden_rls_and_enable_realtime`
@@ -59,7 +59,7 @@ The live project is currently `ACTIVE_HEALTHY`. Its migration history contains e
 5. `20261205204912_link_notifications_to_reminders`
 6. `20261205204921_enforce_unique_reminder_notification`
 
-The six candidate migrations below are not applied. The current live project has no institution records, Auth users, institution memberships, or reminders. Do not assume FUADSI or an initial administrator already exists.
+The 10 December snapshot reported zero institutions, Auth users, institution memberships, and platform roles. The two current candidate migrations are listed in Section 5; their production application status has not been verified.
 
 ## 2. Release gates and ownership
 
@@ -70,7 +70,7 @@ This runbook separates actions by authority:
 - **FUADSI authority:** approve the institution's official display name, matric-number normalization rule, and the evidence source/process used for matric verification.
 - **Application deploy owner:** configure the public publishable key and institution IDs in each app's hosting environment. Never place a secret/service-role key in a browser environment.
 
-Do not merge PR #18 to `main`, deploy a new application version, or apply production migrations merely because CI is green. CI validates the candidate in isolation; it does not approve production changes.
+Do not merge PR #42 to `main`, deploy a new application version, or apply production migrations merely because CI is green. CI validates the candidate in isolation; it does not approve production changes.
 
 ## 3. Important correction: the supabase_admin default-ACL script
 
@@ -89,9 +89,9 @@ The owner should complete all of these before applying anything:
 1. Confirm the dashboard project reference is exactly `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Stop if it differs.
 2. Freeze schema changes from other contributors during the release window. Only one operator should push migrations.
 3. Confirm PR #42's head is still the reviewed commit above. If it moved, rerun all CI and review the changed migrations.
-4. Confirm the remote migration history still contains only the six baseline versions listed in Section 1. Stop on drift or any unexpected migration.
+4. Confirm the remote migration history still matches the last verified 16-version history through `20261210083717_harden_timetable_admin_rpcs`. Stop on drift or any unexpected migration.
 5. Take a database backup and confirm that the owner knows how to restore it. Include schema, data, and role information as appropriate; separately record that Storage object bytes, Auth provider settings, Edge Functions, and other project settings may require separate backup/configuration steps.
-6. Review the exact six migration files in Section 5. Do not use an unreviewed local directory or another branch.
+6. Review the exact two candidate migration files in Section 5. Do not use an unreviewed local directory or another branch.
 7. Confirm FUADSI has approved:
    - Its official institution display name and `fuadsi` slug.
    - Whether uppercase(trimmed) is the correct matric-number normalization rule. It is provisional in the candidate migration.
@@ -119,7 +119,7 @@ Do not re-run any migration. Do not mark a migration applied manually. Do not pa
 
 After the migration push, verify all of the following before provisioning accounts:
 
-- The remote migration history contains the six baseline versions plus all six candidate versions, with no missing or duplicate versions.
+- The remote migration history contains the 16 last-verified versions plus the two approved candidate versions, with no missing or duplicate versions. Confirm the actual remote history first; do not assume the 10 December snapshot is still current.
 - All application tables remain RLS-enabled and FORCE RLS remains enabled where required.
 - `anon` has no direct application-table privileges.
 - `authenticated` no longer has TRUNCATE, REFERENCES, TRIGGER, or MAINTAIN on application tables, nor broad sequence privileges.
