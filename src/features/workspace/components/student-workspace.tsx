@@ -168,7 +168,15 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
             // Private browsing/storage restrictions should not block cloud access.
           }
 
-          const hasLegacyData = Object.values(legacyWorkspace).some((items) => items.length > 0);
+          const hasLegacyData =
+            legacyWorkspace.courses.length > 0 ||
+            legacyWorkspace.sessions.length > 0 ||
+            legacyWorkspace.tasks.length > 0 ||
+            legacyWorkspace.attendance.length > 0 ||
+            legacyWorkspace.exams.length > 0 ||
+            legacyWorkspace.habits.length > 0 ||
+            (legacyWorkspace.attendanceTarget ?? 75) !== 75 ||
+            Object.keys(legacyWorkspace.courseAttendanceTargets ?? {}).length > 0;
           if (hasLegacyData) {
             workspace = legacyWorkspace;
             const migrationResponse = await fetch("/api/student-workspace", {
@@ -214,6 +222,40 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
     getClockSnapshot,
     getServerClockSnapshot,
   );
+
+  const attendanceSessions = useMemo(() => {
+    const officialSessions: ClassSession[] = publishedEntries.flatMap((entry) => {
+      const weekday = entry.dayOfWeek === 0 ? 7 : entry.dayOfWeek;
+      if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) return [];
+      return [{
+        id: entry.id,
+        courseId: entry.courseId,
+        weekday: weekday as Weekday,
+        startTime: entry.startsAt.slice(0, 5),
+        endTime: entry.endsAt.slice(0, 5),
+        room: entry.venue ?? "",
+        classId: entry.classId,
+        source: "official" as const,
+        occurrenceKey: `${entry.classId}:${entry.dayOfWeek}:${entry.startsAt.slice(0, 5)}`,
+      }];
+    });
+    return officialSessions.length ? officialSessions : workspace.sessions;
+  }, [publishedEntries, workspace.sessions]);
+
+  const attendanceCourses = useMemo(() => {
+    const byId = new Map(workspace.courses.map((course) => [course.id, course]));
+    for (const entry of publishedEntries) {
+      if (!byId.has(entry.courseId)) {
+        byId.set(entry.courseId, {
+          id: entry.courseId,
+          code: entry.courseCode,
+          title: entry.courseTitle,
+          units: 1,
+        });
+      }
+    }
+    return [...byId.values()];
+  }, [publishedEntries, workspace.courses]);
   const currentDate = new Date(currentTime);
   const todayLabel = currentTime === 0
     ? "Your academic day, organised."
@@ -293,9 +335,13 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
 
   function saveAttendance(record: Omit<AttendanceRecord, "id">) {
     saveWorkspaceChange((current) => {
-      const existing = current.attendance.find(
-        (item) => item.sessionId === record.sessionId && item.date === record.date,
-      );
+      const existing = current.attendance.find((item) => {
+        if (item.date !== record.date) return false;
+        if (record.occurrenceKey && item.occurrenceKey) {
+          return item.occurrenceKey === record.occurrenceKey;
+        }
+        return item.sessionId === record.sessionId;
+      });
 
       if (existing) {
         return {
@@ -311,6 +357,25 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
         attendance: [...current.attendance, { ...record, id: createId() }],
       };
     }, "Attendance saved.");
+  }
+
+  function setAttendanceTarget(target: number) {
+    saveWorkspaceChange(
+      (current) => ({ ...current, attendanceTarget: target }),
+      "Overall attendance target saved.",
+    );
+  }
+
+  function setCourseAttendanceTarget(courseId: string, target: number | null) {
+    saveWorkspaceChange((current) => {
+      const nextTargets = { ...(current.courseAttendanceTargets ?? {}) };
+      if (target === null) {
+        delete nextTargets[courseId];
+      } else {
+        nextTargets[courseId] = target;
+      }
+      return { ...current, courseAttendanceTargets: nextTargets };
+    }, "Course attendance target saved.");
   }
 
   function addExam(exam: Omit<Exam, "id">) {
@@ -475,12 +540,10 @@ export function StudentWorkspace({ previewMode = false }: { previewMode?: boolea
           ) : null}
 
           <PublishedTimetableSection
+            previewMode={previewMode}
             active={activeSection === "timetable"}
             onEntriesChange={handlePublishedEntriesChange}
           />
-          {activeSection === "timetable" ? (
-            <PublishedTimetableSection previewMode={previewMode} />
-          ) : null}
 
           {activeSection === "attendance" ? (
             <AttendanceSection
