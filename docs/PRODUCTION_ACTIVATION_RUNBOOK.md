@@ -1,12 +1,22 @@
 # Class Clock Production Backend Activation Runbook
 
-**Status:** Prepared for owner review. No production writes authorized by this document.
+## Repository and hosting validation — 11 December 2026
+
+- Active release candidate: PR #42, branch `feat/department-level-timetable-provisioning`, commit `1981b62cd1b206a5acd8b37b5658a2518725dbbd`.
+- The latest isolated CI run passed Student and Admin lint/type/unit/build checks, dependency audits, frontend secret scanning, Edge Function type checks, all database migrations, and **297 pgTAP assertions across 8 test files**.
+- The database advisor returned no ERROR-level findings after replacing the Super Admin audit view's SECURITY DEFINER view boundary with a `security_invoker=true` view backed by a narrowly scoped, AAL2-checked private function. CI now fails on future advisor ERROR findings.
+- The two release-candidate migrations after the last verified live baseline are `20261211173636_secure_reminder_dispatch_and_subscriptions.sql` and `20261211175148_scope_super_admin_governance_only.sql`. They passed in the isolated database; their live application status has **not** been verified.
+- The connected Supabase integration did not expose project `mcpaofxjxtardiqiajvr`; only a different project was listed. The 10 December production snapshot below remains the last verified snapshot, not a fresh 11 December inspection. No production migrations, seeds, secrets, or Auth settings were changed.
+- The connected Vercel team exposes one `class-clock` project. Its environment-variable query returned no project variables and zero hidden production variables; a separate Admin-panel project was not visible. The latest production deployment still points to `main` commit `f867efcfe7d563b40ec566c764b8a2af4d89170c`. The release-candidate preview for commit `1981b62cd1b206a5acd8b37b5658a2518725dbbd` is READY, but it is not a production deployment.
+- Do not merge PR #42, apply the two candidate migrations, or promote the preview until the owner confirms the exact Supabase project, remote migration history, required Vercel environment configuration, and production approval.
+
+**Status:** Prepared for owner review. No production writes authorized by this document; PR #42 remains an unmerged release candidate.
 
 ## Live project correction — 10 December 2026
 
 > This read-only snapshot supersedes the historical baseline and migration-count statements in the sections below. Those sections document the earlier release plan and must not be used as a description of the current live database.
 
-The current live target is still Gideon's Supabase project `mcpaofxjxtardiqiajvr` in `eu-west-2`. Inspection on 10 December 2026 found:
+The last verified live target was Gideon's Supabase project `mcpaofxjxtardiqiajvr` in `eu-west-2`. Inspection on 10 December 2026 found the following. This snapshot was not refreshed on 11 December because the connected Supabase integration could not access that project; treat it as last-known state, not a current confirmation:
 
 - **16 recorded migrations** applied, through `20261210083717_harden_timetable_admin_rpcs` (the repository file is `20261210083717_harden_timetable_admin_rpcs.sql`). This additive migration was applied after the isolated migration/RLS suite passed.
 - **19/19 public tables** have both RLS and FORCE RLS enabled.
@@ -15,7 +25,7 @@ The current live target is still Gideon's Supabase project `mcpaofxjxtardiqiajvr
 - Security Advisor currently reports five authenticated `SECURITY DEFINER` RPCs and one multiple-permissive-policy performance warning. The five RPCs are intentionally callable by authenticated clients and each performs its own identity, AAL2, institution-scope or service-role checks; review the function definitions and tests rather than blindly revoking them.
 - **Zero institutions, zero Auth users, zero institution memberships, and zero platform roles.** No student, Admin, or Super Admin account currently exists.
 - `pg_cron` and `pg_net` are available in the extension catalogue but are not installed; `cron.job` is absent; the Vault contains zero secrets. The scheduled dispatcher therefore is not operational.
-- Both Vercel projects currently contain only the Supabase URL and publishable key. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID`, `CLASS_CLOCK_PILOT_INSTITUTION_ID`, and `CLASS_CLOCK_PILOT_DEPARTMENT_ID` are absent because the institution and department rows have not been provisioned.
+- On 10 December, the owner reported two Vercel projects with only the Supabase URL and publishable key. A 11 December read-only inspection of the connected Vercel team found one `class-clock` project, no project-level environment variables (`hiddenProductionEnvCount` was zero), and no separately visible Admin-panel project. Reconcile this discrepancy in the correct Vercel team before release. `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID`, `CLASS_CLOCK_PILOT_INSTITUTION_ID`, and `CLASS_CLOCK_PILOT_DEPARTMENT_ID` still require owner-side confirmation after institution provisioning.
 - Google OAuth, email confirmation, redirect allowlists, recovery templates, and SMTP delivery require owner-side dashboard verification; the connected read-only project interface does not expose those Auth provider settings.
 
 One additive production migration was applied on 10 December 2026: department timetable RPC hardening, archived-department visibility enforcement, conflict-review fields, draft-review invalidation, and conflict-confirmation audit logging. The live migration history was re-read afterward and contains 16 versions. Do not re-run this migration or any earlier migration. The owner-level `supabase_admin` default-ACL operation remains outstanding; live read-only inspection currently finds 24 broad default-privilege entries. This is a managed-platform ownership limitation described in Section 3, not a task to work around.
@@ -33,10 +43,10 @@ Admin and Super Admin are separate authorization roles, not separate password da
 Before student onboarding can complete, the owner must provision the approved FUADSI institution and Computer Science department, then add the resulting institution UUID as `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` to the Student Vercel project. Until then, signup and email authentication can work, but institution onboarding and protected academic data cannot.
   
 **Target project:** `mcpaofxjxtardiqiajvr` (Gideon's project, `eu-west-2`, PostgreSQL 17).  
-**Candidate branch:** `integration/student-backend-frontend`  
-**Candidate commit reviewed:** `a0b7ae62b5dbaebab5f7c2d9ac459eae9e57334c`  
-**Release PR:** https://github.com/gideondamilare366/class-clock/pull/18  
-**Last verified CI:** Student, Admin and Edge Function checks passed; database suite passed 120 assertions on the candidate head. Re-run all checks if the branch head changes.
+**Candidate branch:** `feat/department-level-timetable-provisioning`  
+**Candidate commit reviewed:** `1981b62cd1b206a5acd8b37b5658a2518725dbbd`  
+**Release PR:** https://github.com/gideondamilare366/class-clock/pull/42  
+**Last verified CI:** Student, Admin, Edge Function, dependency/secret checks and isolated Supabase migration/RLS/advisor checks passed; database suite passed 297 assertions across 8 test files. Re-run all checks if the branch head changes.
 
 ## 1. Current production baseline
 
@@ -78,7 +88,7 @@ The owner should complete all of these before applying anything:
 
 1. Confirm the dashboard project reference is exactly `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Stop if it differs.
 2. Freeze schema changes from other contributors during the release window. Only one operator should push migrations.
-3. Confirm PR #18's head is still the reviewed commit above. If it moved, rerun all CI and review the changed migrations.
+3. Confirm PR #42's head is still the reviewed commit above. If it moved, rerun all CI and review the changed migrations.
 4. Confirm the remote migration history still contains only the six baseline versions listed in Section 1. Stop on drift or any unexpected migration.
 5. Take a database backup and confirm that the owner knows how to restore it. Include schema, data, and role information as appropriate; separately record that Storage object bytes, Auth provider settings, Edge Functions, and other project settings may require separate backup/configuration steps.
 6. Review the exact six migration files in Section 5. Do not use an unreviewed local directory or another branch.
@@ -92,20 +102,18 @@ The owner should complete all of these before applying anything:
 
 ## 5. Exact candidate migration order
 
-Apply these six migrations in timestamp order, after the six existing baseline migrations:
+The last verified live migration history ended at `20261210083717_harden_timetable_admin_rpcs` (16 recorded migrations). The connected Supabase integration could not access the target project during the 11 December review, so the remote history must be re-read by the project owner before any push.
+
+The current release candidate contains these two additive migrations after that last verified baseline:
 
 | Order | Migration | Purpose |
 |---:|---|---|
-| 1 | `20261206150000_scope_course_representatives_and_cloud_workspace.sql` | Explicit class-scoped Course Representative assignments, immutable/revocable assignment history, and per-user cloud workspace storage |
-| 2 | `20261206160000_email_first_student_identity.sql` | Email-first Auth UUID identity, optional matric onboarding, pending/verified/rejected states, trusted registration and AAL2 verification RPCs |
-| 3 | `20261206170000_require_mfa_for_privileged_rls.sql` | AAL2 enforcement for Admin and Super Admin database authorization |
-| 4 | `20261206180000_require_verified_matric_and_class_storage_scope.sql` | Verified-matric gate for Student academic access and class-scoped private Storage policies |
-| 5 | `20261206190000_restrict_runtime_default_privileges.sql` | Least-privilege runtime grants, audit-log write protection, and restricted defaults for `postgres`-owned application objects |
-| 6 | `20261206200000_restrict_storage_bucket_upload_types.sql` | Private bucket enforcement, MIME allowlists, and existing 5/10/20 MiB size caps |
+| 1 | `20261211173636_secure_reminder_dispatch_and_subscriptions.sql` | Revalidates recipient membership/cohort/course/timetable state at dispatch time, restricts dispatcher authorization, and hardens push-subscription endpoint/key/device limits. |
+| 2 | `20261211175148_scope_super_admin_governance_only.sql` | Separates Super Admin governance from institution operations, restricts membership and role scope, and exposes a redacted audit summary through an invoker-secured view backed by a private AAL2-checked helper. |
 
-Use the reviewed repository branch and the current Supabase CLI. Before pushing, inspect `supabase db push --help` for the installed CLI version and use its supported dry-run option if available. Link only to the target project. Then run the migration push once, from one operator, and immediately compare the remote migration history with the expected twelve versions. Do not manually paste migration SQL into the SQL Editor; that bypasses migration history.
+Both migrations pass the isolated Supabase migration and pgTAP suite at the reviewed commit. This does not prove they are absent from or present in the live project. Before production, the owner must compare the remote history against the 16-version last-known baseline and confirm whether either candidate migration has already been applied.
 
-If a migration fails, stop. Capture the complete error, inspect the actual migration history and schema state, and prepare a reviewed forward repair. Do not blindly rerun, mark a migration applied, or reset production.
+Do not re-run any migration. Do not mark a migration applied manually. Do not paste SQL into the production SQL Editor. If the remote history differs from the reviewed baseline, stop and reconcile the actual schema/history before proceeding.
 
 ## 6. Post-migration database verification
 

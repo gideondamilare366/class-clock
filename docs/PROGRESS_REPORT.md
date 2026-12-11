@@ -1,8 +1,18 @@
 # Class Clock — Delivery Progress Report
 
-## Current live status — 10 December 2026
+## Repository and hosting validation — 11 December 2026
 
-> This section supersedes the historical status, migration-count, and release statements below. Those sections describe earlier snapshots and must not be treated as the current live state.
+- Active release candidate: PR #42, branch `feat/department-level-timetable-provisioning`, commit `1981b62cd1b206a5acd8b37b5658a2518725dbbd`.
+- The latest isolated CI run passed Student and Admin lint/type/unit/build checks, dependency audits, frontend secret scanning, Edge Function type checks, all database migrations, and **297 pgTAP assertions across 8 test files**.
+- The database advisor returned no ERROR-level findings after replacing the Super Admin audit view's SECURITY DEFINER view boundary with a `security_invoker=true` view backed by a narrowly scoped, AAL2-checked private function. CI now fails on future advisor ERROR findings.
+- The two release-candidate migrations after the last verified live baseline are `20261211173636_secure_reminder_dispatch_and_subscriptions.sql` and `20261211175148_scope_super_admin_governance_only.sql`. They passed in the isolated database; their live application status has **not** been verified.
+- The connected Supabase integration did not expose project `mcpaofxjxtardiqiajvr`; only a different project was listed. The 10 December production snapshot below remains the last verified snapshot, not a fresh 11 December inspection. No production migrations, seeds, secrets, or Auth settings were changed.
+- The connected Vercel team exposes one `class-clock` project. Its environment-variable query returned no project variables and zero hidden production variables; a separate Admin-panel project was not visible. The latest production deployment still points to `main` commit `f867efcfe7d563b40ec566c764b8a2af4d89170c`. The release-candidate preview for commit `1981b62cd1b206a5acd8b37b5658a2518725dbbd` is READY, but it is not a production deployment.
+- Do not merge PR #42, apply the two candidate migrations, or promote the preview until the owner confirms the exact Supabase project, remote migration history, required Vercel environment configuration, and production approval.
+
+## Last verified live status — 10 December 2026 (not refreshed on 11 December)
+
+> This is the last verified production snapshot. The target Supabase project could not be accessed through the connected integration on 11 December; do not treat this as a fresh live-state confirmation.
 
 - Gideon's project `mcpaofxjxtardiqiajvr`, region `eu-west-2`, has **16 recorded migrations**, through `20261210083717_harden_timetable_admin_rpcs`. The repository migration filename matches that recorded version.
 - The additive timetable hardening migration was applied after the isolated Supabase migration/RLS test suite passed. It adds the Admin timetable RPC protections, active-department visibility checks, conflict-review state, review invalidation on draft-entry changes, and conflict-confirmation audit logging.
