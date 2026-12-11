@@ -507,6 +507,7 @@ with check (
      and im.status = 'active'
     where c.id = enrollments.class_id
       and c.institution_id = enrollments.institution_id
+      and c.status = 'active'
       and private.is_institution_admin(c.institution_id)
   )
 );
@@ -533,21 +534,13 @@ with check (
      and im.status = 'active'
     where c.id = enrollments.class_id
       and c.institution_id = enrollments.institution_id
+      and c.status = 'active'
       and private.is_institution_admin(c.institution_id)
   )
 );
 
-create policy enrollments_delete_admin
-on public.enrollments for delete to authenticated
-using (
-  exists (
-    select 1
-    from public.classes c
-    where c.id = enrollments.class_id
-      and c.institution_id = enrollments.institution_id
-      and private.is_institution_admin(c.institution_id)
-  )
-);
+drop policy if exists enrollments_delete_admin on public.enrollments;
+revoke delete on public.enrollments from authenticated;
 
 comment on function private.is_institution_admin(uuid) is
   'AAL2 Institution Admin check. Super Admin platform role never implies institution operational access.';
