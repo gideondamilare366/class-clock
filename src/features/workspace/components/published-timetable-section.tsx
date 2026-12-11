@@ -9,6 +9,14 @@ type TimetableResponse = {
   academicLevel?: string;
   departments?: { id: string; name: string }[];
   entries?: TimetableEntry[];
+  conflicts?: Array<{
+    dayOfWeek: number;
+    academicLevel: string;
+    firstCourseCode: string;
+    secondCourseCode: string;
+    startsAt: string;
+    endsAt: string;
+  }>;
   error?: string;
 };
 const DAYS = [
@@ -155,7 +163,21 @@ export function PublishedTimetableSection({
       ) : !grouped.length ? (
         <div className="timetable-state"><strong>No published timetable yet</strong><p>Your department has not published a timetable for your current academic session.</p></div>
       ) : (
-        <div className="published-days">
+        <>
+          {payload?.conflicts?.length ? (
+            <div className="timetable-state timetable-state-warning" role="status">
+              <strong>Schedule overlaps need confirmation</strong>
+              <p>Some official classes have overlapping time slots. All published entries remain visible; confirm the correct group with your department.</p>
+              <ul>
+                {payload.conflicts.map((conflict) => (
+                  <li key={`${conflict.dayOfWeek}:${conflict.firstCourseCode}:${conflict.secondCourseCode}:${conflict.startsAt}`}>
+                    {DAYS.find((day) => day.value === conflict.dayOfWeek)?.label}: {conflict.firstCourseCode} / {conflict.secondCourseCode}, {displayTime(conflict.startsAt)}–{displayTime(conflict.endsAt)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className="published-days">
           {grouped.map((day) => (
             <section className="published-day" key={day.value}>
               <h2>{day.label}</h2>
@@ -176,7 +198,8 @@ export function PublishedTimetableSection({
               </div>
             </section>
           ))}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

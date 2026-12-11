@@ -87,9 +87,35 @@ Deno.serve(async (request: Request) => {
 
   let delivered = 0;
   let failed = 0;
+  let cancelled = 0;
   let expiredSubscriptions = 0;
 
   for (const reminder of dueReminders ?? []) {
+    // Membership, verification, department, level, class, course, academic
+    // session and publication state may have changed since scheduling.
+    const { data: authorized, error: authorizationError } = await supabase.rpc(
+      "can_dispatch_reminder",
+      { p_reminder_id: reminder.id },
+    );
+
+    if (authorizationError) {
+      await supabase.from("reminders")
+        .update({ status: "pending", dispatch_claimed_at: null })
+        .eq("id", reminder.id).eq("status", "processing");
+      failed += 1;
+      console.error("Reminder authorization could not be verified.");
+      continue;
+    }
+
+    if (authorized !== true) {
+      const { error: cancelError } = await supabase.from("reminders")
+        .update({ status: "cancelled", dispatch_claimed_at: null })
+        .eq("id", reminder.id).eq("status", "processing");
+      if (cancelError) failed += 1;
+      else cancelled += 1;
+      continue;
+    }
+
     const { error: notificationError } = await supabase
       .from("notifications")
       .upsert({
@@ -205,6 +231,7 @@ Deno.serve(async (request: Request) => {
     processed: (dueReminders ?? []).length,
     delivered,
     failed,
+    cancelled,
     expiredSubscriptions,
     checked_at: now,
   });

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { MagneticButton } from "@/components/magnetic-button";
 
 type Institution = { id: string; name: string };
 type ClassOption = {
@@ -179,9 +180,9 @@ export function CourseRepresentativeManagement() {
               {availableRepresentatives.map((item) => <option key={item.userId} value={item.userId}>{item.name}</option>)}
             </select>
           </label>
-          <button className="rep-primary-button" type="submit" disabled={saving || loading || !classId || !representativeUserId}>
+          <MagneticButton className="rep-primary-button" type="submit" disabled={saving || loading || !classId || !representativeUserId}>
             {saving ? "Saving…" : "Assign to class"}
-          </button>
+          </MagneticButton>
         </form>
         {availableClasses.length === 0 && !loading && <p className="rep-empty-hint">No active classes are available for {institutionName}.</p>}
         {availableRepresentatives.length === 0 && !loading && <p className="rep-empty-hint">No active Course Representative memberships are available for this institution.</p>}

@@ -1,5 +1,5 @@
 export type ConsoleScope = "admin" | "super-admin";
-export type NavigationItem = { label: string; href: string; description: string };
+export type NavigationItem = { label: string; href: string; description: string; group?: string };
 
 export const adminNavigation: NavigationItem[] = [
   { label: "Overview", href: "/admin", description: "Operational summary" },
@@ -15,12 +15,12 @@ export const adminNavigation: NavigationItem[] = [
 ];
 
 export const superAdminNavigation: NavigationItem[] = [
-  { label: "Overview", href: "/super-admin", description: "Platform governance overview" },
-  { label: "Institutions", href: "/super-admin/institutions", description: "Institution-level configuration" },
-  { label: "Administrators", href: "/super-admin/administrators", description: "Administrative identities" },
-  { label: "Access control", href: "/super-admin/access-control", description: "Roles and permission policy" },
-  { label: "System settings", href: "/super-admin/settings", description: "Platform configuration" },
-  { label: "Audit logs", href: "/super-admin/audit", description: "Privileged action history" },
+  { group: "Overview", label: "Dashboard", href: "/super-admin", description: "Platform operations overview" },
+  { group: "Platform", label: "Institutions", href: "/super-admin/institutions", description: "Institution registry and configuration" },
+  { group: "Platform", label: "Administrators", href: "/super-admin/administrators", description: "Privileged administrator identities" },
+  { group: "Security", label: "Access control", href: "/super-admin/access-control", description: "Roles and permission policy" },
+  { group: "Monitoring", label: "Audit logs", href: "/super-admin/audit", description: "Privileged action history" },
+  { group: "System", label: "Settings", href: "/super-admin/settings", description: "Platform configuration" },
 ];
 
 export function getSectionTitle(scope: ConsoleScope, section: string): NavigationItem | undefined {

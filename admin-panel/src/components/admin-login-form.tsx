@@ -17,17 +17,49 @@ export function AdminLoginForm() {
     setError("");
     try {
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
-      if (signInError) throw signInError;
+      if (signInError || !signedIn.user) throw signInError ?? new Error("Authentication did not return a user.");
+
+      const { data: platformRole, error: roleError } = await supabase
+        .from("platform_roles")
+        .select("role")
+        .eq("user_id", signedIn.user.id)
+        .eq("role", "super_admin")
+        .is("revoked_at", null)
+        .maybeSingle();
+      if (roleError) throw roleError;
+
+      let hasInstitutionAdminRole = false;
+      if (!platformRole) {
+        const { data: adminMembership, error: membershipError } = await supabase
+          .from("institution_memberships")
+          .select("id")
+          .eq("user_id", signedIn.user.id)
+          .eq("role", "admin")
+          .eq("status", "active")
+          .limit(1)
+          .maybeSingle();
+        if (membershipError) throw membershipError;
+        hasInstitutionAdminRole = Boolean(adminMembership);
+      }
+
+      if (!platformRole && !hasInstitutionAdminRole) {
+        await supabase.auth.signOut({ scope: "local" });
+        throw new Error("This account has no administrative role.");
+      }
 
       const { data: assurance, error: assuranceError } =
         await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assuranceError) throw assuranceError;
 
-      router.replace(assurance.currentLevel === "aal2" ? "/admin" : "/mfa-required");
+      router.replace(
+        assurance.currentLevel === "aal2"
+          ? platformRole?.role === "super_admin" ? "/super-admin" : "/admin"
+          : "/mfa-required",
+      );
       router.refresh();
     } catch {
       setError("Unable to sign in with those details. Check your credentials or contact the project owner.");

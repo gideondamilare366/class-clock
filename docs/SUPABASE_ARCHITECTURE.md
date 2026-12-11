@@ -96,16 +96,3 @@ The feature branch adds a cohort-aware timetable flow using the existing `instit
 Admin timetable drafts are created transactionally through an invoker-rights RPC. Drafts remain hidden from students until an authorized Admin publishes them. PostgreSQL RLS filters class, course, timetable and entry reads by verified institution membership, department, academic level and current academic session. The frontend does not rely on client-side filtering for cohort isolation.
 
 See `docs/DEPARTMENT_LEVEL_TIMETABLE_DESIGN.md` for the workflow, acceptance criteria and implementation limits. The migration and tests are on `feat/department-level-timetable-provisioning`; they have not been applied to the production Supabase project and have not yet been executed against an isolated database. The Admin builder currently accepts structured course entries and does not parse PDFs. No Computer Science course or timetable data has been seeded.
-
-
-## Department-level timetable provisioning
-
-The Admin application publishes timetable drafts scoped to one institution, department and academic session. Each entry is assigned to an academic level. The Student application reads only the published timetable for the authenticated student's verified department and assigned level.
-
-- Department selection is a student action; academic-level assignment is an Admin verification action.
-- Admin draft creation and publication require an authenticated AAL2 Admin/Super Admin session.
-- PostgreSQL validates course ownership, class-level scope, time overlaps and venue conflicts.
-- Students cannot write timetable records or change their own academic level.
-- The timetable UI uses private, no-store API responses and never trusts client-supplied role or institution scope.
-
-The migration is `20261207130000_department_level_timetable_provisioning.sql`. It depends on the six preceding Supabase security/identity migrations. Its pgTAP suite covers Admin draft creation, publication, audit logging, department and level isolation, venue conflicts, unverified students, and the Admin class-insert RLS boundary. Production application is not complete until the migration sequence and initial institution records are provisioned.

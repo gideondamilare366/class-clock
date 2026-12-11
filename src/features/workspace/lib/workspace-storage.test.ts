@@ -160,6 +160,18 @@ describe("workspace storage", () => {
     expect(readWorkspace(storage)).toEqual(EMPTY_WORKSPACE);
   });
 
+  it("accepts late and excused attendance statuses", () => {
+    const valid = {
+      ...v3Workspace,
+      attendance: [
+        { ...v2Workspace.attendance[0], status: "late" as const },
+        { ...v2Workspace.attendance[0], id: "a2", status: "excused" as const },
+      ],
+    };
+    const storage = createMemoryStorage({ [WORKSPACE_STORAGE_KEY]: JSON.stringify(valid) });
+    expect(readWorkspace(storage).attendance).toEqual(valid.attendance);
+  });
+
   it("rejects attendance records with an unsupported status", () => {
     const invalid = JSON.stringify({
       ...v3Workspace,

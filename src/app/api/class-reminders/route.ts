@@ -151,7 +151,6 @@ export async function POST(request: NextRequest) {
     title: string;
     remind_at: string;
     channel: "push";
-    status: "pending";
   }> = [];
 
   for (const entry of entries) {
@@ -182,7 +181,6 @@ export async function POST(request: NextRequest) {
         title: `Class in 30 minutes: ${course.code}`,
         remind_at: remindAt.toISOString(),
         channel: "push",
-        status: "pending",
       });
     }
   }

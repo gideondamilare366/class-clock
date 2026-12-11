@@ -247,7 +247,9 @@ function isAttendanceRecord(value: unknown): value is AttendanceRecord {
     typeof record.date === "string" &&
     isValidDateString(record.date) &&
     (record.status === "present" ||
+      record.status === "late" ||
       record.status === "absent" ||
+      record.status === "excused" ||
       record.status === "cancelled") &&
     (record.classId === undefined || (typeof record.classId === "string" && record.classId.length <= 128)) &&
     (record.source === undefined || record.source === "official" || record.source === "personal") &&
