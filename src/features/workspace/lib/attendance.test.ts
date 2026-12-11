@@ -43,6 +43,20 @@ describe("calculateAttendanceSummary", () => {
     expect(calculateAttendanceSummary(largerDeficit, 75).classesToAttend).toBe(30);
   });
 
+  it("counts late attendance as attended and excludes excused classes from the denominator", () => {
+    const mixed: AttendanceRecord[] = [
+      { id: "present", sessionId: "s1", courseId: "c1", date: "2026-12-05", status: "present" },
+      { id: "late", sessionId: "s1", courseId: "c1", date: "2026-12-06", status: "late" },
+      { id: "absent", sessionId: "s1", courseId: "c1", date: "2026-12-07", status: "absent" },
+      { id: "excused", sessionId: "s1", courseId: "c1", date: "2026-12-08", status: "excused" },
+      { id: "cancelled", sessionId: "s1", courseId: "c1", date: "2026-12-09", status: "cancelled" },
+    ];
+    expect(calculateAttendanceSummary(mixed)).toMatchObject({
+      present: 1, late: 1, absent: 1, excused: 1, cancelled: 1,
+      attended: 2, counted: 3, percentage: 67,
+    });
+  });
+
   it("handles an empty attendance history without dividing by zero", () => {
     expect(calculateAttendanceSummary([], 75)).toMatchObject({
       counted: 0, percentage: 0, safeAbsences: 0, classesToAttend: null,
@@ -68,7 +82,17 @@ describe("getAttendanceMonthGrid", () => {
       date: "2026-12-01", present: 1, absent: 0, cancelled: 0, counted: 1, total: 1,
     });
     expect(grid[4]).toMatchObject({
-      date: "2026-12-04", present: 0, absent: 0, cancelled: 1, counted: 0, total: 1,
+      date: "2026-12-04", present: 0, late: 0, absent: 0, excused: 0, cancelled: 1, counted: 0, total: 1,
+    });
+  });
+
+  it("shows late and excused records as separate calendar outcomes", () => {
+    const mixed: AttendanceRecord[] = [
+      { id: "late", sessionId: "s1", courseId: "c1", date: "2026-12-05", status: "late" },
+      { id: "excused", sessionId: "s1", courseId: "c1", date: "2026-12-05", status: "excused" },
+    ];
+    expect(getAttendanceMonthGrid("2026-12", mixed)[5]).toMatchObject({
+      date: "2026-12-05", late: 1, excused: 1, counted: 1, total: 2,
     });
   });
 

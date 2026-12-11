@@ -1124,12 +1124,15 @@ function AttendanceSection({
         </label>
       </div>
 
+      <p className="attendance-provenance-note" role="note">
+        These records are entered by you for personal tracking. They are not institution-verified attendance records.
+      </p>
       <section className="attendance-overview" aria-label="Overall attendance summary">
         <article className="attendance-score-card">
           <div className="attendance-score-copy">
             <p className="eyebrow">OVERALL ATTENDANCE</p>
             <strong>{overall.percentage}%</strong>
-            <span>{overall.counted ? `${overall.present} attended out of ${overall.counted} counted classes` : "Mark your first class to start tracking."}</span>
+            <span>{overall.counted ? `${overall.attended} attended out of ${overall.counted} counted classes` : records.length ? "Only excused and cancelled classes are recorded so far." : "Mark your first class to start tracking."}</span>
           </div>
           <div
             className="attendance-ring"
@@ -1140,9 +1143,9 @@ function AttendanceSection({
             <span>{overall.percentage}%</span>
           </div>
         </article>
-        <article className="attendance-stat-card"><span>Present</span><strong>{overall.present}</strong><small>Classes attended</small></article>
+        <article className="attendance-stat-card"><span>Attended</span><strong>{overall.attended}</strong><small>Present and late</small></article>
         <article className="attendance-stat-card"><span>Absent</span><strong>{overall.absent}</strong><small>Counts against target</small></article>
-        <article className="attendance-stat-card"><span>Cancelled</span><strong>{overall.cancelled}</strong><small>Excluded from percentage</small></article>
+        <article className="attendance-stat-card"><span>Excluded</span><strong>{overall.excused + overall.cancelled}</strong><small>Excused and cancelled</small></article>
       </section>
 
       <section className="panel attendance-today-panel">
@@ -1165,7 +1168,9 @@ function AttendanceSection({
                   <div className="attendance-quick-actions" aria-label={`Mark ${course?.code ?? "class"} attendance`}>
                     {([
                       ["present", "Present"],
+                      ["late", "Late"],
                       ["absent", "Absent"],
+                      ["excused", "Excused"],
                       ["cancelled", "Cancelled"],
                     ] as const).map(([nextStatus, label]) => (
                       <button
@@ -1219,7 +1224,9 @@ function AttendanceSection({
                 Attendance status
                 <select value={status} onChange={(event) => setStatus(event.target.value as AttendanceStatus)}>
                   <option value="present">Present</option>
+                  <option value="late">Late</option>
                   <option value="absent">Absent</option>
+                  <option value="excused">Excused</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
               </label>
@@ -1231,7 +1238,7 @@ function AttendanceSection({
             <EmptyState
               icon="◷"
               title="Your attendance starts with a timetable."
-              description="Add your courses and weekly classes first. Then you can mark each class as present, absent or cancelled."
+              description="Add your courses and weekly classes first. Then you can mark each class as present, late, absent, excused or cancelled."
               action="Open timetable"
               onAction={() => onNavigate("timetable")}
             />
@@ -1248,14 +1255,14 @@ function AttendanceSection({
           </div>
           <p className="calculator-note">
             {overall.counted === 0
-              ? "No attendance has been recorded yet. Mark a class to get a useful recovery estimate."
+              ? records.length ? "Only excused and cancelled classes are recorded so far. Mark a countable class to start the estimate." : "No attendance has been recorded yet. Mark a class to get a useful recovery estimate."
               : overall.classesToAttend === null
                 ? "A 100% target cannot be recovered after a missed class. Every remaining class must be attended to avoid falling further."
                 : overall.classesToAttend > 0
                   ? `Attend the next ${overall.classesToAttend} classes in a row to reach your target again.`
                   : "Your current attendance is at or above your selected target."}
           </p>
-          <p className="form-hint">Cancelled classes are excluded. This is an attendance estimate, not an academic grade or GPA calculation.</p>
+          <p className="form-hint">Late counts as attended; excused and cancelled classes are excluded. This is an attendance estimate, not an academic grade or GPA calculation.</p>
         </section>
       </div>
 
@@ -1276,7 +1283,9 @@ function AttendanceSection({
                 </div>
                 <div className="attendance-course-meta">
                   <span>{summary.present} present</span>
+                  <span>{summary.late} late</span>
                   <span>{summary.absent} absent</span>
+                  <span>{summary.excused} excused</span>
                   <span>{summary.cancelled} cancelled</span>
                   <span>{summary.safeAbsences} safe absences left</span>
                 </div>
@@ -1331,14 +1340,16 @@ function AttendanceSection({
               type="button"
               key={cell.date}
               className={`attendance-calendar-day${cell.total ? " has-records" : ""}${cell.date === today ? " is-today" : ""}${cell.date === date ? " is-selected" : ""}`}
-              aria-label={`${cell.date}: ${cell.present} present, ${cell.absent} absent, ${cell.cancelled} cancelled`}
+              aria-label={`${cell.date}: ${cell.present} present, ${cell.late} late, ${cell.absent} absent, ${cell.excused} excused, ${cell.cancelled} cancelled`}
               onClick={() => setDate(cell.date)}
             >
               <span>{Number(cell.date.slice(-2))}</span>
               {cell.total ? <small>{cell.total}</small> : null}
               <span className="attendance-calendar-dots" aria-hidden="true">
                 {cell.present ? <i className="present" /> : null}
+                {cell.late ? <i className="late" /> : null}
                 {cell.absent ? <i className="absent" /> : null}
+                {cell.excused ? <i className="excused" /> : null}
                 {cell.cancelled ? <i className="cancelled" /> : null}
               </span>
             </button>
@@ -1348,7 +1359,9 @@ function AttendanceSection({
         </div>
         <div className="attendance-calendar-legend">
           <span><i className="present" /> Present</span>
+          <span><i className="late" /> Late</span>
           <span><i className="absent" /> Absent</span>
+          <span><i className="excused" /> Excused</span>
           <span><i className="cancelled" /> Cancelled</span>
         </div>
       </section>
