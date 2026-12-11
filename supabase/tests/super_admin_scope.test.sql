@@ -12,7 +12,7 @@ insert into auth.users (
   ('b1000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'admin-b@classclock.test', crypt('test-password', gen_salt('bf')), now(), '{"full_name":"Institution Admin B"}'),
   ('b1000000-0000-4000-8000-000000000006', 'authenticated', 'authenticated', 'student-b@classclock.test', crypt('test-password', gen_salt('bf')), now(), '{"full_name":"Student B"}'),
   ('b1000000-0000-4000-8000-000000000007', 'authenticated', 'authenticated', 'new-admin@classclock.test', crypt('test-password', gen_salt('bf')), now(), '{"full_name":"New Institution Admin"}'),
-  ('b1000000-0000-4000-8000-000000000008', 'authenticated', 'authenticated', 'new-student@classclock.test', crypt('test-password', gen_salt('bf')), now(), '{"full_name":"New Student"});
+  ('b1000000-0000-4000-8000-000000000008', 'authenticated', 'authenticated', 'new-student@classclock.test', crypt('test-password', gen_salt('bf')), now(), '{"full_name":"New Student"}');
 
 insert into public.institutions (id, name, slug)
 values
