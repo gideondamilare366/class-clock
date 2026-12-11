@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getInstitutionAdminApiContext } from "@/lib/auth/authorization";
 import { readBoundedJsonBody } from "@/lib/security/request-validation";
 import { isSameOrigin, isUuid, parseMatricVerificationDecision } from "@/lib/matric-verification-validation";
 
@@ -12,27 +13,15 @@ type AdminContext = {
 
 async function getAdminContext(): Promise<AdminContext | null> {
   const supabase = await createClient();
-  const { data: claims, error: claimsError } = await supabase.auth.getClaims();
-  const userId = claims?.claims?.sub;
-  if (claimsError || !isUuid(userId) || claims?.claims?.aal !== "aal2") return null;
+  const context = await getInstitutionAdminApiContext(supabase);
+  if (!context) return null;
 
-  const { data: platformRole, error: platformError } = await supabase
-    .from("platform_roles").select("role").eq("user_id", userId)
-    .eq("role", "super_admin").is("revoked_at", null).maybeSingle();
-
-  if (platformError) return null;
-  if (platformRole?.role === "super_admin") {
-    const { data, error } = await supabase.from("institutions").select("id");
-    if (error) return null;
-    return { supabase, userId, institutionIds: (data ?? []).map((row) => row.id) };
-  }
-
-  const { data, error } = await supabase.from("institution_memberships")
-    .select("institution_id").eq("user_id", userId).eq("role", "admin").eq("status", "active");
-  if (error || !data?.length) return null;
-  return { supabase, userId, institutionIds: [...new Set(data.map((row) => row.institution_id))] };
+  return {
+    supabase,
+    userId: context.userId,
+    institutionIds: context.institutionIds,
+  };
 }
-
 async function readBody(request: NextRequest): Promise<{ body?: unknown; response?: NextResponse }> {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json") {

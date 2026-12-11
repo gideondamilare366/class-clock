@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getInstitutionAdminApiContext } from "@/lib/auth/authorization";
 import { isSameOrigin, isUuid, readBoundedJsonBody } from "@/lib/security/request-validation";
 
 
@@ -11,39 +12,15 @@ type AdminContext = {
 
 async function getAdminContext(): Promise<AdminContext | null> {
   const supabase = await createClient();
-  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
-  const userId = claimsData?.claims?.sub;
-  if (claimsError || typeof userId !== "string" || !isUuid(userId) || claimsData?.claims?.aal !== "aal2") return null;
-
-  const { data: platformRole, error: platformError } = await supabase
-    .from("platform_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "super_admin")
-    .is("revoked_at", null)
-    .maybeSingle();
-
-  if (!platformError && platformRole?.role === "super_admin") {
-    const { data: institutions, error } = await supabase.from("institutions").select("id");
-    if (error) return null;
-    return { supabase, userId, institutionIds: (institutions ?? []).map((row) => row.id) };
-  }
-
-  const { data: memberships, error } = await supabase
-    .from("institution_memberships")
-    .select("institution_id")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .eq("status", "active");
-  if (error || !memberships?.length) return null;
+  const context = await getInstitutionAdminApiContext(supabase);
+  if (!context) return null;
 
   return {
     supabase,
-    userId,
-    institutionIds: [...new Set(memberships.map((row) => row.institution_id))],
+    userId: context.userId,
+    institutionIds: context.institutionIds,
   };
 }
-
 function sameOrigin(request: NextRequest) {
   return isSameOrigin(request.headers.get("origin"), request.nextUrl.origin);
 }
