@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -400,11 +400,20 @@ select throws_ok(
   'push authentication secrets must have the expected base64url length and format'
 );
 select throws_ok(
-  $$insert into public.user_push_subscriptions (user_id, endpoint, p256dh, auth_secret, user_agent)
+  $insert into public.user_push_subscriptions (user_id, endpoint, p256dh, auth_secret, user_agent)
     values ('a1000000-0000-4000-8000-000000000003',
-      'https://fcm.googleapis.com/fcm/send/invalid-agent', repeat('A', 87), repeat('B', 22), repeat('x', 513))$$,
+      'https://fcm.googleapis.com/fcm/send/invalid-agent', repeat('A', 87), repeat('B', 22), repeat('x', 513))$,
   '23514', null,
   'push user-agent metadata is bounded at the database layer'
+);
+
+reset role;
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
+select lives_ok(
+  $update$update public.reminders set status = 'processing'
+    where id = 'a9000000-0000-4000-8000-000000000001'$update$,
+  'trusted service-role dispatcher can advance reminder delivery state'
 );
 
 select * from finish();

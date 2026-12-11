@@ -78,7 +78,7 @@ security invoker
 set search_path = ''
 as $function$
 begin
-  if (select auth.uid()) is not null then
+  if coalesce((select auth.jwt() ->> 'role'), '') = 'authenticated' then
     if new.status is not distinct from old.status then
       return new;
     end if;
