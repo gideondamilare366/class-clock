@@ -35,7 +35,8 @@ jobs:
           supabase migration new --help
           supabase migration new secure_reminder_dispatch_and_subscriptions
 
-          new_file="$(git status --porcelain --untracked-files=all | awk '$1 == "??" && $2 ~ /_secure_reminder_dispatch_and_subscriptions\\.sql$/ { print $2 }')"
+          rm -rf supabase/.temp
+          new_file="$(git status --porcelain --untracked-files=all | awk '$1 == "??" && $2 ~ /_secure_reminder_dispatch_and_subscriptions[.]sql$/ { print $2 }')"
           if [ -z "$new_file" ] || [ ! -f "$new_file" ]; then
             echo "Supabase CLI did not create the expected migration file."
             git status --short
