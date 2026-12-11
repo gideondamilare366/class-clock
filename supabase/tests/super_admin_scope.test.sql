@@ -30,7 +30,9 @@ values
   ('b4000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000002', '2026/2027', '2026-09-01', '2027-06-30', true);
 
 insert into public.institution_memberships (
-  institution_id, user_id, role, status, department_id, academic_level
+  institution_id, user_id, role, status, department_id, academic_level,
+  matric_number, matric_number_normalized, matric_verification_status,
+  matric_verified_at, matric_verified_by, matric_verification_method
 ) values
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'admin', 'active', null, null),
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'student', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
