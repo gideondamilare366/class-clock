@@ -89,7 +89,7 @@ A second read-only query against the live project confirmed at that time:
 
 ## 3. Historical migration sequence — applied by 10 December 2026
 
-These six candidate migrations follow the six live baselines:
+These six migrations were validated in CI and were included in the last verified 10 December live history. They follow the original six schema-baseline migrations:
 
 1. 20261206150000_scope_course_representatives_and_cloud_workspace.sql
 2. 20261206160000_email_first_student_identity.sql

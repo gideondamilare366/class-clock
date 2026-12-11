@@ -299,7 +299,7 @@ No reminder scheduling or production function secret is configured by this runbo
 A release is **GO** only when all are true:
 
 - [ ] Exact candidate commit reviewed and all CI checks green.
-- [ ] Remote migration history matches the six baseline plus six candidate migrations.
+- [ ] Remote migration history matches the 16-version last-verified history plus the two approved candidate migrations, with no drift or duplicates.
 - [ ] Backup/restore path documented and verified.
 - [ ] Production grants, RLS, Storage, and Supabase advisors manually rechecked.
 - [ ] FUADSI name, slug, matric normalization and verification evidence process approved.

@@ -96,7 +96,9 @@ Production is still blocked: the connected Supabase integration did not expose t
 - Kept 5/10/20 MiB size limits and added migration tests for bucket privacy, MIME types, and size limits. Live buckets were empty at audit time.
 - Added Storage pgTAP tests for class scope, cross-institution denial, malformed paths, and anonymous denial.
 
-### 5. Admin/RBAC testing
+### 5. Historical test breakdown from the 6 December candidate
+
+The following per-feature counts describe the earlier test breakdown. The latest PR #42 suite supersedes the historical total and passes 297 pgTAP assertions across 8 SQL test files.
 
 - Expanded Course Representative/RBAC tests to 37 assertions covering class and institution scope, revocation, suspension, duplicate assignment, immutable assignment identity, deletion denial, audit-history immutability, and Super Admin visibility.
 - Added 29 email-first authentication assertions for confirmed email, optional matric, duplicate matric, pending/verified access, AAL2, self-verification, cross-institution verification, and audit events.
