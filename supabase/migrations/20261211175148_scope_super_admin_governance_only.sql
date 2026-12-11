@@ -470,6 +470,11 @@ using (
     private.is_institution_admin(institution_id)
     and role in ('student', 'course_rep')
   )
+  or (
+    private.is_institution_admin(institution_id)
+    and role = 'admin'
+    and user_id = (select auth.uid())
+  )
 )
 with check (
   (
@@ -480,6 +485,11 @@ with check (
   or (
     private.is_institution_admin(institution_id)
     and role in ('student', 'course_rep')
+  )
+  or (
+    private.is_institution_admin(institution_id)
+    and role = 'admin'
+    and user_id = (select auth.uid())
   )
 );
 
