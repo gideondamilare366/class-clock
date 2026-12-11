@@ -41,9 +41,25 @@ export async function GET() {
     return NextResponse.json({ error: "Unable to load your workspace." }, { status: 500, headers: PRIVATE_HEADERS });
   }
 
-  const workspace = data?.workspace_data;
+  if (!data) {
+    return NextResponse.json(
+      { workspace: EMPTY_WORKSPACE, exists: false },
+      { headers: PRIVATE_HEADERS },
+    );
+  }
+
+  if (!isWorkspaceData(data.workspace_data)) {
+    // Do not silently replace a corrupt or incompatible cloud snapshot with an
+    // empty workspace. The client must stop and preserve the stored row so a
+    // recovery path can be applied without destroying student data.
+    return NextResponse.json(
+      { error: "Your saved workspace failed integrity checks. No data has been changed." },
+      { status: 500, headers: PRIVATE_HEADERS },
+    );
+  }
+
   return NextResponse.json(
-    { workspace: isWorkspaceData(workspace) ? workspace : EMPTY_WORKSPACE, exists: Boolean(data) },
+    { workspace: data.workspace_data, exists: true },
     { headers: PRIVATE_HEADERS },
   );
 }
