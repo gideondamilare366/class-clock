@@ -11,6 +11,7 @@ set search_path = ''
 as $function$
   select (select auth.uid()) is not null
     and (select auth.jwt() ->> 'aal') = 'aal2'
+    and not private.is_super_admin()
     and exists (
       select 1
       from public.institution_memberships im
@@ -30,6 +31,7 @@ set search_path = ''
 as $function$
   select (select auth.uid()) is not null
     and (select auth.jwt() ->> 'aal') = 'aal2'
+    and not private.is_super_admin()
     and exists (
       select 1
       from public.institution_memberships im
