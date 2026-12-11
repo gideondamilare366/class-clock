@@ -1,6 +1,6 @@
 begin;
 
-select plan(92);
+select plan(94);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -179,6 +179,31 @@ select is((select count(*)::int from public.super_admin_audit_summary), 2, 'Supe
 select is((select count(*)::int from public.super_admin_audit_summary where action = 'student_matric_verified' and actor_name = 'Institution Admin A'), 1, 'Super Admin can audit Admin verification actions without Student details');
 select is((select count(*)::int from public.super_admin_audit_summary where actor_name = 'Student A'), 0, 'Super Admin audit summary excludes Student actor identities');
 select is((select count(*)::int from information_schema.columns where table_schema = 'public' and table_name = 'super_admin_audit_summary' and column_name in ('entity_id', 'details')), 0, 'Super Admin audit view exposes neither entity IDs nor details payloads');
+select ok(
+  exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = 'super_admin_audit_summary'
+      and coalesce(c.reloptions, array[]::text[]) @> array['security_invoker=true']
+  ),
+  'Super Admin audit summary view uses invoker security'
+);
+select ok(
+  exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private'
+      and p.proname = 'get_super_admin_audit_summary'
+      and p.prosecdef
+      and coalesce(p.proconfig, array[]::text[]) @> array['search_path=""']
+  )
+  and has_function_privilege('authenticated', 'private.get_super_admin_audit_summary()', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.get_super_admin_audit_summary()', 'EXECUTE'),
+  'redacted audit helper is pinned, non-public and restricted to authenticated callers'
+);
 
 select lives_ok(
   $sql$update public.institution_memberships set status = 'suspended' where user_id = 'b1000000-0000-4000-8000-000000000001' and institution_id = 'b2000000-0000-4000-8000-000000000001'$sql$,

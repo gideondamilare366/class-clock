@@ -741,69 +741,94 @@ using (
   and private.is_institution_admin(institution_id)
 );
 
+-- Keep the exposed view invoker-secured. The private helper is the only
+-- privileged boundary: it verifies the caller's AAL2 Super Admin session and
+-- returns a deliberately redacted projection, never raw audit payloads.
+create or replace function private.get_super_admin_audit_summary()
+returns table (
+  id uuid,
+  institution_id uuid,
+  institution_name text,
+  action text,
+  entity_type text,
+  actor_role text,
+  actor_name text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select
+    a.id,
+    a.institution_id,
+    i.name as institution_name,
+    a.action,
+    a.entity_type,
+    case
+      when exists (
+        select 1
+        from public.platform_roles pr
+        where pr.user_id = a.actor_id
+          and pr.role = 'super_admin'
+          and pr.revoked_at is null
+      ) then 'super_admin'
+      when exists (
+        select 1
+        from public.institution_memberships im
+        where im.user_id = a.actor_id
+          and im.role = 'admin'
+      ) then 'institution_admin'
+      else 'system'
+    end as actor_role,
+    case
+      when a.actor_id is null then 'System'
+      when exists (
+        select 1
+        from public.platform_roles pr
+        where pr.user_id = a.actor_id
+          and pr.role = 'super_admin'
+          and pr.revoked_at is null
+      ) then 'Platform Super Admin'
+      when exists (
+        select 1
+        from public.institution_memberships im
+        where im.user_id = a.actor_id
+          and im.role = 'admin'
+      ) then p.full_name
+      else null
+    end as actor_name,
+    a.created_at
+  from public.audit_logs a
+  left join public.institutions i on i.id = a.institution_id
+  left join public.profiles p on p.id = a.actor_id
+  where private.is_super_admin()
+    and (
+      a.actor_id is null
+      or exists (
+        select 1
+        from public.platform_roles pr
+        where pr.user_id = a.actor_id
+          and pr.role = 'super_admin'
+          and pr.revoked_at is null
+      )
+      or exists (
+        select 1
+        from public.institution_memberships im
+        where im.user_id = a.actor_id
+          and im.role = 'admin'
+      )
+    );
+$function$;
+
+revoke all on function private.get_super_admin_audit_summary() from public, anon;
+grant execute on function private.get_super_admin_audit_summary() to authenticated;
+
 create or replace view public.super_admin_audit_summary
-with (security_barrier = true, security_invoker = false)
+with (security_barrier = true, security_invoker = true)
 as
-select
-  a.id,
-  a.institution_id,
-  i.name as institution_name,
-  a.action,
-  a.entity_type,
-  case
-    when exists (
-      select 1
-      from public.platform_roles pr
-      where pr.user_id = a.actor_id
-        and pr.role = 'super_admin'
-        and pr.revoked_at is null
-    ) then 'super_admin'
-    when exists (
-      select 1
-      from public.institution_memberships im
-      where im.user_id = a.actor_id
-        and im.role = 'admin'
-    ) then 'institution_admin'
-    else 'system'
-  end as actor_role,
-  case
-    when a.actor_id is null then 'System'
-    when exists (
-      select 1
-      from public.platform_roles pr
-      where pr.user_id = a.actor_id
-        and pr.role = 'super_admin'
-        and pr.revoked_at is null
-    ) then 'Platform Super Admin'
-    when exists (
-      select 1
-      from public.institution_memberships im
-      where im.user_id = a.actor_id
-        and im.role = 'admin'
-    ) then p.full_name
-    else null
-  end as actor_name,
-  a.created_at
-from public.audit_logs a
-left join public.institutions i on i.id = a.institution_id
-left join public.profiles p on p.id = a.actor_id
-where private.is_super_admin()
-  and (
-    a.actor_id is null
-    or exists (
-      select 1
-      from public.platform_roles pr
-      where pr.user_id = a.actor_id
-        and pr.role = 'super_admin'
-        and pr.revoked_at is null
-    )
-    or exists (
-      select 1
-      from public.institution_memberships im
-      where im.user_id = a.actor_id
-        and im.role = 'admin'
-    )
-  );
+select * from private.get_super_admin_audit_summary();
 
 alter view public.super_admin_audit_summary owner to postgres;
 revoke all on public.super_admin_audit_summary from public, anon, authenticated;
