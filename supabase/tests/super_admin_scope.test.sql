@@ -1,6 +1,6 @@
 begin;
 
-select plan(64);
+select plan(75);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data
@@ -36,7 +36,8 @@ insert into public.institution_memberships (
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'student', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000004', 'course_rep', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
   ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000005', 'admin', 'active', null, null),
-  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100');
+  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100'),
+  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000001', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100', 'SUPERADMIN-SCOPE', 'SUPERADMIN-SCOPE', 'verified', now(), 'b1000000-0000-4000-8000-000000000005', 'admin_roster_review');
 
 insert into public.platform_roles (user_id, role, granted_by)
 values ('b1000000-0000-4000-8000-000000000001', 'super_admin', 'b1000000-0000-4000-8000-000000000002');
@@ -61,7 +62,8 @@ insert into public.classes (
 insert into public.enrollments (id, class_id, institution_id, student_id, status)
 values
   ('b7000000-0000-4000-8000-000000000001', 'b6000000-0000-4000-8000-000000000001', 'b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'active'),
-  ('b7000000-0000-4000-8000-000000000002', 'b6000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'active');
+  ('b7000000-0000-4000-8000-000000000002', 'b6000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'active'),
+  ('b7000000-0000-4000-8000-000000000003', 'b6000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000001', 'active');
 
 insert into public.timetables (
   id, institution_id, title, academic_session_id, department_id,
@@ -99,6 +101,24 @@ insert into public.keynotes (
   now()
 );
 
+insert into public.keynotes (
+  id, institution_id, class_id, title, content, status, author_id, published_at
+) values (
+  'bb000000-0000-4000-8000-000000000002',
+  'b2000000-0000-4000-8000-000000000001',
+  null,
+  'Test institution-wide keynote',
+  'Institution-wide test content',
+  'published',
+  'b1000000-0000-4000-8000-000000000002',
+  now()
+);
+
+insert into public.student_workspace_data (user_id, workspace_data)
+values
+  ('b1000000-0000-4000-8000-000000000003', '{"courses":[{"title":"Private Student A data"}]}'::jsonb),
+  ('b1000000-0000-4000-8000-000000000001', '{"courses":[{"title":"Private overlapping Super Admin data"}]}'::jsonb);
+
 -- Super Admin: platform governance only, not institution operational access.
 set local role authenticated;
 set local request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000001';
@@ -107,7 +127,15 @@ set local request.jwt.claims = '{"sub":"b1000000-0000-4000-8000-000000000001","r
 select ok(private.is_super_admin(), 'Super Admin platform role is recognized at AAL2');
 select ok(not private.is_institution_admin('b2000000-0000-4000-8000-000000000001'), 'Super Admin does not inherit Institution Admin authority');
 select ok(not private.is_institution_admin_text('b2000000-0000-4000-8000-000000000001'), 'Super Admin does not inherit storage Admin authority');
-select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can see their own legacy Admin membership without gaining operational authority');
+select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000001'), 2, 'Super Admin can see their own memberships without gaining operational authority');
+select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000006'), 0, 'Super Admin cannot read another Student membership even in a second institution');
+select is((select count(*)::int from public.profiles where id = 'b1000000-0000-4000-8000-000000000006'), 0, 'Super Admin cannot read a Student profile in a second institution');
+select ok(not private.is_institution_member('b2000000-0000-4000-8000-000000000001'), 'Super Admin is not an institution member for operational content');
+select ok(not private.is_institution_member_text('b2000000-0000-4000-8000-000000000001'), 'Super Admin cannot access institution-wide private storage');
+select ok(not private.is_enrolled_in_class('b2000000-0000-4000-8000-000000000002', 'b6000000-0000-4000-8000-000000000002'), 'Super Admin student membership cannot unlock class enrolment access');
+select ok(not private.is_assigned_course_rep('b2000000-0000-4000-8000-000000000001', 'b6000000-0000-4000-8000-000000000001'), 'Super Admin cannot act through Course Representative access');
+select ok(not private.can_use_student_workspace(), 'Super Admin cannot enter the Student workspace through overlapping memberships');
+select ok(not private.can_view_timetable('b8000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000002'), 'Super Admin cannot view timetable through overlapping Student membership');
 select ok(not private.can_view_class_for_timetable('b6000000-0000-4000-8000-000000000001'), 'Overlapping Super Admin membership still cannot expose classes');
 select ok(not private.can_view_timetable_entry('b8000000-0000-4000-8000-000000000001', 'b6000000-0000-4000-8000-000000000001', 'b2000000-0000-4000-8000-000000000001'), 'Overlapping Super Admin membership still cannot expose timetable entries');
 
@@ -124,7 +152,8 @@ select is((select count(*)::int from public.timetables), 0, 'Super Admin cannot 
 select is((select count(*)::int from public.timetable_entries), 0, 'Super Admin cannot read timetable entries');
 select is((select count(*)::int from public.enrollments), 0, 'Super Admin cannot read Student enrolments');
 select is((select count(*)::int from public.course_rep_assignments), 0, 'Super Admin cannot read Course Representative assignments');
-select is((select count(*)::int from public.keynotes), 0, 'Super Admin cannot read institution academic materials');
+select is((select count(*)::int from public.keynotes), 0, 'Super Admin cannot read class-specific or institution-wide academic materials');
+select is((select count(*)::int from public.student_workspace_data), 0, 'Super Admin cannot read private Student workspace data');
 select is((select count(*)::int from public.platform_roles where user_id = 'b1000000-0000-4000-8000-000000000001'), 1, 'Super Admin can read their own platform role for MFA');
 
 select lives_ok(
@@ -193,7 +222,7 @@ select is((select count(*)::int from public.timetables), 1, 'Institution Admin c
 select is((select count(*)::int from public.timetable_entries), 1, 'Institution Admin can read their own timetable entries');
 select is((select count(*)::int from public.enrollments), 1, 'Institution Admin can read enrolments in their institution');
 select is((select count(*)::int from public.course_rep_assignments), 1, 'Institution Admin can read Course Representative assignments');
-select is((select count(*)::int from public.keynotes), 1, 'Institution Admin can read institution academic materials');
+select is((select count(*)::int from public.keynotes), 2, 'Institution Admin can read class and institution-wide academic materials');
 
 reset role;
 
@@ -213,6 +242,8 @@ select is((select count(*)::int from public.timetables), 0, 'Unverified Student 
 select is((select count(*)::int from public.timetable_entries), 0, 'Unverified Student cannot read timetable entries');
 select is((select count(*)::int from public.enrollments), 0, 'Unverified Student cannot read even their own enrolment records');
 select is((select count(*)::int from public.keynotes), 0, 'Unverified Student cannot read institution academic materials');
+select is((select count(*)::int from public.student_workspace_data where user_id = 'b1000000-0000-4000-8000-000000000003'), 1, 'Student retains access to their own private workspace');
+select is((select count(*)::int from public.student_workspace_data where user_id = 'b1000000-0000-4000-8000-000000000001'), 0, 'Student cannot read another user workspace');
 
 reset role;
 
@@ -226,7 +257,7 @@ select is((select count(*)::int from public.classes), 1, 'Course Representative 
 select is((select count(*)::int from public.courses), 1, 'Course Representative can read the course for their assigned class');
 select is((select count(*)::int from public.timetable_entries), 1, 'Course Representative can read timetable entries for their assigned class');
 select is((select count(*)::int from public.enrollments), 1, 'Course Representative can read enrolments for their assigned class');
-select is((select count(*)::int from public.keynotes), 1, 'Course Representative can read published materials for their assigned class');
+select is((select count(*)::int from public.keynotes), 2, 'Course Representative can read published class and institution-wide materials');
 select is((select count(*)::int from public.profiles where id = 'b1000000-0000-4000-8000-000000000003'), 0, 'Course Representative cannot read Student profiles');
 select is((select count(*)::int from public.institution_memberships where user_id = 'b1000000-0000-4000-8000-000000000003'), 0, 'Course Representative cannot read Student membership records');
 
