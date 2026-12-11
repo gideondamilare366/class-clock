@@ -520,6 +520,7 @@ using (
     from public.classes c
     where c.id = enrollments.class_id
       and c.institution_id = enrollments.institution_id
+      and c.status = 'active'
       and private.is_institution_admin(c.institution_id)
   )
 )
