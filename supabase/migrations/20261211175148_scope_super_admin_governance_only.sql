@@ -120,7 +120,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $function$
   select not private.is_super_admin()
     and exists (
     select 1
@@ -135,7 +135,7 @@ as $
       and im.role = 'course_rep'
       and im.status = 'active'
   );
-$;
+$function$;
 
 create or replace function private.can_use_student_workspace()
 returns boolean
@@ -143,7 +143,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $function$
   select not private.is_super_admin()
     and exists (
     select 1
@@ -152,7 +152,7 @@ as $
       and im.role in ('student', 'course_rep')
       and im.status = 'active'
   );
-$;
+$function$;
 
 create or replace function private.can_view_timetable(
   target_timetable uuid,
