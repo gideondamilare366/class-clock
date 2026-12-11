@@ -144,7 +144,9 @@ export function isWorkspaceData(value: unknown): value is StudentWorkspaceData {
     candidate.exams.every(isExam) &&
     Array.isArray(candidate.habits) &&
     candidate.habits.length <= 500 &&
-    candidate.habits.every(isHabit)
+    candidate.habits.every(isHabit) &&
+    (candidate.attendanceTarget === undefined || isValidAttendanceTarget(candidate.attendanceTarget)) &&
+    (candidate.courseAttendanceTargets === undefined || isCourseAttendanceTargets(candidate.courseAttendanceTargets))
   );
 }
 
