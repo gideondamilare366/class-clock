@@ -30,16 +30,13 @@ values
   ('b4000000-0000-4000-8000-000000000002', 'b2000000-0000-4000-8000-000000000002', '2026/2027', '2026-09-01', '2027-06-30', true);
 
 insert into public.institution_memberships (
-  institution_id, user_id, role, status, department_id, academic_level,
-  matric_number, matric_number_normalized, matric_verification_status,
-  matric_verified_at, matric_verified_by, matric_verification_method
+  institution_id, user_id, role, status, department_id, academic_level
 ) values
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000002', 'admin', 'active', null, null),
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000003', 'student', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
   ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000004', 'course_rep', 'active', 'b3000000-0000-4000-8000-000000000001', '200'),
   ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000005', 'admin', 'active', null, null),
-  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100'),
-  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000001', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100', 'SUPERADMIN-SCOPE', 'SUPERADMIN-SCOPE', 'verified', now(), 'b1000000-0000-4000-8000-000000000005', 'admin_roster_review');
+  ('b2000000-0000-4000-8000-000000000002', 'b1000000-0000-4000-8000-000000000006', 'student', 'active', 'b3000000-0000-4000-8000-000000000002', '100');
 
 insert into public.platform_roles (user_id, role, granted_by)
 values ('b1000000-0000-4000-8000-000000000001', 'super_admin', 'b1000000-0000-4000-8000-000000000002');
@@ -48,6 +45,25 @@ values ('b1000000-0000-4000-8000-000000000001', 'super_admin', 'b1000000-0000-40
 -- must still never inherit institution-operational authority.
 insert into public.institution_memberships (institution_id, user_id, role, status)
 values ('b2000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001', 'admin', 'active');
+
+insert into public.institution_memberships (
+  institution_id, user_id, role, status, department_id, academic_level,
+  matric_number, matric_number_normalized, matric_verification_status,
+  matric_verified_at, matric_verified_by, matric_verification_method
+) values (
+  'b2000000-0000-4000-8000-000000000002',
+  'b1000000-0000-4000-8000-000000000001',
+  'student',
+  'active',
+  'b3000000-0000-4000-8000-000000000002',
+  '100',
+  'SUPERADMIN-SCOPE',
+  'SUPERADMIN-SCOPE',
+  'verified',
+  now(),
+  'b1000000-0000-4000-8000-000000000005',
+  'admin_roster_review'
+);
 
 insert into public.courses (id, institution_id, department_id, code, title, status)
 values
