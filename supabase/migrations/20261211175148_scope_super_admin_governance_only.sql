@@ -1,3 +1,23 @@
+-- Distinguish the Super Admin account identity from an AAL2-authorized
+-- governance session. Operational access must be denied even if MFA is not
+-- currently satisfied or a legacy institution membership exists.
+create or replace function private.has_super_admin_role()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select (select auth.uid()) is not null
+    and exists (
+      select 1
+      from public.platform_roles pr
+      where pr.user_id = (select auth.uid())
+        and pr.role = 'super_admin'
+        and pr.revoked_at is null
+    );
+$function$;
+
 -- Restrict Super Admin to platform governance and explicit Admin-account management.
 -- Institution Admin authority must come from an active membership in that institution.
 -- Students and Course Representatives remain scoped to their own verified/assigned records.
@@ -11,7 +31,7 @@ set search_path = ''
 as $function$
   select (select auth.uid()) is not null
     and (select auth.jwt() ->> 'aal') = 'aal2'
-    and not private.is_super_admin()
+    and not private.has_super_admin_role()
     and exists (
       select 1
       from public.institution_memberships im
@@ -31,7 +51,7 @@ set search_path = ''
 as $function$
   select (select auth.uid()) is not null
     and (select auth.jwt() ->> 'aal') = 'aal2'
-    and not private.is_super_admin()
+    and not private.has_super_admin_role()
     and exists (
       select 1
       from public.institution_memberships im
@@ -49,7 +69,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select not private.is_super_admin()
+  select not private.has_super_admin_role()
     and exists (
     select 1
     from public.institution_memberships im
@@ -70,7 +90,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select not private.is_super_admin()
+  select not private.has_super_admin_role()
     and exists (
     select 1
     from public.institution_memberships im
@@ -94,7 +114,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select not private.is_super_admin()
+  select not private.has_super_admin_role()
     and exists (
     select 1
     from public.enrollments e
@@ -121,7 +141,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select not private.is_super_admin()
+  select not private.has_super_admin_role()
     and exists (
     select 1
     from public.course_rep_assignments cra
@@ -144,7 +164,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select not private.is_super_admin()
+  select not private.has_super_admin_role()
     and exists (
     select 1
     from public.institution_memberships im
@@ -164,7 +184,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select not private.is_super_admin()
+  select not private.has_super_admin_role()
     and exists (
     select 1
     from public.timetables t
@@ -191,7 +211,7 @@ as $function$
   select target_user = (select auth.uid())
     or (
       (select auth.jwt() ->> 'aal') = 'aal2'
-      and not private.is_super_admin()
+      and not private.has_super_admin_role()
       and exists (
         select 1
         from public.institution_memberships mine
@@ -223,7 +243,7 @@ security definer
 set search_path = ''
 as $function$
   select (select auth.uid()) is not null
-    and not private.is_super_admin()
+    and not private.has_super_admin_role()
     and exists (
     select 1
     from public.classes c
@@ -332,7 +352,7 @@ security definer
 set search_path = ''
 as $function$
   select (select auth.uid()) is not null
-    and not private.is_super_admin()
+    and not private.has_super_admin_role()
     and exists (
     select 1
     from public.timetables t
@@ -386,6 +406,8 @@ begin
 end;
 $function$;
 
+revoke all on function private.has_super_admin_role() from public, anon;
+grant execute on function private.has_super_admin_role() to authenticated, service_role;
 revoke all on function private.is_institution_admin(uuid) from public, anon;
 revoke all on function private.is_institution_admin_text(text) from public, anon;
 revoke all on function private.can_view_profile(uuid) from public, anon;
@@ -471,7 +493,7 @@ create policy course_rep_assignments_read_scoped
 on public.course_rep_assignments for select to authenticated
 using (
   (
-    not private.is_super_admin()
+    not private.has_super_admin_role()
     and course_rep_user_id = (select auth.uid())
     and revoked_at is null
     and exists (
@@ -613,7 +635,7 @@ on public.enrollments for select to authenticated
 using (
   (
     student_id = (select auth.uid())
-    and not private.is_super_admin()
+    and not private.has_super_admin_role()
     and exists (
       select 1
       from public.institution_memberships im
