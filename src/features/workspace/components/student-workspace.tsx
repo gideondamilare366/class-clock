@@ -1132,7 +1132,7 @@ function AttendanceSection({
           <div className="attendance-score-copy">
             <p className="eyebrow">OVERALL ATTENDANCE</p>
             <strong>{overall.percentage}%</strong>
-            <span>{overall.counted ? `${overall.attended} attended out of ${overall.counted} counted classes` : "Mark your first class to start tracking."}</span>
+            <span>{overall.counted ? `${overall.attended} attended out of ${overall.counted} counted classes` : records.length ? "Only excused and cancelled classes are recorded so far." : "Mark your first class to start tracking."}</span>
           </div>
           <div
             className="attendance-ring"
@@ -1255,14 +1255,14 @@ function AttendanceSection({
           </div>
           <p className="calculator-note">
             {overall.counted === 0
-              ? "No attendance has been recorded yet. Mark a class to get a useful recovery estimate."
+              ? records.length ? "Only excused and cancelled classes are recorded so far. Mark a countable class to start the estimate." : "No attendance has been recorded yet. Mark a class to get a useful recovery estimate."
               : overall.classesToAttend === null
                 ? "A 100% target cannot be recovered after a missed class. Every remaining class must be attended to avoid falling further."
                 : overall.classesToAttend > 0
                   ? `Attend the next ${overall.classesToAttend} classes in a row to reach your target again.`
                   : "Your current attendance is at or above your selected target."}
           </p>
-          <p className="form-hint">Cancelled classes are excluded. This is an attendance estimate, not an academic grade or GPA calculation.</p>
+          <p className="form-hint">Late counts as attended; excused and cancelled classes are excluded. This is an attendance estimate, not an academic grade or GPA calculation.</p>
         </section>
       </div>
 
