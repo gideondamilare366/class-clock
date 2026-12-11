@@ -42,6 +42,145 @@ as $function$
     );
 $function$;
 
+create or replace function private.is_institution_member(target_institution uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select not private.is_super_admin()
+    and exists (
+    select 1
+    from public.institution_memberships im
+    where im.institution_id = target_institution
+      and im.user_id = (select auth.uid())
+      and im.status = 'active'
+      and (
+        im.role <> 'student'
+        or im.matric_verification_status = 'verified'
+      )
+  );
+$function$;
+
+create or replace function private.is_institution_member_text(target_institution text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select not private.is_super_admin()
+    and exists (
+    select 1
+    from public.institution_memberships im
+    where im.institution_id::text = target_institution
+      and im.user_id = (select auth.uid())
+      and im.status = 'active'
+      and (
+        im.role <> 'student'
+        or im.matric_verification_status = 'verified'
+      )
+  );
+$function$;
+
+create or replace function private.is_enrolled_in_class(
+  target_institution uuid,
+  target_class uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select not private.is_super_admin()
+    and exists (
+    select 1
+    from public.enrollments e
+    join public.institution_memberships im
+      on im.institution_id = e.institution_id
+     and im.user_id = e.student_id
+    where e.institution_id = target_institution
+      and e.class_id = target_class
+      and e.student_id = (select auth.uid())
+      and e.status = 'active'
+      and im.role = 'student'
+      and im.status = 'active'
+      and im.matric_verification_status = 'verified'
+  );
+$function$;
+
+create or replace function private.is_assigned_course_rep(
+  target_institution uuid,
+  target_class uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select not private.is_super_admin()
+    and exists (
+    select 1
+    from public.course_rep_assignments cra
+    join public.institution_memberships im
+      on im.institution_id = cra.institution_id
+     and im.user_id = cra.course_rep_user_id
+    where cra.institution_id = target_institution
+      and cra.class_id = target_class
+      and cra.course_rep_user_id = (select auth.uid())
+      and cra.revoked_at is null
+      and im.role = 'course_rep'
+      and im.status = 'active'
+  );
+$;
+
+create or replace function private.can_use_student_workspace()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select not private.is_super_admin()
+    and exists (
+    select 1
+    from public.institution_memberships im
+    where im.user_id = (select auth.uid())
+      and im.role in ('student', 'course_rep')
+      and im.status = 'active'
+  );
+$;
+
+create or replace function private.can_view_timetable(
+  target_timetable uuid,
+  target_institution uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select not private.is_super_admin()
+    and exists (
+    select 1
+    from public.timetables t
+    join public.timetable_entries te
+      on te.timetable_id = t.id
+     and te.institution_id = t.institution_id
+    where t.id = target_timetable
+      and t.institution_id = target_institution
+      and t.status = 'published'
+      and (
+        private.is_enrolled_in_class(te.institution_id, te.class_id)
+        or private.is_assigned_course_rep(te.institution_id, te.class_id)
+      )
+  );
+$function$;
+
 create or replace function private.can_view_profile(target_user uuid)
 returns boolean
 language sql
@@ -52,6 +191,7 @@ as $function$
   select target_user = (select auth.uid())
     or (
       (select auth.jwt() ->> 'aal') = 'aal2'
+      and not private.is_super_admin()
       and exists (
         select 1
         from public.institution_memberships mine
@@ -83,6 +223,7 @@ security definer
 set search_path = ''
 as $function$
   select (select auth.uid()) is not null
+    and not private.is_super_admin()
     and exists (
     select 1
     from public.classes c
@@ -191,6 +332,7 @@ security definer
 set search_path = ''
 as $function$
   select (select auth.uid()) is not null
+    and not private.is_super_admin()
     and exists (
     select 1
     from public.timetables t
@@ -470,6 +612,7 @@ on public.enrollments for select to authenticated
 using (
   (
     student_id = (select auth.uid())
+    and not private.is_super_admin()
     and exists (
       select 1
       from public.institution_memberships im
