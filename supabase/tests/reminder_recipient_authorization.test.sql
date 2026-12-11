@@ -133,6 +133,7 @@ select throws_ok(
 );
 
 reset role;
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 set local request.jwt.claims = '{"role":"service_role"}';
 select is(
@@ -144,6 +145,7 @@ select is(
 reset role;
 update public.institution_memberships set status = 'suspended'
 where id = 'a4500000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'suspended membership cannot receive a queued class reminder');
@@ -156,6 +158,7 @@ set status = 'active',
     matric_verified_by = null,
     matric_verification_method = null
 where id = 'a4500000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'pending matric verification cannot receive a queued class reminder');
@@ -178,6 +181,7 @@ select lives_ok(
 reset role;
 update public.departments set status = 'archived'
 where id = 'a3000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'students cannot receive reminders from an archived department');
@@ -187,6 +191,7 @@ update public.departments set status = 'active'
 where id = 'a3000000-0000-4000-8000-000000000001';
 update public.timetables set status = 'draft'
 where id = 'a7000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'unpublished timetables cannot produce push reminders');
@@ -196,6 +201,7 @@ update public.timetables set status = 'published'
 where id = 'a7000000-0000-4000-8000-000000000001';
 update public.classes set academic_level = '300'
 where id = 'a6000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'a student cannot receive reminders for a different academic level');
@@ -205,6 +211,7 @@ update public.classes set academic_level = '200'
 where id = 'a6000000-0000-4000-8000-000000000001';
 update public.academic_sessions set is_current = false
 where id = 'a4000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'past academic sessions cannot produce push reminders');
@@ -214,6 +221,7 @@ update public.academic_sessions set is_current = true
 where id = 'a4000000-0000-4000-8000-000000000001';
 update public.courses set status = 'archived'
 where id = 'a5000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'archived courses cannot produce push reminders');
@@ -223,6 +231,7 @@ update public.courses set status = 'active'
 where id = 'a5000000-0000-4000-8000-000000000001';
 update public.reminders set status = 'cancelled'
 where id = 'a9000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
 select is(public.can_dispatch_reminder('a9000000-0000-4000-8000-000000000001'), false,
   'cancelled reminders cannot be dispatched');
