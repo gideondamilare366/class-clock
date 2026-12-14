@@ -35,8 +35,8 @@ export async function SuperAdminDashboard() {
       .eq("role", "admin").eq("status", "active"),
     supabase.from("institution_memberships").select("id", { count: "exact", head: true })
       .eq("role", "student").eq("status", "active"),
-    supabase.from("audit_logs").select("id", { count: "exact", head: true }),
-    supabase.from("audit_logs").select("id,action,entity_type,created_at,institution_id")
+    supabase.from("super_admin_audit_summary").select("id", { count: "exact", head: true }),
+    supabase.from("super_admin_audit_summary").select("id,action,entity_type,created_at,institution_id,institution_name,actor_role,actor_name")
       .order("created_at", { ascending: false }).limit(8),
     supabase.from("platform_roles").select("user_id", { count: "exact", head: true }).eq("role", "super_admin").is("revoked_at", null),
   ]);
@@ -143,7 +143,7 @@ export async function SuperAdminDashboard() {
               {events.map((event) => (
                 <div className="sa-governance-link" key={event.id}>
                   <span className="sa-governance-number">•</span>
-                  <span className="sa-governance-copy"><strong>{readableAction(event.action)}</strong><small>{readableAction(event.entity_type)} · {formatDate(event.created_at)}</small></span>
+                  <span className="sa-governance-copy"><strong>{readableAction(event.action)}</strong><small>{readableAction(event.entity_type)} · {event.institution_name ?? "Platform"} · {event.actor_name ?? readableAction(event.actor_role)} · {formatDate(event.created_at)}</small></span>
                   <span className="sa-governance-action">AUDIT</span>
                 </div>
               ))}
