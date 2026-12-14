@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(51);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -253,8 +253,17 @@ select lives_ok(
   $test_class_insert$,
   'AAL2 Admin can create a new course and its cohort class under RLS'
 );
+select throws_ok(
+  $delete from public.classes where name = 'CSC999 - 200 Level'$,
+  '42501',
+  'Authenticated Admin cannot directly delete a class'
+);
+-- The Admin API deliberately revokes direct UPDATE/DELETE. Clean up the
+-- synthetic fixture as the database owner, then restore the tested role.
+reset role;
 delete from public.classes where name = 'CSC999 - 200 Level';
 delete from public.courses where code = 'CSC999';
+set local role authenticated;
 
 select throws_ok(
   $timetable_test$select public.admin_create_timetable_draft(
