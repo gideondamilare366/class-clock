@@ -13,6 +13,7 @@ revoke update, delete on public.classes from authenticated;
 revoke update, delete on public.courses from authenticated;
 grant insert on public.courses to authenticated;
 
+drop policy if exists courses_insert_admin on public.courses;
 create policy courses_insert_admin on public.courses
 for insert to authenticated
 with check (private.is_institution_admin(institution_id));
