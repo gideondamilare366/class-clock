@@ -255,7 +255,7 @@ select lives_ok(
 );
 select throws_ok(
   $$delete from public.classes where name = 'CSC999 - 200 Level'$$,
-  '42501',
+  '42501', null,
   'Authenticated Admin cannot directly delete a class'
 );
 -- The Admin API deliberately revokes direct UPDATE/DELETE. Clean up the
