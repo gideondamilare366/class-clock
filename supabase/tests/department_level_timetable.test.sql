@@ -254,7 +254,7 @@ select lives_ok(
   'AAL2 Admin can create a new course and its cohort class under RLS'
 );
 select throws_ok(
-  $delete from public.classes where name = 'CSC999 - 200 Level'$,
+  $$delete from public.classes where name = 'CSC999 - 200 Level'$$,
   '42501',
   'Authenticated Admin cannot directly delete a class'
 );
