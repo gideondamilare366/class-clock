@@ -1,6 +1,6 @@
 # Class Clock Authentication Design
 
-**Decision status:** Owner-approved; candidate implementation is on feat/class-clock-rbac; full isolated CI and owner-level ACL operation remain pending. Not production-applied.
+**Decision status:** The Supabase Auth provider decision below is superseded on 15 December 2026 by [Clerk Authentication Migration](./CLERK_AUTH_MIGRATION.md). The matric verification and authorization requirements below remain product/security requirements. No Clerk migration or production change is activated.
 **Decision date:** 6 December 2026.
 **Pilot:** FUADSI, Computer Science.
 **Supabase target:** Gideon's project `mcpaofxjxtardiqiajvr`, eu-west-2.
@@ -45,7 +45,7 @@ Keep matric data institution-scoped because one Auth user may have memberships a
 - `matric_verified_by`: nullable Auth user ID referencing the authorized verifier.
 - `matric_verification_method`: nullable controlled value identifying the approved verification process.
 
-The candidate migration implements a normalized institution-scoped unique index, a four-state verification constraint, a verification consistency constraint, trusted registration/verification RPCs, and an immutable audit event. The client may submit or update an unverified matric value only through register_student_membership. It cannot set verified, verification timestamps/verifier, institution role, membership status, or another user's identity.
+The candidate migrations implement a normalized institution-scoped unique index, a four-state verification constraint, a verification consistency constraint, trusted registration/verification RPCs, one-time matric submission, and immutable audit events. The client may submit a matric value once only through register_student_membership. Same-value retries are idempotent; a student cannot replace or clear a submitted value, even while pending or rejected. Any correction requires a separate trusted, audited administrator workflow. The client cannot set verified, verification timestamps/verifier, institution role, membership status, or another user's identity.
 
 The database must enforce uniqueness for non-null normalized matric numbers within an institution. The candidate implementation preserves the trimmed matric value for display and uses uppercase(trimmed value) as the comparison key. This is provisional and must be confirmed or replaced by FUADSI's documented normalization rule before any live migration. Do not silently apply it to production without that approval.
 
