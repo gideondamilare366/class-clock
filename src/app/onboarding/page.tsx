@@ -10,11 +10,13 @@ export default async function OnboardingPage() {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) redirect("/login");
 
+  const institutionId = process.env.NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID ?? "";
   const { data: memberships } = await supabase
     .from("institution_memberships")
-    .select("role,status,matric_verification_status")
+    .select("role,status,matric_number,matric_verification_status")
     .eq("user_id", userData.user.id)
-    .eq("status", "active");
+    .eq("status", "active")
+    .eq("institution_id", institutionId);
 
   if (memberships?.some((membership) =>
     membership.role === "course_rep" ||
@@ -23,6 +25,12 @@ export default async function OnboardingPage() {
     redirect("/");
   }
 
+  const studentMembership = memberships?.find((membership) => membership.role === "student");
+  const savedMatricNumber = studentMembership?.matric_number ?? "";
+  const untrustedPrefill = typeof userData.user.user_metadata?.matric_number === "string"
+    ? userData.user.user_metadata.matric_number
+    : "";
+
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-6 py-16">
       <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">Class Clock</p>
@@ -30,7 +38,13 @@ export default async function OnboardingPage() {
       <p className="mt-4 text-base leading-7 text-neutral-600">
         Your account is authenticated. Add your matric number if you have it. It will remain pending until an authorized institution administrator verifies it.
       </p>
-      <div className="mt-8"><StudentOnboardingForm initialMatricNumber={typeof userData.user.user_metadata?.matric_number === "string" ? userData.user.user_metadata.matric_number : ""} /></div>
+      <div className="mt-8">
+        <StudentOnboardingForm
+          initialMatricNumber={savedMatricNumber || untrustedPrefill}
+          matricNumberLocked={Boolean(savedMatricNumber)}
+          matricVerificationStatus={studentMembership?.matric_verification_status ?? "not_provided"}
+        />
+      </div>
       <p className="mt-5 text-sm leading-6 text-neutral-500">Until verification is complete, academic classes, courses, attendance, timetables and other institution data remain unavailable. Your account itself stays active.</p>
     </main>
   );
