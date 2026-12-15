@@ -42,7 +42,7 @@ export default async function OnboardingPage() {
         <StudentOnboardingForm
           initialMatricNumber={savedMatricNumber || untrustedPrefill}
           matricNumberLocked={Boolean(savedMatricNumber)}
-          matricVerificationStatus={studentMembership?.matric_verification_status ?? "not_provided"}
+          matricVerificationStatus={(studentMembership?.matric_verification_status ?? "not_provided") as "not_provided" | "pending_verification" | "verified" | "rejected"}
         />
       </div>
       <p className="mt-5 text-sm leading-6 text-neutral-500">Until verification is complete, academic classes, courses, attendance, timetables and other institution data remain unavailable. Your account itself stays active.</p>
