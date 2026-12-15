@@ -69,30 +69,59 @@ export function AdminLoginForm() {
     }
   }
 
+  async function continueWithGoogle() {
+    setBusy(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=%2Fadmin`,
+        },
+      });
+      if (oauthError) throw oauthError;
+    } catch {
+      setError("Google sign-in could not start. Check that Google is enabled in the Class Clock Supabase Auth settings.");
+      setBusy(false);
+    }
+  }
+
   return (
-    <form className="admin-login-form" onSubmit={submit}>
-      <label htmlFor="admin-email">Administrator email</label>
-      <input
-        id="admin-email"
-        type="email"
-        autoComplete="username"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        required
-      />
-      <label htmlFor="admin-password">Password</label>
-      <input
-        id="admin-password"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        required
-      />
-      <button type="submit" disabled={busy || !email.trim() || !password}>
-        {busy ? "Verifying…" : "Sign in securely"}
+    <div className="admin-login-form-wrap">
+      <button type="button" onClick={() => void continueWithGoogle()} disabled={busy}
+        className="mb-5 w-full rounded-xl border border-neutral-300 px-4 py-3 font-medium text-neutral-800 disabled:opacity-60">
+        {busy ? "Connecting…" : "Continue with Google"}
       </button>
-      {error && <p role="alert" aria-live="polite">{error}</p>}
-    </form>
+      <div className="mb-5 flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
+        <span className="h-px flex-1 bg-neutral-200" /><span>or use email</span><span className="h-px flex-1 bg-neutral-200" />
+      </div>
+      <form className="admin-login-form" onSubmit={submit} aria-busy={busy}>
+        <label htmlFor="admin-email">Administrator email</label>
+        <input
+          id="admin-email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+          disabled={busy}
+        />
+        <label htmlFor="admin-password">Password</label>
+        <input
+          id="admin-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+          disabled={busy}
+        />
+        <button type="submit" disabled={busy || !email.trim() || !password}>
+          {busy ? "Verifying…" : "Sign in securely"}
+        </button>
+        {error && <p role="alert" aria-live="polite">{error}</p>}
+      </form>
+    </div>
   );
 }
