@@ -68,7 +68,7 @@ begin
 
   insert into public.platform_roles (user_id, role, granted_by)
   select user_id, 'super_admin', null
-  from unnest(super_admin_user_ids) as user_id
+  from unnest(super_admin_user_ids) as ids(user_id)
   on conflict (user_id, role)
   do update set
     revoked_at = null,
