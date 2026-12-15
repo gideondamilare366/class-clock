@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(31);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -99,6 +99,15 @@ select is(
       and user_id = '81000000-0000-4000-8000-000000000003'),
   'FUADSI/CS/2026/001',
   'Matric normalization is trim-only and preserves institution formatting'
+);
+select lives_ok(
+  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
+  'Retrying the same matric value is idempotent'
+);
+select throws_ok(
+  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/999')$,
+  '42501', null,
+  'Student cannot replace a matric number after its first submission'
 );
 
 reset role;

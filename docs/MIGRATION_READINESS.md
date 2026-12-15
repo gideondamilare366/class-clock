@@ -1,5 +1,7 @@
 # Class Clock Migration and Security Readiness
 
+> **Provider decision superseded:** On 15 December 2026 the product owner selected Clerk for interactive authentication. The Supabase Auth rollout described in this historical readiness report is not the target login architecture. See [Clerk Authentication Migration](./CLERK_AUTH_MIGRATION.md). The existing Supabase database, RLS, Storage and Edge Functions remain the selected data backend. No production provider or schema changes are implied.
+
 **Last updated:** 6 December 2026  
 **Repository:** gideondamilare366/class-clock  
 **Working branch:** feat/class-clock-rbac  
