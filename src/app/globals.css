@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
-  --ink: #17251f;
-  --muted: #75817b;
-  --paper: #f4f6f2;
-  --surface: #ffffff;
-  --green: #1b704e;
-  --green-dark: #122d23;
-  --line: #e4e9e3;
-  --lime: #d9f27b;
-  --soft-green: #eaf2e9;
-  --danger: #b84c45;
+  color-scheme: dark;
+  --ink: #eef2ff;
+  --muted: #9aa8c2;
+  --paper: #090e1a;
+  --surface: #121b2e;
+  --green: #a79aff;
+  --green-dark: #111a30;
+  --line: #26334d;
+  --lime: #66d9f2;
+  --soft-green: #252443;
+  --danger: #ff8d9b;
 }
 
 * { box-sizing: border-box; }
@@ -459,7 +459,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-history-row > div span { color: var(--muted); font-size: 9px; }
 .attendance-status { padding: 5px 9px; border-radius: 20px; font-size: 9px; font-weight: 700; text-transform: capitalize; }
 .attendance-status-present { background: #e9f3e8; color: #2c7049; }
+.attendance-status-late { background: #fff2d5; color: #946400; }
 .attendance-status-absent { background: #faeae8; color: #a64d45; }
+.attendance-status-excused { background: #edf2ff; color: #5267a3; }
 .attendance-status-cancelled { background: #f0f1ef; color: #68746c; }
 .attendance-entry-panel .form-hint, .attendance-calculator-panel .form-hint { line-height: 1.5; }
 @media (max-width: 1100px) {
@@ -694,6 +696,234 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .entry-expand-mark { transition: none !important; }
 }
 
+/* Midnight-indigo workspace theme. The former white/forest-green palette is retired. */
+body {
+  background:
+    radial-gradient(ellipse at 78% -12%, rgb(105 91 220 / 14%), transparent 34rem),
+    radial-gradient(ellipse at 12% 38%, rgb(43 123 181 / 8%), transparent 32rem),
+    var(--paper);
+  color: var(--ink);
+}
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+.task-check input:focus-visible + span, .entry-expand:focus-visible {
+  outline-color: #9c91ff;
+}
+.sidebar {
+  background: #0b1222;
+  border-right: 1px solid #202b43;
+}
+.brand-symbol { background: #242044; color: var(--lime); }
+.brand-name span, .page-heading h1 span { color: var(--green); }
+.sidebar-label, .profile-row span, .sidebar-tip > span:last-child { color: #8795b1; }
+.nav-item { color: #a7b3ca; }
+.nav-item.active { background: linear-gradient(100deg, rgb(127 111 239 / 20%), rgb(92 157 221 / 8%)); color: #c4bbff; box-shadow: inset 2px 0 #9c8cff; }
+.nav-count { background: #2b3454; color: #d9ddff; }
+.sidebar-tip { border-color: #28334c; background: linear-gradient(145deg, rgb(120 104 226 / 12%), rgb(255 255 255 / 2%)); }
+.avatar { background: #282448; color: #c8c0ff; }
+.topbar {
+  border-color: var(--line);
+  background: rgb(10 16 29 / 88%);
+  backdrop-filter: blur(16px);
+}
+.breadcrumb span { color: #667493; }
+.local-badge { color: #9bc9b7; }
+.local-badge span { background: #58c5a2; }
+.sync-retry-button {
+  border-color: #33415f;
+  background: #17223a;
+  color: #d9e2f7;
+}
+.sync-retry-button:hover { border-color: #8f83f5; background: #242443; }
+.eyebrow { color: #a99cff; }
+.button-primary {
+  background: linear-gradient(125deg, #7568e8, #4c8fe1);
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(94 104 224 / 22%);
+}
+.button-primary:hover:not(:disabled) {
+  background: linear-gradient(125deg, #887cf4, #5ca4f1);
+  box-shadow: 0 11px 30px rgb(94 104 224 / 32%);
+}
+.button-primary > span { color: #c6f5ff; }
+.button-secondary {
+  border-color: #34415e;
+  background: #18233a;
+  color: #dce5f7;
+}
+.welcome-banner {
+  background:
+    radial-gradient(circle at 84% 45%, rgb(115 104 238 / 27%), transparent 13rem),
+    linear-gradient(115deg, #141d36, #202044 58%, #142c46);
+  border: 1px solid #344064;
+  box-shadow: 0 18px 45px rgb(0 0 0 / 16%);
+}
+.banner-kicker, .banner-link, .tip-icon, .art-star { color: #8ce7f6; }
+.welcome-copy p { color: #b4c1d8; }
+.art-circle { border-color: rgb(183 181 255 / 17%); }
+.art-clock { border-color: rgb(191 199 255 / 34%); background: rgb(130 145 255 / 7%); }
+.art-clock::before, .art-clock::after { background: rgb(191 199 255 / 25%); }
+.art-minute, .art-clock-pin { background: #e7edff; }
+.stat-card, .panel, .day-card, .course-card, .form-panel,
+.attendance-score-card, .attendance-stat-card, .exam-heading-count,
+.focus-session-count, .habit-today-count {
+  border-color: var(--line);
+  background: linear-gradient(145deg, rgb(22 33 55 / 98%), rgb(16 26 45 / 98%));
+  box-shadow: 0 10px 30px rgb(0 0 0 / 12%);
+}
+.stat-top, .panel-heading h2, .stat-card > strong, .class-details strong,
+.task-copy strong, .course-card h2, .day-heading > span,
+.entry-main strong, .entry-time strong, .form-heading h2 { color: #edf2ff; }
+.stat-icon, .empty-icon, .course-badge, .count-pill {
+  background: #29264b;
+  color: #b9adff;
+}
+.stat-card > small, .class-details small, .course-foot, .day-empty,
+.entry-main small, .completed-empty, .main-footer { color: #8292ad; }
+.text-button, .offline-card a, .course-code { color: #a99cff; }
+.class-color { background: linear-gradient(180deg, #9d8dff, #55c5e8); }
+.today-class, .task-row { border-color: #26334d; }
+.class-details span, .entry-main span { color: #a8b7d0; }
+.task-check > span:nth-child(2) {
+  border-color: #52617e;
+  background: #151f34;
+}
+.task-check input:checked + span { border-color: #8c7cf1; background: #7668df; }
+.task-status { background: #3c3425; color: #f0c77e; }
+.task-status.done { background: #173b3a; color: #83e1c5; }
+.task-row.completed .task-copy strong, .task-row.completed .task-copy span { color: #71809a; }
+.form-panel { border-color: #34415e; box-shadow: 0 18px 42px rgb(0 0 0 / 22%); }
+.close-button { background: #26324b; color: #c2cde1; }
+.form-grid label, .attendance-form label, .exam-form label, .habit-form label { color: #b9c6dd; }
+.form-grid input, .form-grid select,
+.attendance-form input, .attendance-form select,
+.exam-form input, .exam-form select, .exam-form textarea, .habit-form input,
+.attendance-target-control select {
+  border-color: #35425f;
+  background: #0d1729;
+  color: #edf2ff;
+  color-scheme: dark;
+}
+.form-grid input::placeholder, .exam-form input::placeholder,
+.habit-form input::placeholder { color: #72819d; }
+.day-card { background: #121c30; }
+.timetable-entry { border-left-color: #8c7cf1; background: #1a2540; }
+.timetable-entry.is-expanded { background: #252344; box-shadow: inset 0 0 0 1px #514b85; }
+.entry-expand-mark { border-color: #4a4776; color: #b5aaff; }
+.timetable-entry.is-expanded .entry-expand-mark { background: #2b2851; }
+.course-badge-1 { background: #3c3425; color: #f0c77e; }
+.course-badge-2 { background: #1c3651; color: #8fd8f2; }
+.course-badge-3 { background: #3b2942; color: #e3a7df; }
+.icon-button { color: #91a0bb; }
+.icon-button:hover { background: #402936; color: #ff9ba7; }
+.count-pill { background: #29264b; color: #b9adff; }
+.main-footer { border-color: var(--line); }
+.main-footer span:first-child { color: #a99cff; }
+.toast { background: #252044; color: #f4f2ff; box-shadow: 0 12px 35px rgb(0 0 0 / 35%); }
+.pwa-controls { color: var(--ink); }
+.pwa-install, .offline-card {
+  border-color: #33415e;
+  background: #121b2e;
+  box-shadow: 0 16px 42px rgb(0 0 0 / 35%);
+}
+.pwa-install summary { color: #e9eaff; }
+.pwa-install-content button { background: linear-gradient(125deg, #7568e8, #4c8fe1); }
+.pwa-install-content button:hover { background: linear-gradient(125deg, #887cf4, #5ca4f1); }
+.offline-page { background: var(--paper); }
+.offline-card h1 { color: var(--ink); }
+.attendance-score-card { background: linear-gradient(125deg, #171e3c, #25204a); }
+.attendance-score-copy .eyebrow { color: #b9adff; }
+.attendance-score-copy > span { color: #bdc9e2; }
+.attendance-ring { background: conic-gradient(#8ce7f6 0 var(--attendance-value), rgb(255 255 255 / 13%) var(--attendance-value) 100%); }
+.attendance-ring::before { background: #171e3c; }
+.attendance-ring span { color: #f3f5ff; }
+.attendance-stat-card small, .attendance-course-meta, .optional-label { color: #8493ad; }
+.attendance-calculator-result strong, .attendance-course-heading > strong { color: #a99cff; }
+.calculator-note { color: #aab8d0; }
+.attendance-progress-track { background: #27334c; }
+.attendance-progress-track span { background: linear-gradient(90deg, #8c7cf1, #62d4ec); }
+.attendance-status-present { background: #173b3a; color: #83e1c5; }
+.attendance-status-late { background: #4a3a22; color: #f0ca78; }
+.attendance-status-absent { background: #452b39; color: #ff9ba7; }
+.attendance-status-excused { background: #2b3553; color: #b7c8ff; }
+.attendance-status-cancelled { background: #283247; color: #b3bfd2; }
+.exam-heading-count strong, .focus-session-count strong, .habit-today-count strong { color: #b3a7ff; }
+.exam-form input, .exam-form select, .exam-form textarea, .habit-form input { background: #0d1729; }
+.exam-card-date { background: #29264b; color: #c1b7ff; }
+.exam-countdown { background: #252443; color: #c0b4ff; }
+.exam-countdown.completed { background: #293247; color: #a8b5cb; }
+.focus-timer-card { background: radial-gradient(circle at 50% 35%, #292454, #111a30 68%); }
+.focus-mode-switch button { color: #c2cce0; }
+.focus-mode-switch button.selected { background: #8ce7f6; color: #101a30; }
+.focus-timer-ring { background: conic-gradient(#8ce7f6 0 var(--timer-progress), rgb(255 255 255 / 13%) var(--timer-progress) 100%); }
+.focus-timer-ring::before { background: #151e36; }
+.focus-timer-mode, .focus-timer-ring > span:last-child, .focus-timer-status { color: #bdc9e2; }
+.focus-timer-actions .button-secondary { border-color: #4a5572; background: transparent; color: #f2f4ff; }
+.duration-options button { border-color: #394663; background: #18233a; color: #aab8d0; }
+.duration-options button.selected { border-color: #9184f5; background: #29264b; color: #d0c8ff; }
+.focus-tip { background: #222343; }
+.focus-tip > span { color: #a99cff; }
+.focus-tip p { color: #b8c4dc; }
+.habit-check { border-color: #52617e; background: #151f34; color: #fff; }
+.habit-row.is-complete .habit-check { border-color: #8c7cf1; background: #7668df; }
+.habit-row.is-complete .habit-row-main strong { color: #7d8ba6; }
+.entry-details { border-color: #35415e; }
+.entry-details small { color: #8e9bb4; }
+.stat-card:hover, .panel:hover, .day-card:hover, .course-card:hover {
+  border-color: #554d88;
+  box-shadow: 0 16px 34px rgb(0 0 0 / 22%);
+}
+.timetable-entry:hover { box-shadow: 0 8px 18px rgb(0 0 0 / 18%); }
+
+/* Magnetic interaction stays subtle, keyboard-safe, and off for touch/reduced-motion. */
+.magnetic-button {
+  will-change: translate;
+  transform: translateZ(0);
+}
+@media (hover: none), (pointer: coarse) {
+  .magnetic-button { will-change: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .magnetic-button { translate: none !important; transition: none !important; }
+}
+@media (max-width: 720px) {
+  .welcome-banner { padding: 24px 21px; }
+  .banner-art { opacity: .48; }
+  .content-area { padding-top: 27px; }
+}
+
+
+/* 3D parallax is limited to the decorative overview hero artwork. */
+@media (hover: hover) and (pointer: fine) and (min-width: 721px) and (prefers-reduced-motion: no-preference) {
+  .banner-art[data-parallax-scene] {
+    transform: perspective(700px)
+      rotateX(var(--parallax-rotate-x, 0deg))
+      rotateY(var(--parallax-rotate-y, 0deg));
+    transform-style: preserve-3d;
+    transition: transform 180ms cubic-bezier(.2,.75,.25,1);
+    will-change: transform;
+  }
+  .banner-art[data-parallax-scene] .art-circle-one { translate: 0 0 5px; }
+  .banner-art[data-parallax-scene] .art-circle-two { translate: 0 0 10px; }
+  .banner-art[data-parallax-scene] .art-clock { translate: 0 0 17px; }
+  .banner-art[data-parallax-scene] .art-star { translate: 0 0 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner-art[data-parallax-scene] {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+  .banner-art[data-parallax-scene] > * { translate: none !important; }
+}
+@media (max-width: 720px), (hover: none), (pointer: coarse) {
+  .banner-art[data-parallax-scene] {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+  .banner-art[data-parallax-scene] > * { translate: none !important; }
+}
+
 /* Published department timetable */
 .published-timetable{display:grid;gap:18px}
 .published-timetable .section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -726,9 +956,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .department-choice button:disabled{opacity:.5}
 @media(max-width:480px){.department-choice{grid-template-columns:1fr}.department-choice label{grid-column:auto}}
 
+.timetable-state-warning {
+  border-color: #c18b35;
+  background: rgba(193, 139, 53, .09);
+}
+.timetable-state-warning ul { margin: .6rem 0 0; padding-left: 1.25rem; }
+.timetable-state-warning li { margin: .25rem 0; }
 
-.attendance-today-panel{margin-top:18px}
-.attendance-today-list{display:grid;gap:10px}
+/* Attendance calendar and class reminder components */
 .attendance-today-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:13px 15px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
 .attendance-today-course{display:flex;min-width:0;flex-direction:column;gap:4px}
 .attendance-today-course strong{font-size:13px;color:var(--green)}
@@ -737,7 +972,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-quick-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .attendance-quick-status{min-height:34px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#f5f7f4;color:var(--muted);font-size:10px;font-weight:800}
 .attendance-quick-present{background:#eaf2e9;color:var(--green);border-color:#d4e5d4}
+.attendance-quick-late{background:#fff7e5;color:#946400;border-color:#f0dfb0}
 .attendance-quick-absent{background:#fff0ee;color:var(--danger);border-color:#f0d5d1}
+.attendance-quick-excused{background:#edf2ff;color:#5267a3;border-color:#d7e0f6}
 .attendance-quick-cancelled{background:#f0f2ef;color:#6f7973}
 .attendance-quick-status.is-selected{box-shadow:inset 0 0 0 1px currentColor}
 .attendance-course-target{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
@@ -760,11 +997,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .attendance-calendar-dots{display:flex;gap:3px}
 .attendance-calendar-dots i,.attendance-calendar-legend i{width:6px;height:6px;border-radius:50%;background:#9ca59f}
 .attendance-calendar-dots .present,.attendance-calendar-legend .present{background:var(--green)}
+.attendance-calendar-dots .late,.attendance-calendar-legend .late{background:#d39b2f}
 .attendance-calendar-dots .absent,.attendance-calendar-legend .absent{background:var(--danger)}
+.attendance-calendar-dots .excused,.attendance-calendar-legend .excused{background:#6785c7}
 .attendance-calendar-dots .cancelled,.attendance-calendar-legend .cancelled{background:#a8b0aa}
 .attendance-calendar-empty{min-height:66px}
 .attendance-calendar-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}
 .attendance-calendar-legend span{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px}
+.attendance-provenance-note{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:760px){.attendance-today-row{grid-template-columns:1fr}.attendance-quick-actions{justify-content:flex-start}.attendance-course-target{align-items:flex-start;flex-direction:column}.attendance-course-target>span{text-align:left}}
 @media(max-width:480px){.attendance-calendar-grid{gap:3px}.attendance-calendar-day{min-height:54px;padding:6px}.attendance-calendar-empty{min-height:54px}.attendance-calendar-nav{gap:4px}.attendance-calendar-nav>strong{min-width:92px;font-size:10px}.attendance-calendar-nav button{width:27px;height:27px}.attendance-calendar-nav .attendance-calendar-today{padding:0 6px}.attendance-calendar-heading{align-items:flex-start;flex-direction:column}}
 

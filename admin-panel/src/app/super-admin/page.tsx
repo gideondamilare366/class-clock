@@ -1,7 +1,7 @@
-import { Dashboard } from "@/components/dashboard";
+import { SuperAdminDashboard } from "@/components/super-admin-dashboard";
 
 export const metadata = { title: "Super Admin overview" };
 
 export default function SuperAdminPage() {
-  return <Dashboard scope="super-admin" />;
+  return <SuperAdminDashboard />;
 }

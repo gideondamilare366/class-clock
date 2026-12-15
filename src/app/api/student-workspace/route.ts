@@ -41,9 +41,24 @@ export async function GET() {
     return NextResponse.json({ error: "Unable to load your workspace." }, { status: 500, headers: PRIVATE_HEADERS });
   }
 
-  const workspace = data?.workspace_data;
+  if (!data) {
+    return NextResponse.json(
+      { workspace: EMPTY_WORKSPACE, exists: false },
+      { headers: PRIVATE_HEADERS },
+    );
+  }
+
+  if (!isWorkspaceData(data.workspace_data)) {
+    // Preserve invalid cloud snapshots for recovery; never silently replace
+    // an existing student's workspace with an empty response.
+    return NextResponse.json(
+      { error: "Your saved workspace failed integrity checks. No data has been changed." },
+      { status: 500, headers: PRIVATE_HEADERS },
+    );
+  }
+
   return NextResponse.json(
-    { workspace: isWorkspaceData(workspace) ? workspace : EMPTY_WORKSPACE, exists: Boolean(data) },
+    { workspace: data.workspace_data, exists: true },
     { headers: PRIVATE_HEADERS },
   );
 }

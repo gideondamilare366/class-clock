@@ -26,7 +26,7 @@ export type StudyTask = {
   completed: boolean;
 };
 
-export type AttendanceStatus = "present" | "absent" | "cancelled";
+export type AttendanceStatus = "present" | "late" | "absent" | "excused" | "cancelled";
 
 export type AttendanceRecord = {
   id: string;

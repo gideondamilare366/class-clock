@@ -804,6 +804,9 @@ export type Database = {
         Row: {
           academic_session_id: string | null
           created_at: string
+          conflict_reviewed_at: string | null
+          conflict_reviewed_by: string | null
+          conflict_review_note: string | null
           department_id: string | null
           id: string
           institution_id: string
@@ -819,6 +822,9 @@ export type Database = {
         Insert: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id: string
@@ -833,6 +839,9 @@ export type Database = {
         Update: {
           academic_session_id?: string | null
           created_at?: string
+          conflict_reviewed_at?: string | null
+          conflict_reviewed_by?: string | null
+          conflict_review_note?: string | null
           department_id?: string | null
           id?: string
           institution_id?: string
@@ -904,7 +913,19 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      super_admin_audit_summary: {
+        Row: {
+          action: string
+          actor_name: string | null
+          actor_role: string
+          created_at: string
+          entity_type: string
+          id: number
+          institution_id: string | null
+          institution_name: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       register_student_membership: {

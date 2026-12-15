@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/security/request-validation";
+
+type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 async function getVerifiedUserId() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
 
-  if (error || typeof data?.claims?.sub !== "string") {
+  if (error || !isUuid(data?.claims?.sub)) {
     redirect("/login");
   }
 
@@ -17,9 +20,9 @@ async function getVerifiedUserId() {
 }
 
 async function hasActiveSuperAdminRole(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: ServerSupabaseClient,
   userId: string,
-) {
+): Promise<boolean | null> {
   const { data, error } = await supabase
     .from("platform_roles")
     .select("role")
@@ -28,16 +31,50 @@ async function hasActiveSuperAdminRole(
     .is("revoked_at", null)
     .maybeSingle();
 
-  // Query errors are denial, never implicit permission.
-  return !error && data?.role === "super_admin";
+  if (error) return null;
+  return data?.role === "super_admin";
+}
+
+export async function getInstitutionAdminApiContext(supabase: ServerSupabaseClient) {
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+
+  if (claimsError || !isUuid(userId) || claimsData?.claims?.aal !== "aal2") return null;
+
+  // Fail closed for Super Admin accounts, including accounts with a legacy
+  // Institution Admin membership. Governance and institution operations are
+  // deliberately separate authorization domains.
+  const { data: platformRole, error: platformError } = await supabase
+    .from("platform_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "super_admin")
+    .is("revoked_at", null)
+    .maybeSingle();
+
+  if (platformError || platformRole?.role === "super_admin") return null;
+
+  const { data: memberships, error: membershipError } = await supabase
+    .from("institution_memberships")
+    .select("institution_id")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .eq("status", "active");
+
+  if (membershipError || !memberships?.length) return null;
+
+  return {
+    userId,
+    institutionIds: [...new Set(memberships.map((row) => row.institution_id))],
+  };
 }
 
 export async function requireInstitutionAdminAccess() {
   const { supabase, userId } = await getVerifiedUserId();
+  const superAdminRole = await hasActiveSuperAdminRole(supabase, userId);
 
-  if (await hasActiveSuperAdminRole(supabase, userId)) {
-    return { userId, role: "super_admin" as const };
-  }
+  if (superAdminRole === null) redirect("/access-denied");
+  if (superAdminRole) redirect("/super-admin");
 
   const { data, error } = await supabase
     .from("institution_memberships")
@@ -56,7 +93,7 @@ export async function requireInstitutionAdminAccess() {
 export async function requireSuperAdminAccess() {
   const { supabase, userId } = await getVerifiedUserId();
 
-  if (!(await hasActiveSuperAdminRole(supabase, userId))) {
+  if ((await hasActiveSuperAdminRole(supabase, userId)) !== true) {
     redirect("/access-denied");
   }
 

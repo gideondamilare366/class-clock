@@ -1,6 +1,6 @@
 # Class Clock
 
-Class Clock is an academic organisation platform for students and the people responsible for managing academic operations. It brings course and class information, timetables, study planning and institution-level administration into one system.
+Class Clock is an academic organisation platform for students and the people responsible for managing academic operations. It brings course and class information, timetables, attendance, assessments, assignments and institution-level administration into one system.
 
 The repository contains two separately maintained Next.js applications that share one Supabase backend:
 
@@ -9,7 +9,7 @@ The repository contains two separately maintained Next.js applications that shar
 
 The applications have separate route trees, build pipelines and access boundaries. They are not one shared dashboard with a role selector. The existing Super Admin role, platform governance routes, schema and authorization policies are retained; the FUADSI pilot does not remove or weaken them.
 
-> **Project status:** Active development. The candidate branch now contains email/password and Google Student authentication, optional institution-scoped matric onboarding with uppercase-trimmed uniqueness, AAL2 Admin verification with required audit evidence reference, Course Representative assignment/revocation, class-scoped Storage policies, and expanded security tests. These changes are not production-activated: no real student data has been imported, no Auth settings or secrets have been changed, and no candidate migration has been applied to Gideon's live Supabase project. The exact latest CI run and owner-level supabase_admin ACL operation remain pending.
+> **Project status (10 December 2026):** Gideon's live Supabase project has 16 recorded migrations, including the additive timetable Admin-RPC hardening migration applied after the isolated database suite passed. All 19 public tables have RLS and FORCE RLS; all three Storage buckets are private; `dispatch-reminders` Edge Function is ACTIVE (version 2) and matches the repository source. Student and Admin verification previews are deployed, and the Admin app's Vercel SSO gate is disabled so its own Supabase login can be reached. This is not a production release: there are still zero institutions, Auth users, institution memberships or platform roles. FUADSI/Computer Science provisioning, Auth provider/email/redirect configuration, initial Admin/Super Admin account grants, and `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` remain outstanding. `pg_cron` and `pg_net` are available but not installed, the Vault contains zero secrets, and `cron.job` does not exist, so scheduled push dispatch is not operational. Read-only inspection also finds 24 broad default-privilege entries owned by `supabase_admin`; only the project owner can remove them. Neither `NEXT_PUBLIC_CLASS_CLOCK_INSTITUTION_ID` nor the Admin pilot institution/department IDs are configured. Department timetable PR #26 has been merged into `integration/student-backend-frontend`. The release PR #18 from that integration branch to `main` remains a draft and currently has merge conflicts; no release merge has occurred. Do not treat preview deployment as a production release.
 
 ## Contents
 
@@ -19,6 +19,7 @@ The applications have separate route trees, build pipelines and access boundarie
 - [Architecture and security](#architecture-and-security)
 - [Authentication design](docs/AUTH_DESIGN.md)
 - [Migration readiness](docs/MIGRATION_READINESS.md)
+- [Production backend activation runbook](docs/PRODUCTION_ACTIVATION_RUNBOOK.md)
 - [Delivery progress report](docs/PROGRESS_REPORT.md)
 - [Getting started](#getting-started)
 - [Environment configuration](#environment-configuration)
@@ -36,8 +37,8 @@ The student-facing application is designed to support:
 
 - Course and class organisation.
 - Weekly timetable management and class-conflict checks.
-- Study tasks and personal academic planning.
-- Attendance, exams and habit-tracking workspace areas.
+- Attendance tracking and attendance summaries.
+- Exams/tests, assignments and deadline tracking.
 - A responsive student home/workspace.
 - Installable Progressive Web App (PWA) behaviour and a basic offline recovery screen.
 
@@ -100,7 +101,7 @@ The Admin app contains a matric-verification queue at `/admin/students`. Authori
 | Testing | Vitest and pgTAP |
 | CI | GitHub Actions |
 
-The active backend is Gideon's existing Supabase project. Supabase is the only approved backend for Class Clock.
+The active backend is Gideon's existing Supabase project. The older Cloudflare Workers/Hono/Neon implementation is legacy and is not the backend to extend for current Class Clock work.
 
 ## Architecture and security
 
@@ -115,7 +116,7 @@ Security is enforced at more than the UI layer:
 
 **Supabase project:** Gideon's Class Clock project, reference `mcpaofxjxtardiqiajvr`, region `eu-west-2`. Use this project only. Do not substitute a personal Supabase project.
 
-The candidate migration sequence implements the approved email/password + Google design, verified matric access gate, class-scoped Storage rules, private-bucket MIME/size limits, and runtime privilege restrictions. It remains unapproved for production pending CI, owner-level ACL hardening, Auth configuration, and institution verification evidence. See [Authentication Design](docs/AUTH_DESIGN.md) and [Migration Readiness](docs/MIGRATION_READINESS.md). The candidate migration sequence is:
+The candidate migration sequence implements the approved email/password + Google design, verified matric access gate, class-scoped Storage rules, private-bucket MIME/size limits, and runtime privilege restrictions. The application candidate passed its latest full CI run, including 120 database assertions and Student/Admin/Edge Function quality checks. Production is still blocked on Auth configuration, approved FUADSI identity and matric-verification procedures, owner-approved account provisioning, backup/restore readiness, and explicit release approval. Supabase's hosted `supabase_admin` default ACL is not a customer-runnable release step. See [Authentication Design](docs/AUTH_DESIGN.md), [Migration Readiness](docs/MIGRATION_READINESS.md), and the [Production Activation Runbook](docs/PRODUCTION_ACTIVATION_RUNBOOK.md). The candidate migration sequence is:
 
 1. `supabase/migrations/20261206150000_scope_course_representatives_and_cloud_workspace.sql`
 2. `supabase/migrations/20261206160000_email_first_student_identity.sql`
@@ -124,7 +125,7 @@ The candidate migration sequence implements the approved email/password + Google
 5. `supabase/migrations/20261206190000_restrict_runtime_default_privileges.sql`
 6. `supabase/migrations/20261206200000_restrict_storage_bucket_upload_types.sql`
 
-None has been applied to the live project. The exact current-head isolated migration/pgTAP run and all Student/Admin quality checks are still required. Production application requires explicit approval naming the target project and exact migration sequence.
+None has been applied to the live project. The latest application candidate head `a0b7ae62b5dbaebab5f7c2d9ac459eae9e57334c` passed the isolated migration/pgTAP suite (120 assertions) and the Student, Admin, Edge Function, dependency and secret-scan workflows. Documentation-only commits were subsequently added to the integration branch; rerun CI if application or migration files change. Production application requires explicit approval naming the target project and exact migration sequence.
 
 Read [Supabase Architecture](docs/SUPABASE_ARCHITECTURE.md) and [Architecture](docs/ARCHITECTURE.md) for the detailed design and rollout notes.
 
@@ -254,11 +255,11 @@ The CI database job starts an isolated Supabase environment, applies repository 
 | Server-side role and route protection | Implemented in the current RBAC branch |
 | Course Representative assign/revoke workflow | Implemented in the current RBAC branch; awaits live migration |
 | Student workspace cloud persistence | Implemented in the current RBAC branch; awaits live migration |
-| RBAC, auth, Storage and privilege tests | 120 pgTAP assertions declared; exact current-head rerun pending |
-| Student and Admin CI checks | Earlier heads passed; exact current head must pass all quality gates again |
+| RBAC, auth, Storage and privilege tests | 120 pgTAP assertions passed on application candidate `a0b7ae6` |
+| Student and Admin CI checks | Student, Admin and Edge Function workflows passed on application candidate `a0b7ae6`; rerun after source/migration changes |
 | Frontend secret scanning | Included in both application CI workflows |
 | Email-first Student authentication and optional matric verification | Candidate UI/database implementation present; Auth provider settings and institution evidence pending |
-| Production RBAC/auth migrations | Not applied; five-migration approval gate required |
+| Production RBAC/auth migrations | Six candidate migrations not applied; owner approval required |
 | Production launch | Not declared ready |
 
 For the latest review and verification details, see [Pull Request #14](https://github.com/gideondamilare366/class-clock/pull/14) and the [Delivery Progress Report](docs/PROGRESS_REPORT.md).
@@ -301,4 +302,4 @@ Core rules:
 Do not claim a feature, integration, test, deployment or production change is complete unless it has actually been verified.
 
 
-**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. The candidate least-privilege migration and class-scoped Storage policies are now in `feat/class-clock-rbac` with pgTAP coverage. The postgres defaults are restricted in the candidate migration. The separate supabase_admin defaults require an owner-level operation in `supabase/operations/restrict_supabase_admin_default_privileges.sql`; it has not been executed. No production changes have been made.
+**Current migration security note:** a live read-only audit found broad runtime/default privileges for `anon` and `authenticated` on public database objects. The candidate least-privilege migration and class-scoped Storage policies are now in `feat/class-clock-rbac` with pgTAP coverage. The postgres defaults are restricted in the candidate migration. Supabase's hosted platform reserves `supabase_admin`; its default privileges cannot be changed by the customer `postgres` role. Do not attempt to grant or assume that role. The prepared operation SQL remains an audit artifact, not a production release step. The candidate migration hardens defaults for Class Clock application objects created by `postgres`. No production changes have been made.

@@ -1,11 +1,16 @@
-name: Student app CI
+name: Class Clock frontend CI
+
+concurrency:
+  group: class-clock-ci-v3-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 on:
   push:
     branches:
-      - "feat/**"
+      - main
     paths:
       - "src/**"
+      - "admin-panel/**"
       - "scripts/**"
       - "supabase/**"
       - "proxy.ts"
@@ -26,6 +31,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "admin-panel/**"
       - "scripts/**"
       - "supabase/**"
       - "public/**"
@@ -68,6 +74,32 @@ jobs:
       - name: Scan frontend source and build assets for secrets
         run: node scripts/security/scan-frontend-secrets.mjs
 
+  admin-quality:
+    name: Admin app quality
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-panel
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Run TypeScript checks
+        run: npm run typecheck
+      - name: Build Admin app for production
+        run: npm run build
+      - name: Audit Admin app dependencies
+        run: npm audit --audit-level=high
+
   database-security:
     name: Supabase migrations and RLS tests
     runs-on: ubuntu-latest
@@ -87,11 +119,56 @@ jobs:
             supabase init
           fi
 
+      - name: Disable local SMTP for isolated database tests
+        run: |
+          # Database/RLS tests do not send email. Avoid binding the local SMTP
+          # container to a host port that may be occupied on the CI runner.
+          awk '
+            /^\[local_smtp\]/ { in_local_smtp = 1; print; next }
+            /^\[/ { in_local_smtp = 0 }
+            in_local_smtp && /^enabled = true$/ { print "enabled = false"; next }
+            { print }
+          ' supabase/config.toml > "$RUNNER_TEMP/supabase-config.toml"
+          mv "$RUNNER_TEMP/supabase-config.toml" supabase/config.toml
+          grep -A 3 '^\[local_smtp\]' supabase/config.toml
+
       - name: Start isolated Supabase database
-        run: supabase start
+        id: start-supabase
+        run: |
+          # Keep local development credentials out of public logs, but expose
+          # sanitized startup diagnostics when Docker or image startup fails.
+          if ! supabase start > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "The isolated Supabase stack failed to start. Sanitized diagnostics:"
+            sed -E '/(anon key|service_role key|secret key|jwt secret|db url|api url|publishable key|postgresql:\/\/)/I s/.*/[REDACTED LOCAL CREDENTIAL OUTPUT]/' "$RUNNER_TEMP/supabase-start.log" | tail -n 80
+            exit 1
+          fi
 
       - name: Apply migrations and run pgTAP security tests
         run: supabase test db
+
+      - name: Verify local migration history
+        run: |
+          supabase migration list --help
+          supabase migration list --local
+
+      - name: Run local database security and performance advisors
+        shell: bash
+        run: |
+          supabase db advisors --help
+          advisor_output="$(supabase --output-format json db advisors --local)"
+          printf '%s\n' "$advisor_output"
+          node -e '
+            const findings = JSON.parse(process.argv[1]);
+            const items = Array.isArray(findings) ? findings : (findings.findings ?? []);
+            const errors = items.filter((finding) => finding.level === "ERROR");
+            if (errors.length > 0) {
+              for (const finding of errors) {
+                console.error(`[DATABASE ADVISOR ERROR] ${finding.name ?? finding.title ?? "unknown"}: ${finding.detail ?? finding.description ?? "No details supplied"}`);
+              }
+              process.exit(1);
+            }
+          ' "$advisor_output"
+
       - name: Verify owner-level ACL operation refuses non-member role
         run: |
           if output=$(psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 -f supabase/operations/restrict_supabase_admin_default_privileges.sql 2>&1); then
@@ -102,5 +179,5 @@ jobs:
           echo "$output" | grep -F "Connect as supabase_admin or a member of supabase_admin to run this owner-level ACL operation"
 
       - name: Stop isolated Supabase stack
-        if: always() && steps.setup-supabase-cli.outcome == 'success'
+        if: always() && steps.start-supabase.outcome == 'success'
         run: supabase stop --no-backup

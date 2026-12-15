@@ -2,6 +2,34 @@
 
 This file records planned product requirements that must not be lost during implementation. Developers and coding agents (including Codex) must read this checklist before making changes and update it as work progresses.
 
+## Release validation — 11 December 2026
+
+**Active release candidate:** PR #42, commit `1981b62cd1b206a5acd8b37b5658a2518725dbbd` (the latest branch commit after that code commit contains documentation-only updates).
+
+### Completed in isolated CI
+- [x] Student application lint, TypeScript, unit tests, production build, dependency audit and frontend secret scan.
+- [x] Admin application lint, TypeScript, unit tests, focused authentication/security tests, production build and dependency audit.
+- [x] Supabase reminder Edge Function Deno type-check.
+- [x] Apply all repository migrations to a fresh isolated Supabase database.
+- [x] Pass 297 pgTAP assertions across 8 SQL test files.
+- [x] Verify local migration history and owner-level ACL refusal for a non-member role.
+- [x] Run database security/performance advisors with no ERROR-level findings; CI now fails on future ERROR-level findings.
+- [x] Preserve invalid cloud workspace snapshots rather than silently replacing them with empty data.
+
+### Production and end-to-end blockers
+- [ ] Connect the correct Supabase project `mcpaofxjxtardiqiajvr` and verify its remote migration history. The connected integration did not expose this project on 11 December.
+- [ ] Owner-review and approve the two candidate migrations: `20261211173636_secure_reminder_dispatch_and_subscriptions.sql` and `20261211175148_scope_super_admin_governance_only.sql`.
+- [ ] Reconcile Vercel project ownership and configure the required Supabase URL/publishable key and institution IDs. The connected Vercel team returned no project environment variables and did not show a separate Admin-panel project.
+- [ ] Provision the approved FUADSI institution and Computer Science department after official naming, slug and matric-verification evidence are approved.
+- [ ] Verify production email confirmation, Google OAuth, redirects, SMTP/recovery and privileged MFA.
+- [ ] Configure VAPID secrets in Supabase Vault, the approved Edge Function deployment, and the pg_cron/pg_net reminder schedule.
+- [ ] Complete browser-level accessibility/end-to-end tests and real Android/iOS notification checks against a configured staging environment.
+- [ ] Obtain owner approval for the exact production target, migration history, backup/restore path and release commit before merging or promoting.
+
+**Release decision:** the repository candidate is technically validated, but it is not production-ready. No production migration, seed, secret, Auth setting, merge to `main`, or production deployment was performed in this session.
+
+The Personalized Behaviour Learning System below remains a long-term, consent-based mobile feature, not a blocker for this web-backend release. It requires separate product design, explicit consent, privacy/retention rules and supported Android APIs before implementation.
+
 ## Future feature: Personalized Behaviour Learning System
 
 - [ ] **Plan and implement the student-facing Personalized Behaviour Learning System.**
@@ -277,3 +305,27 @@ This progress log applies only to the student application. It does not report th
 - [x] Add unit coverage for storage write success and quota/access failure.
 - [ ] Verify lint, TypeScript, unit tests, and production build in CI after this change.
 - [ ] Add browser-level tests for storage denial and cross-tab updates.
+
+
+---
+
+## Department- and level-based automatic timetable
+
+**Status:** Feature-branch implementation in progress; isolated migration and application verification pending.  
+**Initial department:** Computer Science.  
+**Reference:** `docs/DEPARTMENT_LEVEL_TIMETABLE_DESIGN.md`.
+
+- [x] Reuse the existing institution, department, academic-session, course, class and timetable schema.
+- [x] Add a department selection workflow for students without allowing students to self-assign their academic level.
+- [x] Assign the academic level through the AAL2 Admin matric-verification workflow and record the change in the audit log.
+- [x] Add level-scoped class/course/timetable RLS policies so 100 Level and 200 Level data remain isolated.
+- [x] Add transactional Admin timetable draft creation, cohort/venue overlap checks and an explicit publish action.
+- [x] Replace the student Timetable section's manual official-class entry with the published departmental schedule view.
+- [x] Add pgTAP coverage for level isolation, unverified students, draft visibility, department selection, Admin cohort assignment and overlap rejection.
+- [ ] Run the migration and pgTAP tests on a fresh isolated database; do not apply to production without separate approval.
+- [ ] Run lint, typecheck and production builds for the student and Admin applications.
+- [ ] Complete the Computer Science course-code mapping and verify every entry against the approved timetable.
+- [ ] Confirm the institution's 2026/2027 session and department records exist before publishing.
+- [ ] Review the timetable preview with the product owner before publication.
+
+**Current limitation:** The Admin interface creates a structured draft from course rows entered by an authorized Admin. It does not yet parse PDF uploads or seed official Computer Science courses. The student application remains in its existing preview mode until the separate authentication integration is completed.

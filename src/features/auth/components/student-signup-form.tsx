@@ -7,6 +7,7 @@ export function StudentSignupForm() {
   const [email, setEmail] = useState("");
   const [matricNumber, setMatricNumber] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -31,6 +32,11 @@ export function StudentSignupForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (password !== confirmPassword) {
+      setError("Your passwords do not match.");
+      setNotice("");
+      return;
+    }
     setBusy(true);
     setNotice("");
     setError("");
@@ -52,12 +58,15 @@ export function StudentSignupForm() {
         await createClient().auth.signOut({ scope: "local" });
         setNotice("Email confirmation is required before institution onboarding. Ask the project administrator to confirm that email verification is enabled.");
         setPassword("");
+        setConfirmPassword("");
         return;
       }
       setPassword("");
+      setConfirmPassword("");
       setNotice("If this address can be registered, a verification email has been sent. Verify the email before continuing to institution onboarding.");
     } catch (cause) {
       setPassword("");
+      setConfirmPassword("");
       setError(cause instanceof Error ? cause.message : "Unable to start registration.");
     } finally {
       setBusy(false);
@@ -91,8 +100,13 @@ export function StudentSignupForm() {
         minLength={12} maxLength={256} value={password}
         onChange={(event) => setPassword(event.target.value)} disabled={busy}
         className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
+      <label className="block text-sm font-medium" htmlFor="student-signup-confirm-password">Confirm password</label>
+      <input id="student-signup-confirm-password" type="password" autoComplete="new-password" required
+        minLength={12} maxLength={256} value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)} disabled={busy}
+        className="w-full rounded-xl border border-neutral-300 px-4 py-3" />
       <p className="text-xs leading-5 text-neutral-500">Use at least 12 characters. You may provide your matric number now or leave it blank and add it after email verification. It is never used to sign in.</p>
-      <button type="submit" disabled={busy || !fullName.trim() || !email.trim() || password.length < 12}
+      <button type="submit" disabled={busy || !fullName.trim() || !email.trim() || password.length < 12 || confirmPassword.length < 12}
         className="w-full rounded-xl bg-emerald-800 px-4 py-3 font-semibold text-white disabled:opacity-60">
         {busy ? "Creating account…" : "Create account"}
       </button>
