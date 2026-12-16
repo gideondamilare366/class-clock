@@ -101,11 +101,11 @@ select is(
   'Matric normalization is trim-only and preserves institution formatting'
 );
 select lives_ok(
-  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
+  $$select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/001')$,
   'Retrying the same matric value is idempotent'
 );
 select throws_ok(
-  $select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/999')$,
+  $$select public.register_student_membership('82000000-0000-4000-8000-000000000001', 'FUADSI/CS/2026/999')$,
   '42501', null,
   'Student cannot replace a matric number after its first submission'
 );
